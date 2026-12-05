@@ -73,10 +73,10 @@ public class HeGrenadeRoundEntity extends ProjectileEntity {
       }
 
       float exactDamage = this.getDamage();
-      // Explode on the target, not where the inflated hit box first touched the shot:
-      // the projectile's own position at that moment was up to a couple of blocks short.
+      // Explode at the contact point, the same place every other round puts its impact effects. Snapping to
+      // the target's centre instead made the blast reach targets behind and beside it.
       if (!this.level().isClientSide()) {
-         this.setPos(entity.getX(), entity.getY() + (double)entity.getBbHeight() * 0.5D, entity.getZ());
+         this.setPos(hitVec.x, hitVec.y, hitVec.z);
       }
       this.createHeGrenadeExplosion(this, 2.5F, exactDamage);
    }
