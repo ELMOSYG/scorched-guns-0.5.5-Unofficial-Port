@@ -27,8 +27,10 @@ public class PlayerModelMixin<T extends LivingEntity> {
       at = {@At("TAIL")}
    )
    private void setupAnimTail(T entity, float animationPos, float animationSpeed, float animationBob, float deltaHeadYaw, float headPitch, CallbackInfo ci) {
-      // Vanilla mode: leave the pose to HumanoidModel.ArmPose (see GunItem#getArmPose) so animation mods work.
+      // Vanilla mode: apply the mod's extended ArmPose through its transformer. Absolute arm angles at the end of
+      // setupAnim also cancel the walk swing, which is what a two-handed gun hold needs.
       if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
+         top.ribs.scguns.client.render.pose.SCGunsArmPoses.applyIfExtended((net.minecraft.client.model.HumanoidModel<?>)(Object)this, entity);
          return;
       }
 

@@ -80,6 +80,48 @@ public final class SCGunsArmPoses {
         return pose != null ? pose : HumanoidModel.ArmPose.CROSSBOW_HOLD;
     }
 
+
+    /**
+     * Applies the extended pose to a humanoid model when the held gun reports one of ours.
+     *
+     * <p>NeoForge exposes the transformer through {@code ArmPose#applyTransform} but nothing calls it for a
+     * custom constant - the mod has to do that itself, which is also what Iron's Artifice does. Running it from
+     * the two {@code setupAnim} hooks (mobs and players) means the pose is written as absolute arm angles at the
+     * end of vanilla's pass, so the walking arm swing vanilla applied earlier is replaced rather than added to.</p>
+     */
+    public static void applyIfExtended(HumanoidModel<?> model, LivingEntity entity) {
+        if (entity == null) {
+            return;
+        }
+
+        ItemStack held = entity.getMainHandItem();
+        if (!(held.getItem() instanceof GunItem)) {
+            return;
+        }
+
+        HumanoidModel.ArmPose pose;
+        try {
+            pose = net.neoforged.neoforge.client.extensions.common.IClientItemExtensions.of(held)
+                .getArmPose(entity, InteractionHand.MAIN_HAND, held);
+        } catch (RuntimeException broken) {
+            return;
+        }
+
+        if (pose == null || (pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_PISTOL)
+            && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_RIFLE)
+            && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_MINIGUN)
+            && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_BAZOOKA))) {
+            return;
+        }
+
+        HumanoidArm arm = entity.getMainArm();
+        try {
+            applyTyped(pose, model, entity, arm);
+        } catch (RuntimeException broken) {
+            // A broken pose must never take the renderer down; leaving vanilla's arm angles is a fine fallback.
+        }
+    }
+
     private static GripType gripOf(ItemStack stack) {
         if (stack.getItem() instanceof GunItem gunItem) {
             Gun gun = gunItem.getModifiedGun(stack);
@@ -168,9 +210,22 @@ public final class SCGunsArmPoses {
         }
     }
 
+    /** {@code ArmPose#applyTransform} is generic over the model's entity type; this bridges our wildcard model. */
+    @SuppressWarnings("unchecked")
+    private static void applyTyped(
+        HumanoidModel.ArmPose pose, HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm
+    ) {
+        pose.applyTransform((HumanoidModel<LivingEntity>)model, entity, arm);
+    }
+
     private static void copyAngles(ModelPart source, ModelPart target) {
         target.xRot = source.xRot;
         target.yRot = source.yRot;
         target.zRot = source.zRot;
+    }
+
+    /** Applies the pose for the arm vanilla is about to draw; used by the model hooks. */
+    public static void applyForArm(HumanoidModel<?> model, LivingEntity entity) {
+        applyIfExtended(model, entity);
     }
 }
