@@ -19,6 +19,10 @@ import net.minecraft.world.item.Item.Properties;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import top.ribs.scguns.client.render.pose.SCGunsArmPoses;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.jetbrains.annotations.NotNull;
@@ -1157,6 +1161,18 @@ public class AnimatedGunItem extends GunItem implements GeoAnimatable, GeoItem {
             }
 
             return this.renderer;
+         }
+
+         /**
+          * Every gun in the mod is an animated item, and this override replaces {@link GunItem}'s client extensions
+          * wholesale - so the held-gun arm pose has to be answered here too. Its absence was why turning the vanilla
+          * ArmPose mode on still left guns held like plain items.
+          */
+         @Override
+         public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
+            return (Boolean)Config.CLIENT.display.useVanillaArmPose.get()
+               ? SCGunsArmPoses.poseFor(stack)
+               : IClientItemExtensions.DEFAULT.getArmPose(entity, hand, stack);
          }
       });
    }
