@@ -41,6 +41,33 @@
         "class": "top/ribs/scguns/common/recipe/ScgunsRecipeBookEnumParameters",
         "field": "PROXY_EXO_SUIT"
       }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "SCGUNS_PISTOL",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "field": "PROXY_PISTOL"
+      }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "SCGUNS_RIFLE",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "field": "PROXY_RIFLE"
+      }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "SCGUNS_HEAVY",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "field": "PROXY_HEAVY"
+      }
     }
   ]
 }

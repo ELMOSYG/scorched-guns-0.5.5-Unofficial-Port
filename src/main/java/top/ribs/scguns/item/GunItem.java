@@ -538,7 +538,7 @@ public class GunItem extends Item implements IColored, IMeta {
          @Override
          public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
             return (Boolean)Config.CLIENT.display.useVanillaArmPose.get()
-               ? HumanoidModel.ArmPose.CROSSBOW_HOLD
+               ? top.ribs.scguns.client.render.pose.SCGunsArmPoses.poseFor(stack)
                : IClientItemExtensions.DEFAULT.getArmPose(entity, hand, stack);
          }
       });

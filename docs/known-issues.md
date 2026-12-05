@@ -147,3 +147,15 @@ A beam also has to be ended: the player's client stops its beam from `C2SMessage
 packet, so the first version left every beam permanently active - one endless line that kept following the shooter,
 which read as the mining laser on guns that were semi-automatic beams. The server now schedules
 `S2CMessageStopBeam` two ticks after each shot.
+
+## Held-gun poses: the extended ArmPose mode
+
+`GunItem` answers `IClientItemExtensions#getArmPose`. With `display.useVanillaArmPose` on, it returns one of the
+mod's own `HumanoidModel.ArmPose` constants (`SCGUNS_PISTOL`, `SCGUNS_RIFLE`, `SCGUNS_HEAVY`), registered through
+`META-INF/enumextensions.json` and applied by `client/render/pose/SCGunsArmPoses` as an `IArmPoseTransformer`. That
+is the same mechanism Iron's Arms 'n Artifice uses, and it is what lets animation mods and model packs see a
+meaningful pose value instead of a `setupAnim` mixin that overwrites arm angles after them.
+
+The two mixins that force arm angles (`MixinHumanoidModel` for mobs, `PlayerModelMixin` for players) stand down when
+that option is on. With it off (the default) behaviour is unchanged, which is deliberate: the extended poses have to
+be looked at in game before becoming the default.
