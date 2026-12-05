@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.AnimationUtils;
+import net.minecraft.util.Mth;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.PlayerModel;
@@ -156,8 +157,53 @@ public final class SCGunsArmPoses {
         applyHeldAnimation(model, entity, arm, -90.0F, -8.0F, -85.0F, 35.0F, -5.0F);
     }
 
+    /**
+     * The rifle hold, built the way Iron's Arms 'n Artifice builds it: head-following arm angles <b>plus</b>
+     * pivot shifts, because no body yaw is written. Without those shifts the arms rotate about the wrong origin
+     * and the pose reads as broken - which is exactly what happened when the body yaw was simply removed.
+     */
     public static void transformRifle(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
-        applyHeldAnimation(model, entity, arm, -90.0F, -5.0F, -85.0F, 30.0F, 0.0F);
+        boolean right = arm == HumanoidArm.RIGHT;
+        ModelPart main = right ? model.rightArm : model.leftArm;
+        ModelPart off = right ? model.leftArm : model.rightArm;
+        ModelPart head = model.head;
+        float quarterPi = 0.7853982F;
+
+        // Main hand: straight forward along the head.
+        main.z += 1.0F;
+        main.yRot = head.yRot;
+        main.xRot = -1.5707964F + head.xRot + 0.1F;
+
+        // Off hand: reaches across under the fore-end.
+        off.yRot = (right ? 0.8F : -0.8F) + head.yRot;
+        off.xRot = -1.5F + head.xRot;
+        off.z -= 3.0F;
+
+        // Turn the shoulders with the head: with no body yaw, the lateral movement has to come from the pivots.
+        float headYawRad = Mth.wrapDegrees(head.yRot * 57.295776F) * 0.017453292F;
+        float fraction = -Mth.clamp(headYawRad, -quarterPi, quarterPi) / quarterPi;
+
+        if (headYawRad > 0.0F) {
+            off.x += fraction * 4.0F;
+            off.z += fraction * 2.0F;
+            main.z -= fraction * 2.0F;
+        } else {
+            off.z += fraction * 4.0F;
+        }
+
+        counteractCrouch(main, entity);
+        counteractCrouch(off, entity);
+
+        // The shoulders sit slightly lower in a gun hold than at vanilla's default pivot.
+        off.y += 1.0F;
+        main.y += 2.0F;
+    }
+
+    /** Vanilla adds 0.4 to both arms while crouching; on an already-raised gun arm that buries the muzzle. */
+    private static void counteractCrouch(ModelPart part, LivingEntity entity) {
+        if (entity.isCrouching()) {
+            part.xRot -= 0.4F;
+        }
     }
 
     /** Gatling hold: both arms forward and fairly level, off hand on the crank rather than braced high. */
