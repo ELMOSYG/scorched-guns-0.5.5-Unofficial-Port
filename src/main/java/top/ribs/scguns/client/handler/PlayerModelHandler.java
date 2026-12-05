@@ -28,11 +28,9 @@ public class PlayerModelHandler {
       GunRenderingHandler renderingHandler = GunRenderingHandler.get();
       if (renderingHandler.isThirdPersonMeleeAttacking()) {
          this.applyCustomArmTransforms(event.getPoseStack(), event.getPartialTick(), (PlayerModel<AbstractClientPlayer>)event.getRenderer().getModel(), player);
-      } else if (!heldItem.isEmpty() && heldItem.getItem() instanceof GunItem
-         && !(Boolean)top.ribs.scguns.Config.CLIENT.display.useVanillaArmPose.get()) {
-         // In vanilla ArmPose mode the body keeps vanilla's rotation. The pose classes below turn the whole body
-         // towards the weapon (25 degrees for two-handed grips, 45 for miniguns), which fought the crossbow-style
-         // arm pose and is what made the third-person view look wrong.
+      } else if (!heldItem.isEmpty() && heldItem.getItem() instanceof GunItem) {
+         // The body turn (25 degrees for two-handed grips, 45 for miniguns) belongs to the mod's own poses, so it
+         // is applied for every gun again now that rifles no longer use vanilla's crossbow hold.
          Gun gun = ((GunItem)heldItem.getItem()).getModifiedGun(heldItem);
          gun.getGeneral()
             .getGripType(heldItem)

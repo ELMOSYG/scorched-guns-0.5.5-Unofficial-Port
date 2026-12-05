@@ -60,11 +60,9 @@ public final class SCGunsArmPoses {
             return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_MINIGUN);
         }
 
-        // Rifles, shotguns and SMGs use vanilla's own crossbow hold: setupAnim calls
-        // AnimationUtils.animateCrossbowHold for it, and that happens before setupAttackAnimation and the crouch
-        // compensation - so the arms still get the attack sway and crouch offset. Our own transform runs at the
-        // tail of setupAnim and therefore froze those out, which is exactly the "locked arms" difference.
-        return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+        // Rifles, shotguns and SMGs keep the mod's own two-handed pose. Vanilla's crossbow hold was tried here and
+        // read wrong next to the rest of the animation set, so the transform below is what applies.
+        return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_RIFLE);
     }
 
     @Nullable
