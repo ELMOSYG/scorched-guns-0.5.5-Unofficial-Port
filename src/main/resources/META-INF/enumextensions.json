@@ -47,7 +47,7 @@
       "name": "SCGUNS_PISTOL",
       "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
       "parameters": {
-        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
         "field": "PROXY_PISTOL"
       }
     },
@@ -56,7 +56,7 @@
       "name": "SCGUNS_RIFLE",
       "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
       "parameters": {
-        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
         "field": "PROXY_RIFLE"
       }
     },
@@ -65,7 +65,7 @@
       "name": "SCGUNS_MINIGUN",
       "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
       "parameters": {
-        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
         "field": "PROXY_MINIGUN"
       }
     },
@@ -74,7 +74,7 @@
       "name": "SCGUNS_BAZOOKA",
       "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
       "parameters": {
-        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
         "field": "PROXY_BAZOOKA"
       }
     }

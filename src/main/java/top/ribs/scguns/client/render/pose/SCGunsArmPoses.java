@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -18,6 +19,7 @@ import net.neoforged.neoforge.client.IArmPoseTransformer;
 import top.ribs.scguns.client.handler.AimingHandler;
 import top.ribs.scguns.common.Gun;
 import top.ribs.scguns.common.GripType;
+import top.ribs.scguns.common.pose.ScgunsArmPoseEnumParameters;
 import top.ribs.scguns.item.GunItem;
 
 /**
@@ -34,22 +36,7 @@ import top.ribs.scguns.item.GunItem;
  * item data.</p>
  */
 public final class SCGunsArmPoses {
-    /** Pistols and other one-handed guns: one arm forward, the other bracing. */
-    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_PISTOL =
-        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformPistol);
-
-    /** Rifles, shotguns and SMGs: both arms forward, barrel follows the head like a crossbow. */
-    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_RIFLE =
-        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformRifle);
-
-    /** Miniguns: both hands forward on the grip, barrel level. Not the same hold as a launcher. */
-    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_MINIGUN =
-        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformMinigun);
-
-    /** Shoulder-fired launchers: the tube sits on the shoulder, so the main arm rides higher and the off hand braces under it. */
-    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_BAZOOKA =
-        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformBazooka);
-
+    /** The extended pose that fits this gun, for {@code IClientItemExtensions#getArmPose}. */
     private SCGunsArmPoses() {
     }
 
@@ -57,11 +44,11 @@ public final class SCGunsArmPoses {
     public static HumanoidModel.ArmPose poseFor(ItemStack stack) {
         GripType grip = gripOf(stack);
         if (grip == GripType.ONE_HANDED || grip == GripType.ONE_HANDED_2) {
-            return PROXY_PISTOL.getValue();
+            return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_PISTOL);
         }
 
         if (grip == GripType.BAZOOKA) {
-            return PROXY_BAZOOKA.getValue();
+            return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_BAZOOKA);
         }
 
         if (grip == GripType.MINI_GUN
@@ -69,13 +56,30 @@ public final class SCGunsArmPoses {
             || grip == GripType.MINI_GUN_3
             || grip == GripType.MINI_GUN_4
             || grip == GripType.MINI_GUN_5) {
-            return PROXY_MINIGUN.getValue();
+            return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_MINIGUN);
         }
 
-        return PROXY_RIFLE.getValue();
+        return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_RIFLE);
     }
 
     @Nullable
+
+    /**
+     * Reads an extended pose, falling back to vanilla's crossbow hold when the extension is not there (for
+     * instance while the enum transformer is still being diagnosed). A null ArmPose silently means "hold it like
+     * any other item", which is exactly the symptom this fallback avoids.
+     */
+    private static HumanoidModel.ArmPose poseOrDefault(EnumProxy<HumanoidModel.ArmPose> proxy) {
+        ArmPose pose;
+        try {
+            pose = proxy.getValue();
+        } catch (RuntimeException broken) {
+            pose = null;
+        }
+
+        return pose != null ? pose : HumanoidModel.ArmPose.CROSSBOW_HOLD;
+    }
+
     private static GripType gripOf(ItemStack stack) {
         if (stack.getItem() instanceof GunItem gunItem) {
             Gun gun = gunItem.getModifiedGun(stack);
@@ -87,21 +91,21 @@ public final class SCGunsArmPoses {
         return null;
     }
 
-    private static void transformPistol(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+    public static void transformPistol(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
         applyHeldAnimation(model, entity, arm, -90.0F, -8.0F, -85.0F, 35.0F, -5.0F);
     }
 
-    private static void transformRifle(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+    public static void transformRifle(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
         applyHeldAnimation(model, entity, arm, -90.0F, -5.0F, -85.0F, 30.0F, 0.0F);
     }
 
     /** Gatling hold: both arms forward and fairly level, off hand on the crank rather than braced high. */
-    private static void transformMinigun(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+    public static void transformMinigun(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
         applyHeldAnimation(model, entity, arm, -84.0F, -12.0F, -80.0F, 20.0F, 0.0F);
     }
 
     /** Shoulder-fired launcher: main arm raised to put the tube on the shoulder, off hand under the fore-end. */
-    private static void transformBazooka(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+    public static void transformBazooka(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
         applyHeldAnimation(model, entity, arm, -104.0F, -3.0F, -96.0F, 22.0F, -8.0F);
     }
 

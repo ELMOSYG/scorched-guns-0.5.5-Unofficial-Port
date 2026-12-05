@@ -156,6 +156,12 @@ mod's own `HumanoidModel.ArmPose` constants (`SCGUNS_PISTOL`, `SCGUNS_RIFLE`, `S
 is the same mechanism Iron's Arms 'n Artifice uses, and it is what lets animation mods and model packs see a
 meaningful pose value instead of a `setupAnim` mixin that overwrites arm angles after them.
 
+The proxy fields themselves live in `common/pose/ScgunsArmPoseEnumParameters`, not next to the transformer. Proxies
+in a `client` package are not resolved by the enum transformer and the whole extension file is dropped silently;
+the first version of this feature did exactly that and every gun fell back to a null pose (plain item hold). If the
+extension is ever missing again, `SCGunsArmPoses#poseOrDefault` falls back to vanilla's `CROSSBOW_HOLD` rather than
+to nothing.
+
 The two mixins that force arm angles (`MixinHumanoidModel` for mobs, `PlayerModelMixin` for players) stand down when
 that option is on. With it off (the default) behaviour is unchanged, which is deliberate: the extended poses have to
 be looked at in game before becoming the default.
