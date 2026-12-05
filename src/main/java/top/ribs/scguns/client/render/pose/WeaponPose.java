@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import top.ribs.scguns.client.handler.GunRenderingHandler;
-import top.ribs.scguns.Config;
 import top.ribs.scguns.client.render.IHeldAnimation;
 
 public abstract class WeaponPose implements IHeldAnimation {
@@ -274,14 +273,6 @@ public abstract class WeaponPose implements IHeldAnimation {
             zoom,
             1.0F
          );
-         // The idle yaw in the pose data exists to line the gun up with the body turn the pose classes used to
-         // write (25 degrees for two-handed grips). Vanilla ArmPose mode has no body turn and moves the shoulders
-         // instead (see SCGunsArmPoses#transformRifle), so keeping that yaw here left the model visibly twisted in
-         // the hand whenever the player was not aiming.
-         if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
-            rotateY = 0.0F;
-         }
-
          poseStack.mulPose(Axis.XP.rotationDegrees(rotateX));
          poseStack.mulPose(Axis.YP.rotationDegrees(rotateY * leftHanded));
          poseStack.mulPose(Axis.ZP.rotationDegrees(rotateZ * leftHanded));

@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import top.ribs.scguns.Config;
 import top.ribs.scguns.client.handler.AimingHandler;
 import top.ribs.scguns.common.Gun;
 import top.ribs.scguns.item.GunItem;
@@ -27,13 +26,6 @@ public class PlayerModelMixin<T extends LivingEntity> {
       at = {@At("TAIL")}
    )
    private void setupAnimTail(T entity, float animationPos, float animationSpeed, float animationBob, float deltaHeadYaw, float headPitch, CallbackInfo ci) {
-      // Vanilla mode: apply the mod's extended ArmPose through its transformer. Absolute arm angles at the end of
-      // setupAnim also cancel the walk swing, which is what a two-handed gun hold needs.
-      if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
-         top.ribs.scguns.client.render.pose.SCGunsArmPoses.applyIfExtended((net.minecraft.client.model.HumanoidModel<?>)(Object)this, entity);
-         return;
-      }
-
       if (entity instanceof Player player) {
          PlayerModel model = (PlayerModel)(Object)this;
          ItemStack heldItem = player.getMainHandItem();

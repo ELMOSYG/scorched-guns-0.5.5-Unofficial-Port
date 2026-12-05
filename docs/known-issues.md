@@ -147,21 +147,3 @@ A beam also has to be ended: the player's client stops its beam from `C2SMessage
 packet, so the first version left every beam permanently active - one endless line that kept following the shooter,
 which read as the mining laser on guns that were semi-automatic beams. The server now schedules
 `S2CMessageStopBeam` two ticks after each shot.
-
-## Held-gun poses: the extended ArmPose mode
-
-`GunItem` answers `IClientItemExtensions#getArmPose`. With `display.useVanillaArmPose` on, it returns one of the
-mod's own `HumanoidModel.ArmPose` constants (`SCGUNS_PISTOL`, `SCGUNS_RIFLE`, `SCGUNS_HEAVY`), registered through
-`META-INF/enumextensions.json` and applied by `client/render/pose/SCGunsArmPoses` as an `IArmPoseTransformer`. That
-is the same mechanism Iron's Arms 'n Artifice uses, and it is what lets animation mods and model packs see a
-meaningful pose value instead of a `setupAnim` mixin that overwrites arm angles after them.
-
-The proxy fields themselves live in `common/pose/ScgunsArmPoseEnumParameters`, not next to the transformer. Proxies
-in a `client` package are not resolved by the enum transformer and the whole extension file is dropped silently;
-the first version of this feature did exactly that and every gun fell back to a null pose (plain item hold). If the
-extension is ever missing again, `SCGunsArmPoses#poseOrDefault` falls back to vanilla's `CROSSBOW_HOLD` rather than
-to nothing.
-
-The two mixins that force arm angles (`MixinHumanoidModel` for mobs, `PlayerModelMixin` for players) stand down when
-that option is on. With it off (the default) behaviour is unchanged, which is deliberate: the extended poses have to
-be looked at in game before becoming the default.

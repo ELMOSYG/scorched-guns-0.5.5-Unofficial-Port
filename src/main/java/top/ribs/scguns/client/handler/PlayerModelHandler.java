@@ -28,12 +28,19 @@ public class PlayerModelHandler {
       GunRenderingHandler renderingHandler = GunRenderingHandler.get();
       if (renderingHandler.isThirdPersonMeleeAttacking()) {
          this.applyCustomArmTransforms(event.getPoseStack(), event.getPartialTick(), (PlayerModel<AbstractClientPlayer>)event.getRenderer().getModel(), player);
+      } else if (!heldItem.isEmpty() && heldItem.getItem() instanceof GunItem) {
+         Gun gun = ((GunItem)heldItem.getItem()).getModifiedGun(heldItem);
+         gun.getGeneral()
+            .getGripType(heldItem)
+            .heldAnimation()
+            .applyPlayerPreRender(
+               player,
+               InteractionHand.MAIN_HAND,
+               AimingHandler.get().getAimProgress(event.getEntity(), event.getPartialTick()),
+               event.getPoseStack(),
+               event.getMultiBufferSource()
+            );
       }
-
-      // The body yaw the pose classes used to force here (25 degrees for two-handed grips, 45 for miniguns,
-      // 35 for launchers) is gone on purpose: it turned the whole body towards the weapon and fought both the
-      // crossbow-style arm pose and the vanilla head/body interpolation. applyPlayerPreRender did nothing else,
-      // so the call was simply removed; held-item transforms are applied from ItemInHandLayerMixin.
    }
 
    @SubscribeEvent

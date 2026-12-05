@@ -27,7 +27,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -40,7 +39,6 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
-import net.minecraft.client.model.HumanoidModel;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.client.GunItemStackRenderer;
@@ -528,18 +526,6 @@ public class GunItem extends Item implements IColored, IMeta {
       consumer.accept(new IClientItemExtensions() {
          public BlockEntityWithoutLevelRenderer getCustomRenderer() {
             return new GunItemStackRenderer();
-         }
-
-         /**
-          * Vanilla's own "holding a gun" answer: the crossbow pose, which is the one vanilla pose that raises both
-          * arms forward and lets them follow the head. Returning it here (instead of overriding arm angles in a
-          * mixin) is what lets other animation mods and model packs see a normal pose and build on it.
-          */
-         @Override
-         public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
-            return (Boolean)Config.CLIENT.display.useVanillaArmPose.get()
-               ? top.ribs.scguns.client.render.pose.SCGunsArmPoses.poseFor(stack)
-               : IClientItemExtensions.DEFAULT.getArmPose(entity, hand, stack);
          }
       });
    }

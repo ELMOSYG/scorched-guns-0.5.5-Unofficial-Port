@@ -41,42 +41,6 @@
         "class": "top/ribs/scguns/common/recipe/ScgunsRecipeBookEnumParameters",
         "field": "PROXY_EXO_SUIT"
       }
-    },
-    {
-      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
-      "name": "SCGUNS_PISTOL",
-      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
-      "parameters": {
-        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
-        "field": "PROXY_PISTOL"
-      }
-    },
-    {
-      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
-      "name": "SCGUNS_RIFLE",
-      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
-      "parameters": {
-        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
-        "field": "PROXY_RIFLE"
-      }
-    },
-    {
-      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
-      "name": "SCGUNS_MINIGUN",
-      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
-      "parameters": {
-        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
-        "field": "PROXY_MINIGUN"
-      }
-    },
-    {
-      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
-      "name": "SCGUNS_BAZOOKA",
-      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
-      "parameters": {
-        "class": "top/ribs/scguns/common/pose/ScgunsArmPoseEnumParameters",
-        "field": "PROXY_BAZOOKA"
-      }
     }
   ]
 }

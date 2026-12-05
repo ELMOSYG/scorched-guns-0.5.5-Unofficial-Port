@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import top.ribs.scguns.Config;
 import top.ribs.scguns.item.GunItem;
 
 /**
@@ -56,19 +55,6 @@ public abstract class MixinHumanoidModel {
    private void overrideGunPose(
       LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci
    ) {
-      // Vanilla mode: the gun reports one of the mod's extended ArmPose constants. Nothing in vanilla calls that
-      // pose's transformer, so it has to be applied here - at the tail of setupAnim, which also replaces the walking
-      // arm swing vanilla wrote earlier instead of adding to it.
-      if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
-         boolean applied = top.ribs.scguns.client.render.pose.SCGunsArmPoses
-            .applyIfExtended((HumanoidModel<?>)(Object)this, entity);
-         if (!applied) {
-            top.ribs.scguns.client.render.pose.SCGunsArmPoses.applyCrossbowHold((HumanoidModel<?>)(Object)this, entity);
-         }
-
-         return;
-      }
-
       if (entity instanceof Mob mob) {
          ItemStack mainHand = mob.getMainHandItem();
          if (mainHand.getItem() instanceof GunItem) {
