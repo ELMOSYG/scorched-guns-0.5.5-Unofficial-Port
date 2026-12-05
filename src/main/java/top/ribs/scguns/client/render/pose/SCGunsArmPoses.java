@@ -176,6 +176,16 @@ public final class SCGunsArmPoses {
                 .heldAnimation()
                 .applyPlayerModelRotation(player, model.rightArm, model.leftArm, model.head, InteractionHand.MAIN_HAND, aimProgress);
 
+            // One-handed poses only write the hand that holds the gun, which left the other arm to vanilla's walking
+            // swing - that is the difference the "pistols still sway, rifles do not" report was seeing. A stable
+            // off arm (when it is empty) makes every gun family behave the same way.
+            if (player.getOffhandItem().isEmpty()) {
+                ModelPart offArm = player.getMainArm() == HumanoidArm.RIGHT ? model.leftArm : model.rightArm;
+                offArm.xRot = 0.0F;
+                offArm.yRot = 0.0F;
+                offArm.zRot = 0.0F;
+            }
+
             if (model instanceof PlayerModel<?> playerModel) {
                 copyAngles(model.rightArm, playerModel.rightSleeve);
                 copyAngles(model.leftArm, playerModel.leftSleeve);
