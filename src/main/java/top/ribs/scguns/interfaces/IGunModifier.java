@@ -87,6 +87,16 @@ public interface IGunModifier {
       return 0.0F;
    }
 
+   /**
+    * Extra jam probability, 0..1, for a gun this attachment is fitted to.
+    *
+    * <p>Added to {@code general.jamChance} and the durability penalty. A part that is meant to make a gun
+    * unreliable - a cheap improvised magazine, say - can return a positive value here.</p>
+    */
+   default float jamChance() {
+      return 0.0F;
+   }
+
    default double modifyReloadSpeed(double reloadSpeed) {
       return reloadSpeed;
    }

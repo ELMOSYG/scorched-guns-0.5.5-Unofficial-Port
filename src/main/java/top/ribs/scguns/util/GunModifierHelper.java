@@ -294,6 +294,27 @@ public class GunModifierHelper {
       return Mth.clamp(chance, 0.0F, 1.0F);
    }
 
+   /**
+    * The gun's own base jam chance plus whatever its attachments add, clamped to 0..1.
+    *
+    * <p>The durability penalty and the Gun Rust enchantment stay in the firing code: they are conditions of the
+    * moment, while this is a property of the weapon as configured.</p>
+    */
+   public static float getJamChance(ItemStack weapon) {
+      float chance = 0.0F;
+      if (weapon.getItem() instanceof GunItem gunItem) {
+         chance += gunItem.getModifiedGun(weapon).getGeneral().getJamChance();
+      }
+
+      for (IAttachment.Type type : IAttachment.Type.values()) {
+         for (IGunModifier modifier : getModifiers(weapon, type)) {
+            chance += modifier.jamChance();
+         }
+      }
+
+      return Mth.clamp(chance, 0.0F, 1.0F);
+   }
+
    public static int getModifiedAmmoCapacity(ItemStack weapon, Gun modifiedGun) {
       int baseCapacity = modifiedGun.getReloads().getMaxAmmo();
 

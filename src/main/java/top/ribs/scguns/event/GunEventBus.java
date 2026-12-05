@@ -89,6 +89,7 @@ import top.ribs.scguns.network.message.C2SMessageReload;
 import top.ribs.scguns.network.message.S2CMessageHotBarrelSync;
 import top.ribs.scguns.util.AirSourceHelper;
 import top.ribs.scguns.util.GunAmmo;
+import top.ribs.scguns.util.GunModifierHelper;
 import top.theillusivec4.curios.api.CuriosApi;
 
 @EventBusSubscriber(
@@ -238,14 +239,17 @@ public class GunEventBus {
             int maxDamage = heldItem.getMaxDamage();
             int currentDamage = heldItem.getDamageValue();
             int gunRustLevel = ScEnchants.level(heldItem, ModEnchantments.GUN_RUST);
-            double jamChance = 0.0;
+            // A gun's data can now say it is unreliable on its own, and attachment modifiers can add to that.
+            double jamChance = (double)GunModifierHelper.getJamChance(heldItem);
             if (gunRustLevel > 0) {
-               jamChance = 0.1 + (double)gunRustLevel * 0.05;
+               jamChance += 0.1 + (double)gunRustLevel * 0.05;
             }
 
             if ((double)currentDamage >= (double)maxDamage * 0.8) {
                jamChance += 0.025;
             }
+
+            jamChance = Math.min(jamChance, 1.0);
 
             if (jamChance > 0.0 && Math.random() < jamChance) {
                event.getEntity().playSound((SoundEvent)ModSounds.ITEM_PISTOL_COCK.get(), 1.0F, 1.0F);

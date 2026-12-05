@@ -1603,6 +1603,14 @@ public class Gun implements IEditorMenu {
       this.criticalChance = criticalChance;
    }
 
+   public float getJamChance() {
+      return this.jamChance;
+   }
+
+   public void setJamChance(float jamChance) {
+      this.jamChance = jamChance;
+   }
+
    public int getEnergyUse() {
       return this.energyUse;
    }
@@ -1647,6 +1655,15 @@ public class Gun implements IEditorMenu {
       private int projectileAmount;
       @Optional
       private float criticalChance;
+      /**
+       * Base chance, 0..1, that a shot jams instead of firing.
+       *
+       * <p>Kept on the general section so a gun's data file can express "this thing is unreliable" without the
+       * durability or Gun Rust enchantment rules the code used to hard-code. Attachments add to it through
+       * {@code IGunModifier#jamChance()}, and the firing code combines the two with the durability penalty.</p>
+       */
+      @Optional
+      private float jamChance;
       @Optional
       private int energyUse;
       @Optional
@@ -1725,6 +1742,7 @@ public class Gun implements IEditorMenu {
          tag.putFloat("RecoilKick", this.recoilKick);
          tag.putFloat("Spread", this.spread);
          tag.putBoolean("AlwaysSpread", this.alwaysSpread);
+         tag.putFloat("JamChance", this.jamChance);
          tag.putInt("ProjectileAmount", this.projectileAmount);
          tag.putFloat("RecoilDurationOffset", this.recoilDurationOffset);
          tag.putFloat("RecoilAdsReduction", this.recoilAdsReduction);
@@ -1831,6 +1849,10 @@ public class Gun implements IEditorMenu {
 
          if (tag.contains("AlwaysSpread", 99)) {
             this.alwaysSpread = tag.getBoolean("AlwaysSpread");
+         }
+
+         if (tag.contains("JamChance", 99)) {
+            this.jamChance = tag.getFloat("JamChance");
          }
 
          if (tag.contains("ProjectileAmount", 99)) {
@@ -1978,6 +2000,10 @@ public class Gun implements IEditorMenu {
 
          object.addProperty("gripType", this.gripType.id().toString());
          object.addProperty("baseGripType", this.baseGripType.id().toString());
+         if (this.jamChance != 0.0F) {
+            object.addProperty("jamChance", this.jamChance);
+         }
+
          if (this.recoilDurationOffset != 0.0F) {
             object.addProperty("recoilDurationOffset", this.recoilDurationOffset);
          }
