@@ -35,6 +35,8 @@ import top.ribs.scguns.init.ModBlocks;
 import top.ribs.scguns.init.ModEffects;
 import top.ribs.scguns.interfaces.IProjectileFactory;
 import top.ribs.scguns.item.GunItem;
+import net.minecraft.server.TickTask;
+import top.ribs.scguns.network.message.S2CMessageStopBeam;
 import top.ribs.scguns.network.PacketHandler;
 import top.ribs.scguns.network.message.S2CMessageBulletTrail;
 import top.ribs.scguns.network.message.S2CMessageEntityCasingEject;
@@ -84,6 +86,19 @@ public class AIGunEvent {
             () -> LevelLocation.create(level, start.x, start.y, start.z, 64.0),
             beamUpdate
          );
+
+      // The player's client stops its beam when the trigger is released. A mob has no such packet, and a beam
+      // object that is never stopped stays active forever - which is why a semi-automatic beam gun drawn this way
+      // looked like the mining laser: one long beam that kept following the shooter. End it a couple of ticks
+      // after each shot: a continuing beam is re-activated by the next update before it lapses, while a
+      // semi-automatic one gets the short flash it is supposed to have.
+      level.getServer().tell(new TickTask(level.getServer().getTickCount() + 2, () ->
+         PacketHandler.getPlayChannel()
+            .sendToNearbyPlayers(
+               () -> LevelLocation.create(level, start.x, start.y, start.z, 64.0),
+               new S2CMessageStopBeam(shooter.getUUID())
+            )
+      ));
 
       level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 4, 0.1, 0.1, 0.1, 0.02);
    }

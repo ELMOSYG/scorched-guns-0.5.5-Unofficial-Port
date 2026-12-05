@@ -142,3 +142,8 @@ Mob beams now use the real rendering: `AIGunEvent#performBeamAttack` sends `S2CM
 shooter's UUID, and `BeamHandler` resolves that UUID to any entity and draws it with
 `calculateOtherEntityBeamOrigin`, which is third-person geometry anchored on the shooter's own eye position. Nothing
 about a mob beam ever goes through the first-person path.
+
+A beam also has to be ended: the player's client stops its beam from `C2SMessageStopBeam`, and a mob has no such
+packet, so the first version left every beam permanently active - one endless line that kept following the shooter,
+which read as the mining laser on guns that were semi-automatic beams. The server now schedules
+`S2CMessageStopBeam` two ticks after each shot.
