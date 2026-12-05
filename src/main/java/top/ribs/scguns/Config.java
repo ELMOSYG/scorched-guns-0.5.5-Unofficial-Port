@@ -384,6 +384,16 @@ public class Config {
       public final DoubleValue dynamicCrosshairMaxScale;
       public final BooleanValue renderArms;
    public final BooleanValue suppressVanillaArmWithGun;
+   /**
+    * Hand the third-person gun pose to vanilla's {@code HumanoidModel.ArmPose} instead of writing arm angles
+    * ourselves.
+    *
+    * <p>This is the compatibility switch. With it on, {@code GunItem} answers
+    * {@code IClientItemExtensions#getArmPose} with {@code ArmPose.CROSSBOW_HOLD} and the two mixins that
+    * force arm rotations (players and mobs) stand down, so another animation mod - or a model pack - sees a
+    * normal vanilla pose it can build on. Off keeps the mod's own tuned poses.</p>
+    */
+   public final BooleanValue useVanillaArmPose;
    public final BooleanValue emfSkipPlayerAnimationWithGun;
       public final BooleanValue sightsUseCutout;
       public final BooleanValue enablePerformanceSulfurCloud;
@@ -489,6 +499,11 @@ public class Config {
                   + " overridden. Turn off to keep the model pack animating and only reapply the pose afterwards."
             )
             .define("emfSkipPlayerAnimationWithGun", true);
+         this.useVanillaArmPose = builder.comment(
+               "If true, gun posing uses vanilla's ArmPose (CROSSBOW_HOLD) instead of the mod's own arm angles."
+                  + " Turn on when another animation mod or model pack should be able to drive the held-gun pose."
+            )
+            .define("useVanillaArmPose", false);
          this.suppressVanillaArmWithGun = builder.comment(
                "If true, the gun model draws the first-person arm and the renderer's own arm is suppressed."
                   + " Turn this off when another mod draws the first-person arm for Scorched Guns."

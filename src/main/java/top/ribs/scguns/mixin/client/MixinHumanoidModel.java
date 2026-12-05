@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import top.ribs.scguns.Config;
 import top.ribs.scguns.item.GunItem;
 
 /**
@@ -55,6 +56,12 @@ public abstract class MixinHumanoidModel {
    private void overrideGunPose(
       LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci
    ) {
+      // Vanilla mode: GunItem reports ArmPose.CROSSBOW_HOLD and vanilla's own setupAnim poses the arms, so
+      // writing angles here would put us back in front of every animation mod that follows.
+      if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
+         return;
+      }
+
       if (entity instanceof Mob mob) {
          ItemStack mainHand = mob.getMainHandItem();
          if (mainHand.getItem() instanceof GunItem) {
