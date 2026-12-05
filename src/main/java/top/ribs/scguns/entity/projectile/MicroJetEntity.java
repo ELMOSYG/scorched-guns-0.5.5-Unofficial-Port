@@ -132,6 +132,11 @@ public class MicroJetEntity extends ProjectileEntity {
          this.checkForDiamondSteelBonus(livingEntity, hitVec);
       }
 
+      // Explode on the target, not where the inflated hit box first touched the shot:
+      // the projectile's own position at that moment was up to a couple of blocks short.
+      if (!this.level().isClientSide()) {
+         this.setPos(entity.getX(), entity.getY() + (double)entity.getBbHeight() * 0.5D, entity.getZ());
+      }
       createMiniExplosion(this, 1.0F);
    }
 
