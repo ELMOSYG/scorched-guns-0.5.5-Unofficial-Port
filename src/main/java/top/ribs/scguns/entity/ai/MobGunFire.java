@@ -101,80 +101,12 @@ public final class MobGunFire {
       rotateToFace(shooter, target);
       shooter.swing(InteractionHand.MAIN_HAND);
 
-      // A beam gun has no projectile to launch: AIGunEvent would build one and the gun would behave like a
-      // rifle with an invisible tracer. Beam modes get their own hitscan path below.
-      if (FireMode.isBeam(gun.getGeneral().getFireMode())) {
-         boolean fired = fireBeam(shooter, target, stack, gun);
-         if (fired) {
-            if (target instanceof Mob mobTarget) {
-               mobTarget.setLastHurtByMob(shooter);
-               mobTarget.setTarget(shooter);
-            }
-         }
-
-         return fired;
-      }
-
       AIGunEvent.performGunAttack(shooter, target, stack, gun, accuracy);
 
       if (target instanceof Mob mobTarget) {
          mobTarget.setLastHurtByMob(shooter);
          mobTarget.setTarget(shooter);
       }
-
-      playFireSound(shooter, stack, gun);
-      consumeAmmo(shooter, stack);
-
-      if (gun.getProjectile() != null && gun.getProjectile().ejectsCasing()
-         && !gun.getProjectile().ejectDuringReload()) {
-         GunEventBus.ejectCasing(shooter.level(), shooter, false);
-      }
-
-      return true;
-   }
-
-   /**
-    * One beam tick for a mob: a hitscan line from the shooter's eye to the target (or whatever blocks first).
-    *
-    * <p>The player's beam lives in {@code BeamWeaponHandler}, which only accepts a {@code ServerPlayer} and whose
-    * rendering is keyed on players, so a mob could not borrow it. This is the same idea reduced to what a mob
-    * needs: check the line, hurt what it hits, draw the line with particles and spend a round. Damage uses the
-    * gun's data and the same modifier chain the projectile path uses.</p>
-    */
-   private static boolean fireBeam(Mob shooter, LivingEntity target, ItemStack stack, Gun gun) {
-      if (!(shooter.level() instanceof net.minecraft.server.level.ServerLevel level)) {
-         return false;
-      }
-
-      Vec3 start = shooter.getEyePosition();
-      Vec3 end = target.getEyePosition();
-      double distance = start.distanceTo(end);
-
-      BlockHitResult blockHit = level.clip(
-         new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)
-      );
-      boolean blocked = blockHit.getType() != HitResult.Type.MISS
-         && blockHit.getLocation().distanceToSqr(start) < distance * distance;
-
-      Vec3 hitPos = blocked ? blockHit.getLocation() : end;
-
-      if (!blocked) {
-         float baseDamage = gun.getProjectile() != null ? gun.getProjectile().getDamage() : 1.0F;
-         float damage = GunModifierHelper.getModifiedDamage(stack, gun, baseDamage);
-         target.hurt(shooter.damageSources().mobAttack(shooter), damage);
-      }
-
-      // The visible line. END_ROD reads as a thin bright beam and needs no client-side renderer.
-      int steps = Math.max(2, (int)(hitPos.distanceTo(start) * 2.0));
-      Vec3 step = hitPos.subtract(start).scale(1.0 / (double)steps);
-      Vec3 point = start;
-
-      for (int i = 0; i < steps; i++) {
-         level.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
-         point = point.add(step);
-      }
-
-      level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 4, 0.1, 0.1, 0.1, 0.02);
 
       playFireSound(shooter, stack, gun);
       consumeAmmo(shooter, stack);

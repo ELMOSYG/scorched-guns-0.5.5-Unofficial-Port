@@ -138,7 +138,7 @@ The client beam code has two entry points and they are not interchangeable:
 An earlier maid-compat attempt routed a maid's beam through the first-person path, which is why the beam appeared in
 the wrong place and followed the camera. Any future mob beam rendering has to go through the third-person path.
 
-The current mob support sidesteps rendering entirely: `AIGunEvent#performBeamAttack` draws the line with `END_ROD`
-particles and the client beam handler is not involved, so no beam is drawn in the wrong space. Turning it into a
-real beam line later means adding a non-player branch to the third-person renderer - not reusing the first-person
-one.
+Mob beams now use the real rendering: `AIGunEvent#performBeamAttack` sends `S2CMessageBeamUpdate` keyed on the
+shooter's UUID, and `BeamHandler` resolves that UUID to any entity and draws it with
+`calculateOtherEntityBeamOrigin`, which is third-person geometry anchored on the shooter's own eye position. Nothing
+about a mob beam ever goes through the first-person path.

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import java.util.UUID;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -71,17 +74,43 @@ public class BeamHandler {
       return interpolateColors(primaryColor, secondaryColor, progress);
    }
 
+   /** Resolves a beam's shooter: a player when there is one, otherwise any entity (maid, guard, raider). */
+   @Nullable
+   private static Entity resolveBeamShooter(UUID shooterId) {
+      if (Minecraft.getInstance().level == null) {
+         return null;
+      }
+
+      Player player = Minecraft.getInstance().level.getPlayerByUUID(shooterId);
+      if (player != null) {
+         return player;
+      }
+
+      for (Entity candidate : Minecraft.getInstance().level.entitiesForRendering()) {
+         if (candidate.getUUID().equals(shooterId)) {
+            return candidate;
+         }
+      }
+
+      return null;
+   }
+
+   /** The item a beam shooter is holding; empty for anything that is not a living entity. */
+   private static ItemStack beamShooterItem(Entity shooter) {
+      return shooter instanceof LivingEntity living ? living.getMainHandItem() : ItemStack.EMPTY;
+   }
+
    private static boolean isAutomaticBeam(UUID playerId) {
       if (Minecraft.getInstance().level == null) {
          return false;
       }
 
-      Player player = Minecraft.getInstance().level.getPlayerByUUID(playerId);
-      if (player == null) {
+      Entity shooter = resolveBeamShooter(playerId);
+      if (shooter == null) {
          return false;
       }
 
-      ItemStack heldItem = player.getMainHandItem();
+      ItemStack heldItem = beamShooterItem(shooter);
       return heldItem.getItem() instanceof GunItem gunItem
          && gunItem.getModifiedGun(heldItem).getGeneral().getFireMode() == FireMode.AUTOMATIC_BEAM;
    }
@@ -124,10 +153,10 @@ public class BeamHandler {
       } else {
          assert Minecraft.getInstance().level != null;
 
-         Player player = Minecraft.getInstance().level.getPlayerByUUID(playerId);
+         Entity shooter = resolveBeamShooter(playerId);
          boolean isBeamFireMode = false;
-         if (player != null) {
-            ItemStack heldItem = player.getMainHandItem();
+         if (shooter != null) {
+            ItemStack heldItem = beamShooterItem(shooter);
             if (heldItem.getItem() instanceof GunItem gunItem) {
                Gun modifiedGun = gunItem.getModifiedGun(heldItem);
                if (modifiedGun != null) {
@@ -193,13 +222,13 @@ public class BeamHandler {
          if (shouldRenderBeam(beamInfo)) {
             assert mc.level != null;
 
-            Player beamPlayer = mc.level.getPlayerByUUID(uuid);
-            if (beamPlayer != null && !beamPlayer.isRemoved()) {
-               ItemStack heldItem = beamPlayer.getMainHandItem();
+            Entity beamShooter = resolveBeamShooter(uuid);
+            if (beamShooter != null && !beamShooter.isRemoved()) {
+               ItemStack heldItem = beamShooterItem(beamShooter);
                if (heldItem.getItem() instanceof GunItem gunItem) {
                   Gun modifiedGun = gunItem.getModifiedGun(heldItem);
                   if (modifiedGun != null) {
-                     renderBeam(beamPlayer, beamInfo, modifiedGun, heldItem, partialTicks, poseStack, bufferSource);
+                     renderBeam(beamShooter, beamInfo, modifiedGun, heldItem, partialTicks, poseStack, bufferSource);
                   }
                }
             }
@@ -212,25 +241,33 @@ public class BeamHandler {
    }
 
    private static void renderBeam(
-      Player beamPlayer, BeamHandler.BeamInfo beamInfo, Gun modifiedGun, ItemStack heldItem, float partialTicks, PoseStack poseStack, BufferSource bufferSource
+      Entity beamShooter, BeamHandler.BeamInfo beamInfo, Gun modifiedGun, ItemStack heldItem, float partialTicks, PoseStack poseStack, BufferSource bufferSource
    ) {
-      float originalBob = beamPlayer.bob;
-      float originalOBob = beamPlayer.oBob;
-      float originalWalkDist = beamPlayer.walkDist;
-      float originalWalkDistO = beamPlayer.walkDistO;
-      if (heldItem.getItem() instanceof GunItem && ((GunItem)heldItem.getItem()).getModifiedGun(heldItem).getGeneral().getFireMode().equals(FireMode.BEAM)) {
-         beamPlayer.bob = 0.0F;
-         beamPlayer.oBob = 0.0F;
-         beamPlayer.walkDist = 0.0F;
-         beamPlayer.walkDistO = 0.0F;
+      // Walk bob exists only on players, and only the local player's own beam may touch it.
+      Player beamPlayer = beamShooter instanceof Player player ? player : null;
+      float originalBob = 0.0F;
+      float originalOBob = 0.0F;
+      float originalWalkDist = 0.0F;
+      float originalWalkDistO = 0.0F;
+      if (beamPlayer != null) {
+         originalBob = beamPlayer.bob;
+         originalOBob = beamPlayer.oBob;
+         originalWalkDist = beamPlayer.walkDist;
+         originalWalkDistO = beamPlayer.walkDistO;
+         if (heldItem.getItem() instanceof GunItem && ((GunItem)heldItem.getItem()).getModifiedGun(heldItem).getGeneral().getFireMode().equals(FireMode.BEAM)) {
+            beamPlayer.bob = 0.0F;
+            beamPlayer.oBob = 0.0F;
+            beamPlayer.walkDist = 0.0F;
+            beamPlayer.walkDistO = 0.0F;
+         }
       }
 
       float[] interpolatedColor = getBeamColorForWeapon(heldItem, modifiedGun);
       float smoothingFactor = System.currentTimeMillis() - beamInfo.startTime < 100L ? 0.6F : 0.3F;
-      Vec3 beamOrigin = calculateBeamOrigin(beamPlayer, modifiedGun, partialTicks);
+      Vec3 beamOrigin = calculateBeamOrigin(beamShooter, modifiedGun, partialTicks);
       beamInfo.smoothedStartPos = beamOrigin;
       Vec3 lookVec = Vec3.directionFromRotation(
-         Mth.lerp(partialTicks, beamPlayer.xRotO, beamPlayer.getXRot()), Mth.lerp(partialTicks, beamPlayer.yRotO, beamPlayer.getYRot())
+         beamShooter.getViewXRot(partialTicks), beamShooter.getViewYRot(partialTicks)
       );
       Vec3 targetEndPos = beamOrigin.add(lookVec.scale(beamInfo.endPos.subtract(beamInfo.startPos).length()));
       beamInfo.smoothedEndPos = smoothPosition(beamInfo.smoothedEndPos, targetEndPos, smoothingFactor);
@@ -248,13 +285,35 @@ public class BeamHandler {
          currentStart = nextPoint;
       }
 
-      beamPlayer.bob = originalBob;
-      beamPlayer.oBob = originalOBob;
-      beamPlayer.walkDist = originalWalkDist;
-      beamPlayer.walkDistO = originalWalkDistO;
+      if (beamPlayer != null) {
+         beamPlayer.bob = originalBob;
+         beamPlayer.oBob = originalOBob;
+         beamPlayer.walkDist = originalWalkDist;
+         beamPlayer.walkDistO = originalWalkDistO;
+      }
    }
 
-   private static Vec3 calculateBeamOrigin(Player player, Gun modifiedGun, float partialTicks) {
+   /** Beam origin for a non-player shooter: third-person geometry around its own eye position. */
+   private static Vec3 calculateOtherEntityBeamOrigin(Entity shooter, Gun modifiedGun, float partialTicks) {
+      Vec3 basePos = new Vec3(
+         Mth.lerp((double)partialTicks, shooter.xo, shooter.getX()),
+         Mth.lerp((double)partialTicks, shooter.yo, shooter.getY()) + (double)shooter.getEyeHeight() - 0.2,
+         Mth.lerp((double)partialTicks, shooter.zo, shooter.getZ())
+      );
+      Vec3 lookVec = Vec3.directionFromRotation(shooter.getViewXRot(partialTicks), shooter.getViewYRot(partialTicks));
+      Vec3 upVec = Vec3.directionFromRotation(shooter.getViewXRot(partialTicks) - 90.0F, shooter.getViewYRot(partialTicks));
+      Vec3 rightVec = lookVec.cross(upVec).normalize();
+      double[] offsets = calculateBeamOffsets(modifiedGun, 0.0F);
+      return basePos.add(rightVec.scale(offsets[0])).add(upVec.scale(offsets[1])).add(lookVec.scale(offsets[2]));
+   }
+
+   private static Vec3 calculateBeamOrigin(Entity shooter, Gun modifiedGun, float partialTicks) {
+      // A beam belonging to anybody but the local player is drawn in world space, never from the camera -
+      // that is the whole difference between the first- and third-person drawings (see docs/known-issues.md).
+      if (!(shooter instanceof Player player)) {
+         return calculateOtherEntityBeamOrigin(shooter, modifiedGun, partialTicks);
+      }
+
       Minecraft mc = Minecraft.getInstance();
       boolean isThirdPerson = mc.options.getCameraType().ordinal() > 0;
       return !isThirdPerson

@@ -26,6 +26,7 @@ import top.ribs.scguns.client.util.PropertyHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import top.ribs.scguns.network.message.S2CMessageBeamUpdate;
 import top.ribs.scguns.common.FireMode;
 import top.ribs.scguns.common.Gun;
 import top.ribs.scguns.common.ProjectileManager;
@@ -74,14 +75,15 @@ public class AIGunEvent {
          target.hurt(shooter.damageSources().mobAttack(shooter), damage * damageMultiplier);
       }
 
-      int steps = Math.max(2, (int)(hitPos.distanceTo(start) * 2.0));
-      Vec3 step = hitPos.subtract(start).scale(1.0 / (double)steps);
-      Vec3 point = start;
-
-      for (int i = 0; i < steps; i++) {
-         level.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
-         point = point.add(step);
-      }
+      // The same packet the player's own beam uses, keyed on the shooter's UUID. The client resolves that UUID to
+      // any entity (not just a player) and draws it through the third-person path, so the gun's own beam texture
+      // and colours are used instead of a stand-in particle.
+      S2CMessageBeamUpdate beamUpdate = new S2CMessageBeamUpdate(shooter.getUUID(), start, hitPos);
+      PacketHandler.getPlayChannel()
+         .sendToNearbyPlayers(
+            () -> LevelLocation.create(level, start.x, start.y, start.z, 64.0),
+            beamUpdate
+         );
 
       level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 4, 0.1, 0.1, 0.1, 0.02);
    }
