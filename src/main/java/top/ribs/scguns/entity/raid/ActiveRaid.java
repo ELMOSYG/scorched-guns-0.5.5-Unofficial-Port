@@ -390,6 +390,14 @@ public class ActiveRaid {
          }
 
          this.henchmanMissingSince.remove(uuid);
+
+         // A removed entity is gone for good (killed, discarded, cleaned up by another mod); only a null
+         // lookup can mean "this chunk is unloaded, it may come back".
+         if (entity.isRemoved()) {
+            iterator.remove();
+            continue;
+         }
+
          if (entity instanceof LivingEntity livingEntity && !livingEntity.isAlive()) {
             iterator.remove();
          }
@@ -532,6 +540,7 @@ public class ActiveRaid {
 
    public void removeHenchman(UUID uuid) {
       this.henchmenUUIDs.remove(uuid);
+      this.henchmanMissingSince.remove(uuid);
    }
 
    public int getAliveHenchmenCount() {
@@ -546,8 +555,9 @@ public class ActiveRaid {
    public boolean canSpawnMoreHenchmen() {
       // maxTotal is part of the raid config and was parsed but never read, so a raid whose alive list kept
       // dropping (see revalidateRaidState) summoned henchmen forever.
+      int maxTotal = this.config.henchmen().maxTotal();
       return this.getAliveHenchmenCount() < this.config.henchmen().maxAlive()
-         && this.totalHenchmenSpawned < this.config.henchmen().maxTotal();
+         && (maxTotal <= 0 || this.totalHenchmenSpawned < maxTotal);
    }
 
    public boolean shouldSpawnHenchmen() {

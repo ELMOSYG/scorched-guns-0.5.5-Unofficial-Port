@@ -321,7 +321,10 @@ public class RaidConfig {
          }
 
          int maxAlive = json.has("max_concurrent") ? json.get("max_concurrent").getAsInt() : (json.has("max_alive") ? json.get("max_alive").getAsInt() : 4);
-         int maxTotal = json.has("max_total") ? json.get("max_total").getAsInt() : 15;
+         // 0 or less means "no total budget": with the alive count now surviving chunk unloads, the
+      // concurrency cap alone keeps a raid bounded, and a hard total only made the boss stop summoning
+      // partway through a long fight.
+      int maxTotal = json.has("max_total") ? json.get("max_total").getAsInt() : -1;
          int spawnInterval = json.has("spawn_interval_ticks") ? json.get("spawn_interval_ticks").getAsInt() : 200;
          int spawnRadius = json.has("spawn_radius") ? json.get("spawn_radius").getAsInt() : 20;
          int spawnAttempts = json.has("spawn_attempts_per_wave") ? json.get("spawn_attempts_per_wave").getAsInt() : 3;
