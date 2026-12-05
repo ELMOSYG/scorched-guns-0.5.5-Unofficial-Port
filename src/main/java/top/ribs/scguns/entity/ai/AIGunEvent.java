@@ -4,6 +4,7 @@ import com.mrcrayfish.framework.api.network.LevelLocation;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +23,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.client.util.PropertyHelper;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import top.ribs.scguns.common.FireMode;
 import top.ribs.scguns.common.Gun;
 import top.ribs.scguns.common.ProjectileManager;
 import top.ribs.scguns.entity.projectile.ProjectileEntity;
@@ -41,6 +46,46 @@ public class AIGunEvent {
       super();
    }
 
+   /**
+    * The beam counterpart of {@link #performGunAttack}: check the line, hurt what it hits, draw it with particles
+    * and let the caller spend a round.
+    */
+   private static void performBeamAttack(Mob shooter, LivingEntity target, ItemStack itemStack, Gun modifiedGun) {
+      if (!(shooter.level() instanceof ServerLevel level)) {
+         return;
+      }
+
+      Vec3 start = shooter.getPosition(1.0F).add(0.0, (double)shooter.getEyeHeight(), 0.0);
+      Vec3 end = target.getEyePosition();
+      double distance = start.distanceTo(end);
+
+      BlockHitResult blockHit = level.clip(
+         new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)
+      );
+      boolean blocked = blockHit.getType() != HitResult.Type.MISS
+         && blockHit.getLocation().distanceToSqr(start) < distance * distance;
+      Vec3 hitPos = blocked ? blockHit.getLocation() : end;
+
+      if (!blocked) {
+         float baseDamage = modifiedGun.getProjectile() != null ? modifiedGun.getProjectile().getDamage() : 1.0F;
+         float damage = GunModifierHelper.getModifiedDamage(itemStack, modifiedGun, baseDamage);
+         float damageMultiplier = getDifficultyDamageMultiplier(level.getDifficulty())
+            * safeRead(() -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D).floatValue();
+         target.hurt(shooter.damageSources().mobAttack(shooter), damage * damageMultiplier);
+      }
+
+      int steps = Math.max(2, (int)(hitPos.distanceTo(start) * 2.0));
+      Vec3 step = hitPos.subtract(start).scale(1.0 / (double)steps);
+      Vec3 point = start;
+
+      for (int i = 0; i < steps; i++) {
+         level.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
+         point = point.add(step);
+      }
+
+      level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 4, 0.1, 0.1, 0.1, 0.02);
+   }
+
    public static Vec3 getLeadingDirection(LivingEntity shooter, LivingEntity target, double projectileSpeed) {
       Vec3 targetPos = target.position().add(0.0, (double)target.getEyeHeight() * 0.8, 0.0);
       Vec3 targetVelocity = target.getDeltaMovement();
@@ -53,6 +98,13 @@ public class AIGunEvent {
    }
 
    public static void performGunAttack(Mob shooter, LivingEntity target, ItemStack itemStack, Gun modifiedGun, float accuracyModifier) {
+      // A beam gun has no projectile: building one here made every beam weapon fired by a mob (a maid, a guard,
+      // a raider) behave like a rifle with an invisible tracer. Any caller now gets the hitscan line instead.
+      if (FireMode.isBeam(modifiedGun.getGeneral().getFireMode())) {
+         performBeamAttack(shooter, target, itemStack, modifiedGun);
+         return;
+      }
+
       Level level = shooter.level();
       if (!level.isClientSide()) {
          int count = modifiedGun.getProjectile().getProjectileAmount();
