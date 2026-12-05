@@ -568,6 +568,11 @@ public class ActiveRaid {
       this.spawnTimer = this.config.henchmen().spawnIntervalTicks();
    }
 
+   /** Overrides the next wave delay; used when a wave could not place anybody. */
+   public void setSpawnTimer(int ticks) {
+      this.spawnTimer = Math.max(1, ticks);
+   }
+
    public void endRaid(boolean bossDefeated) {
       if (this.isActive) {
          this.isActive = false;

@@ -82,6 +82,9 @@ public class RaidManager {
     * keeps the fight on the ground the boss is standing on.</p>
     */
    private static final int MAX_HENCHMAN_VERTICAL_OFFSET = 5;
+
+   /** How soon a wave that could not place anybody is retried. */
+   private static final int RETRY_SPAWN_TIMER_TICKS = 40;
    private static final Map<ResourceLocation, RaidManager> INSTANCES = new HashMap<>();
    private UUID currentActiveRaidId = null;
    private static final Map<UUID, ActiveRaid> activeRaids = new HashMap<>();
@@ -120,6 +123,7 @@ public class RaidManager {
       ActiveRaid raid = manager.getCurrentActiveRaid();
       if (raid != null && raid.isActive()) {
          LivingEntity boss = raid.getBoss();
+      int spawned = 0;
          if (boss != null && boss.isAlive()) {
             boss.discard();
          }
@@ -233,8 +237,14 @@ public class RaidManager {
          } else {
             raid.tick();
             if (raid.shouldSpawnHenchmen()) {
-               this.spawnHenchmen(raid, level);
-               raid.resetSpawnTimer();
+               int spawned = this.spawnHenchmen(raid, level);
+               if (spawned > 0) {
+                  raid.resetSpawnTimer();
+               } else {
+                  // Nothing fitted into the world this wave: retry soon instead of burning a
+                  // whole interval, otherwise an unlucky boss looks like one that stopped summoning.
+                  raid.setSpawnTimer(RETRY_SPAWN_TIMER_TICKS);
+               }
             }
          }
       }
@@ -676,9 +686,10 @@ public class RaidManager {
       }
    }
 
-   private void spawnHenchmen(ActiveRaid raid, ServerLevel level) {
+   private int spawnHenchmen(ActiveRaid raid, ServerLevel level) {
       RaidConfig.HenchmenData henchmenData = raid.getConfig().henchmen();
       LivingEntity boss = raid.getBoss();
+      int spawned = 0;
       if (boss != null && boss.isAlive()) {
          Vec3 bossPos = boss.position();
 
@@ -690,11 +701,14 @@ public class RaidManager {
                   Mob henchman = this.spawnHenchman(raid, type, level, spawnPos);
                   if (henchman != null) {
                      raid.addHenchman(henchman.getUUID());
+                     spawned++;
                   }
                }
             }
          }
       }
+
+      return spawned;
    }
 
    @Nullable
@@ -710,6 +724,24 @@ public class RaidManager {
          BlockPos groundPos = this.findSurfaceSpawn(level, BlockPos.containing(x, center.y, z));
          if (groundPos != null && Math.abs(groundPos.getY() - center.y) <= (double)MAX_HENCHMAN_VERTICAL_OFFSET) {
             return new Vec3((double)groundPos.getX() + 0.5, (double)groundPos.getY(), (double)groundPos.getZ() + 0.5);
+         }
+      }
+
+      // The sky rule is what the raid itself uses, but a fight that drifts under a canopy, into a cave mouth
+      // or beside a player's walls has no open surface to put raiders on - and a wave that placed nobody looked
+      // exactly like "the boss stopped summoning after its henchmen died". Fall back to any spot a mob fits
+      // into near the boss, without the sky requirement.
+      for (int attempt = 0; attempt < 24; attempt++) {
+         double angle = random.nextDouble() * Math.PI * 2.0;
+         double distance = 2.0 + random.nextDouble() * (double)Math.max(2, radius);
+         double x = center.x + Math.cos(angle) * distance;
+         double z = center.z + Math.sin(angle) * distance;
+
+         for (int dy = MAX_HENCHMAN_VERTICAL_OFFSET; dy >= -MAX_HENCHMAN_VERTICAL_OFFSET; dy--) {
+            BlockPos candidate = BlockPos.containing(x, center.y + (double)dy, z);
+            if (!level.isOutsideBuildHeight(candidate) && this.isStandableSpawn(level, candidate)) {
+               return new Vec3((double)candidate.getX() + 0.5, (double)candidate.getY(), (double)candidate.getZ() + 0.5);
+            }
          }
       }
 
