@@ -62,11 +62,20 @@
     },
     {
       "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
-      "name": "SCGUNS_HEAVY",
+      "name": "SCGUNS_MINIGUN",
       "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
       "parameters": {
         "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
-        "field": "PROXY_HEAVY"
+        "field": "PROXY_MINIGUN"
+      }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "SCGUNS_BAZOOKA",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "top/ribs/scguns/client/render/pose/SCGunsArmPoses",
+        "field": "PROXY_BAZOOKA"
       }
     }
   ]

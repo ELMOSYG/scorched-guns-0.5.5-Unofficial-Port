@@ -42,9 +42,13 @@ public final class SCGunsArmPoses {
     public static final EnumProxy<HumanoidModel.ArmPose> PROXY_RIFLE =
         new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformRifle);
 
-    /** Miniguns and launchers: rifle pose plus the extra shoulder adjustment those need. */
-    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_HEAVY =
-        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformHeavy);
+    /** Miniguns: both hands forward on the grip, barrel level. Not the same hold as a launcher. */
+    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_MINIGUN =
+        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformMinigun);
+
+    /** Shoulder-fired launchers: the tube sits on the shoulder, so the main arm rides higher and the off hand braces under it. */
+    public static final EnumProxy<HumanoidModel.ArmPose> PROXY_BAZOOKA =
+        new EnumProxy<>(HumanoidModel.ArmPose.class, false, (IArmPoseTransformer) SCGunsArmPoses::transformBazooka);
 
     private SCGunsArmPoses() {
     }
@@ -56,13 +60,16 @@ public final class SCGunsArmPoses {
             return PROXY_PISTOL.getValue();
         }
 
+        if (grip == GripType.BAZOOKA) {
+            return PROXY_BAZOOKA.getValue();
+        }
+
         if (grip == GripType.MINI_GUN
             || grip == GripType.MINI_GUN_2
             || grip == GripType.MINI_GUN_3
             || grip == GripType.MINI_GUN_4
-            || grip == GripType.MINI_GUN_5
-            || grip == GripType.BAZOOKA) {
-            return PROXY_HEAVY.getValue();
+            || grip == GripType.MINI_GUN_5) {
+            return PROXY_MINIGUN.getValue();
         }
 
         return PROXY_RIFLE.getValue();
@@ -88,8 +95,14 @@ public final class SCGunsArmPoses {
         applyHeldAnimation(model, entity, arm, -90.0F, -5.0F, -85.0F, 30.0F, 0.0F);
     }
 
-    private static void transformHeavy(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
-        applyHeldAnimation(model, entity, arm, -95.0F, -10.0F, -80.0F, 25.0F, 5.0F);
+    /** Gatling hold: both arms forward and fairly level, off hand on the crank rather than braced high. */
+    private static void transformMinigun(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+        applyHeldAnimation(model, entity, arm, -84.0F, -12.0F, -80.0F, 20.0F, 0.0F);
+    }
+
+    /** Shoulder-fired launcher: main arm raised to put the tube on the shoulder, off hand under the fore-end. */
+    private static void transformBazooka(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
+        applyHeldAnimation(model, entity, arm, -104.0F, -3.0F, -96.0F, 22.0F, -8.0F);
     }
 
     /**
