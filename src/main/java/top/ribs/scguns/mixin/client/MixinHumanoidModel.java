@@ -60,7 +60,12 @@ public abstract class MixinHumanoidModel {
       // pose's transformer, so it has to be applied here - at the tail of setupAnim, which also replaces the walking
       // arm swing vanilla wrote earlier instead of adding to it.
       if ((Boolean)Config.CLIENT.display.useVanillaArmPose.get()) {
-         top.ribs.scguns.client.render.pose.SCGunsArmPoses.applyIfExtended((HumanoidModel<?>)(Object)this, entity);
+         boolean applied = top.ribs.scguns.client.render.pose.SCGunsArmPoses
+            .applyIfExtended((HumanoidModel<?>)(Object)this, entity);
+         if (!applied) {
+            top.ribs.scguns.client.render.pose.SCGunsArmPoses.applyCrossbowHold((HumanoidModel<?>)(Object)this, entity);
+         }
+
          return;
       }
 

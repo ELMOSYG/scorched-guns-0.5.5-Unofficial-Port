@@ -3,6 +3,7 @@ package top.ribs.scguns.client.render.pose;
 import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.PlayerModel;
@@ -59,7 +60,11 @@ public final class SCGunsArmPoses {
             return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_MINIGUN);
         }
 
-        return poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_RIFLE);
+        // Rifles, shotguns and SMGs use vanilla's own crossbow hold: setupAnim calls
+        // AnimationUtils.animateCrossbowHold for it, and that happens before setupAttackAnimation and the crouch
+        // compensation - so the arms still get the attack sway and crouch offset. Our own transform runs at the
+        // tail of setupAnim and therefore froze those out, which is exactly the "locked arms" difference.
+        return HumanoidModel.ArmPose.CROSSBOW_HOLD;
     }
 
     @Nullable
@@ -69,6 +74,20 @@ public final class SCGunsArmPoses {
      * instance while the enum transformer is still being diagnosed). A null ArmPose silently means "hold it like
      * any other item", which is exactly the symptom this fallback avoids.
      */
+    /**
+     * Applies vanilla's crossbow hold by hand. Players get it from {@code PlayerRenderer}, which is the only place
+     * NeoForge consults {@code IClientItemExtensions#getArmPose}; a mob's arm pose is never resolved from the item,
+     * so the same two calls have to be made here.
+     */
+    public static void applyCrossbowHold(HumanoidModel<?> model, LivingEntity entity) {
+        if (!(entity.getMainHandItem().getItem() instanceof GunItem)) {
+            return;
+        }
+
+        boolean rightHanded = entity.getMainArm() == HumanoidArm.RIGHT;
+        AnimationUtils.animateCrossbowHold(model.rightArm, model.leftArm, model.head, rightHanded);
+    }
+
     private static HumanoidModel.ArmPose poseOrDefault(EnumProxy<HumanoidModel.ArmPose> proxy) {
         ArmPose pose;
         try {
@@ -89,14 +108,14 @@ public final class SCGunsArmPoses {
      * the two {@code setupAnim} hooks (mobs and players) means the pose is written as absolute arm angles at the
      * end of vanilla's pass, so the walking arm swing vanilla applied earlier is replaced rather than added to.</p>
      */
-    public static void applyIfExtended(HumanoidModel<?> model, LivingEntity entity) {
+    public static boolean applyIfExtended(HumanoidModel<?> model, LivingEntity entity) {
         if (entity == null) {
-            return;
+            return false;
         }
 
         ItemStack held = entity.getMainHandItem();
         if (!(held.getItem() instanceof GunItem)) {
-            return;
+            return false;
         }
 
         HumanoidModel.ArmPose pose;
@@ -104,21 +123,23 @@ public final class SCGunsArmPoses {
             pose = net.neoforged.neoforge.client.extensions.common.IClientItemExtensions.of(held)
                 .getArmPose(entity, InteractionHand.MAIN_HAND, held);
         } catch (RuntimeException broken) {
-            return;
+            return false;
         }
 
         if (pose == null || (pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_PISTOL)
             && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_RIFLE)
             && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_MINIGUN)
             && pose != poseOrDefault(ScgunsArmPoseEnumParameters.PROXY_BAZOOKA))) {
-            return;
+            return false;
         }
 
         HumanoidArm arm = entity.getMainArm();
         try {
             applyTyped(pose, model, entity, arm);
+            return true;
         } catch (RuntimeException broken) {
             // A broken pose must never take the renderer down; leaving vanilla's arm angles is a fine fallback.
+            return false;
         }
     }
 
