@@ -1,6 +1,9 @@
 package top.ribs.scguns.entity.raid;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +40,15 @@ public class ActiveRaid {
     * (HANDOFF section 74).
     */
    private static final int BOSS_LOST_GRACE_TICKS = 6000;
+   /**
+    * How long a henchman may stay unresolvable (its chunk is unloaded) before the raid stops counting it.
+    *
+    * <p>An unloaded raider is not a dead one. Treating "not resolvable" as "gone" meant every chunk unload
+    * silently emptied the alive list, which refilled the spawn budget and let the boss summon forever -
+    * and, once the chunk loaded again, the survivors were no longer tracked at all: no targeting, no
+    * cleanup, no boss-bar accounting.</p>
+    */
+   private static final int HENCHMAN_LOST_GRACE_TICKS = 6000;
    private final UUID raidId;
    private final Integer raidLevel;
    private final RaidConfig.RaidData config;
@@ -47,6 +59,8 @@ public class ActiveRaid {
    private UUID mountUUID;
    private UUID targetPlayerUUID;
    private final Set<UUID> henchmenUUIDs;
+   /** When each tracked henchman was last found missing from the level, keyed by UUID. */
+   private final Map<UUID, Long> henchmanMissingSince = new HashMap<>();
    private int spawnTimer;
    private int totalHenchmenSpawned;
    private boolean isActive;
@@ -354,7 +368,32 @@ public class ActiveRaid {
    }
 
    private void revalidateRaidState() {
-      this.henchmenUUIDs.removeIf(uuid -> this.level.getEntity(uuid) instanceof LivingEntity livingEntity ? !livingEntity.isAlive() : true);
+      long now = this.level.getGameTime();
+      Iterator<UUID> iterator = this.henchmenUUIDs.iterator();
+
+      while (iterator.hasNext()) {
+         UUID uuid = iterator.next();
+         Entity entity = this.level.getEntity(uuid);
+
+         if (entity == null) {
+            // Not resolvable: the chunk is unloaded (or the entity is being moved between levels). Keep
+            // counting it until the grace runs out, so unloading a chunk can neither refill the spawn
+            // budget nor strip a returning henchman of its raid membership.
+            Long missingSince = this.henchmanMissingSince.get(uuid);
+            if (missingSince == null) {
+               this.henchmanMissingSince.put(uuid, now);
+            } else if (now - missingSince > (long)HENCHMAN_LOST_GRACE_TICKS) {
+               this.henchmanMissingSince.remove(uuid);
+               iterator.remove();
+            }
+            continue;
+         }
+
+         this.henchmanMissingSince.remove(uuid);
+         if (entity instanceof LivingEntity livingEntity && !livingEntity.isAlive()) {
+            iterator.remove();
+         }
+      }
    }
 
    public void updateBossBarPlayers() {
@@ -505,7 +544,10 @@ public class ActiveRaid {
    }
 
    public boolean canSpawnMoreHenchmen() {
-      return this.getAliveHenchmenCount() < this.config.henchmen().maxAlive();
+      // maxTotal is part of the raid config and was parsed but never read, so a raid whose alive list kept
+      // dropping (see revalidateRaidState) summoned henchmen forever.
+      return this.getAliveHenchmenCount() < this.config.henchmen().maxAlive()
+         && this.totalHenchmenSpawned < this.config.henchmen().maxTotal();
    }
 
    public boolean shouldSpawnHenchmen() {
@@ -564,6 +606,7 @@ public class ActiveRaid {
       }
 
       this.henchmenUUIDs.clear();
+      this.henchmanMissingSince.clear();
    }
 
    private void cleanupMount(boolean wasBossDefeated) {

@@ -74,6 +74,14 @@ public class RaidManager {
    private static final long NIGHT_START = 13000L;
    private static final long RAID_SPAWN_TIME = 18000L;
    private static final int SAVE_INTERVAL = 100;
+   /**
+    * How far above or below the boss a henchman may appear.
+    *
+    * <p>The search used to take the heightmap surface blindly, so a player's base roof counted as "the
+    * surface" and raiders dropped onto it from above. Keeping the spawn within a few blocks of the boss
+    * keeps the fight on the ground the boss is standing on.</p>
+    */
+   private static final int MAX_HENCHMAN_VERTICAL_OFFSET = 5;
    private static final Map<ResourceLocation, RaidManager> INSTANCES = new HashMap<>();
    private UUID currentActiveRaidId = null;
    private static final Map<UUID, ActiveRaid> activeRaids = new HashMap<>();
@@ -700,7 +708,7 @@ public class RaidManager {
          double z = center.z + Math.sin(angle) * distance;
          // Same rule as the raid itself: the surface, open to the sky (HANDOFF section 76).
          BlockPos groundPos = this.findSurfaceSpawn(level, BlockPos.containing(x, center.y, z));
-         if (groundPos != null) {
+         if (groundPos != null && Math.abs(groundPos.getY() - center.y) <= (double)MAX_HENCHMAN_VERTICAL_OFFSET) {
             return new Vec3((double)groundPos.getX() + 0.5, (double)groundPos.getY(), (double)groundPos.getZ() + 0.5);
          }
       }
