@@ -70,11 +70,21 @@ public class AIGunEvent {
       Vec3 hitPos = blocked ? blockHit.getLocation() : end;
 
       if (!blocked) {
+         // The gun's own damage, the same numbers a player's beam uses. The mob projectile path scales its hits by
+         // difficulty and mobGunDamageMultiplier, but a beam is a continuous attack - applying that factor made a
+         // maid's beam do a fraction of the gun's listed damage.
          float baseDamage = modifiedGun.getProjectile() != null ? modifiedGun.getProjectile().getDamage() : 1.0F;
          float damage = GunModifierHelper.getModifiedDamage(itemStack, modifiedGun, baseDamage);
-         float damageMultiplier = getDifficultyDamageMultiplier(level.getDifficulty())
-            * safeRead(() -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D).floatValue();
-         target.hurt(shooter.damageSources().mobAttack(shooter), damage * damageMultiplier);
+
+         // A beam lands every tick. Vanilla's ten-tick invulnerability window silently dropped most of those hits,
+         // so the target only took one hit per window. The player's beam clears the window after each hit; a mob's
+         // has to clear it before the hit as well, otherwise a shot that arrives while the target is still
+         // invulnerable from anything else is lost outright.
+         target.invulnerableTime = 0;
+         boolean damaged = target.hurt(shooter.damageSources().mobAttack(shooter), damage);
+         if (damaged) {
+            target.invulnerableTime = 0;
+         }
       }
 
       // The same packet the player's own beam uses, keyed on the shooter's UUID. The client resolves that UUID to
