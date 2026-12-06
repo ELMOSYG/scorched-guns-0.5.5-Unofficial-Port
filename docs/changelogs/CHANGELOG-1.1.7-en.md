@@ -2,6 +2,16 @@ Changes in 1.1.7
 
 This release is about the raid system.
 
+Added
+
+- Guns can now carry their own jam chance in data (`general.jamChance`, a value from 0 to 1). Jamming used to come
+  only from low durability and the Gun Rust enchantment; a cheap or worn gun can now say in its own JSON that it is
+  jamming-prone.
+- Attachments can add to that chance through `IGunModifier#jamChance()`, which is what makes "a cheap magazine jams
+  more often" designs possible.
+- Both new sources are added to the existing Gun Rust and durability rules and clamped to 0-1, and a gun that does
+  not set them behaves exactly as before.
+
 Fixed
 
 - Henchmen no longer spawn on rooftops. The spawn search only looked at the heightmap surface, so a player's base roof
