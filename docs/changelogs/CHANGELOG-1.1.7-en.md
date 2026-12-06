@@ -37,6 +37,10 @@ Fixed
   slot configured with scale 0 is also no longer handed to the item renderer (a zero matrix draws garbage), and the
   GeckoLib attachment layer only takes over when both its model and its texture really ship.
 
+- Fixed a crash (`Pose stack not empty`) when switching to a stock-capable gun in third person. The previous build
+  skipped zero-scale attachment slots by leaving the render loop early, which skipped the matching pop and leaked one
+  pose frame per frame until vanilla's own check tripped. The check now happens before the push.
+
 Notes
 
 - Target: Minecraft 1.21.1, NeoForge 21.1.x, Java 21.
