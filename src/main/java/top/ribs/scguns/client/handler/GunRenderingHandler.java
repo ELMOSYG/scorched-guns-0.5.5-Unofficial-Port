@@ -923,7 +923,17 @@ public class GunRenderingHandler {
                (Item)ModItems.ANTHRALITE_BAYONET.get(),
                (Item)ModItems.DIAMOND_BAYONET.get(),
                (Item)ModItems.NETHERITE_BAYONET.get(),
-               (Item)ModItems.EXTENDED_BARREL.get()
+               (Item)ModItems.EXTENDED_BARREL.get(),
+               // Stocks are not separate attachment meshes: the gun's own GeckoLib model carries light_stock /
+               // wooden_stock / weighted_stock bones and draws them itself. Rendering the stock item model here
+               // as well put a second, wrongly-placed stock on the gun - and because this path wraps the baked
+               // model in GunModel, whose render types point at the block atlas, an item-atlas texture came out as
+               // the missing-texture checkerboard. That is the purple block krauser and soul_drummer showed in
+               // third person only (first person and the inventory use GunItemStackRenderer instead).
+               (Item)ModItems.LIGHT_STOCK.get(),
+               (Item)ModItems.WOODEN_STOCK.get(),
+               (Item)ModItems.WEIGHTED_STOCK.get(),
+               (Item)ModItems.BUMP_STOCK.get()
             );
 
             for (String tagKey : attachments.getAllKeys()) {
