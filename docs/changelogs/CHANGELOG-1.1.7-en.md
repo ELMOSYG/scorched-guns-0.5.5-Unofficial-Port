@@ -31,15 +31,9 @@ Fixed
   inflated by the round's radius).
 
 - Fixed the purple/black light stock on krauser and soul_drummer in third person. Their stocks are not bones of the gun
-  model but separate models drawn by each gun's override model (KrauserModel, SoulDrummerModel), and that model
+  model but a separate model drawn by each gun's override model (KrauserModel, SoulDrummerModel), and that model
   referenced a texture, scguns:item/krauser_stocks, which never shipped - so it resolved to the missing-texture
-  checkerboard. It now uses the gun's own sheet (scguns:item/krauser), like the same gun's wooden and heavy stocks. A
-  slot configured with scale 0 is also no longer handed to the item renderer (a zero matrix draws garbage), and the
-  GeckoLib attachment layer only takes over when both its model and its texture really ship.
-
-- Fixed a crash (`Pose stack not empty`) when switching to a stock-capable gun in third person. The previous build
-  skipped zero-scale attachment slots by leaving the render loop early, which skipped the matching pop and leaked one
-  pose frame per frame until vanilla's own check tripped. The check now happens before the push.
+  checkerboard. It now uses the gun's own sheet (scguns:item/krauser), like the same gun's wooden and heavy stocks.
 
 Notes
 

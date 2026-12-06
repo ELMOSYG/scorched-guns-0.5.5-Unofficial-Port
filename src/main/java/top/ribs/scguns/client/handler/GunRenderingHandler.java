@@ -931,17 +931,6 @@ public class GunRenderingHandler {
                if (type != null && modifiedGun.canAttachType(type)) {
                   ItemStack attachmentStack = Gun.getAttachment(type, stack);
                   if (!customAttachments.contains(attachmentStack.getItem()) && !attachmentStack.isEmpty()) {
-                     // A zero component means "do not draw this slot's item model": gun JSONs use
-                     // "stock": {"scale": 0.0} for every gun that lets the player attach a stock, because the stock is
-                     // part of the gun's own model. Scaling to zero used to still hand a degenerate matrix to the item
-                     // renderer, which produced the purple garbage seen on krauser and soul_drummer in third person.
-                     // Checked BEFORE pushing the pose: leaving the loop with a pushed matrix unbalanced the level's
-                     // pose stack and crashed the client with "Pose stack not empty".
-                     Vec3 scale = PropertyHelper.getAttachmentScale(stack, modifiedGun, type);
-                     if (scale.x == 0.0 || scale.y == 0.0 || scale.z == 0.0) {
-                        continue;
-                        }
-
                      poseStack.pushPose();
                      Vec3 origin = PropertyHelper.getModelOrigin(attachmentStack, PropertyHelper.ATTACHMENT_DEFAULT_ORIGIN);
                      poseStack.translate(-origin.x * 0.0625, -origin.y * 0.0625, -origin.z * 0.0625);
@@ -949,7 +938,9 @@ public class GunRenderingHandler {
                      poseStack.translate(gunOrigin.x * 0.0625, gunOrigin.y * 0.0625, gunOrigin.z * 0.0625);
                      Vec3 translation = PropertyHelper.getAttachmentPosition(stack, modifiedGun, type).subtract(gunOrigin);
                      poseStack.translate(translation.x * 0.0625, translation.y * 0.0625, translation.z * 0.0625);
+                     Vec3 scale = PropertyHelper.getAttachmentScale(stack, modifiedGun, type);
                      Vec3 center = origin.subtract(8.0, 8.0, 8.0).scale(0.0625);
+                     poseStack.translate(center.x, center.y, center.z);
                      poseStack.scale((float)scale.x, (float)scale.y, (float)scale.z);
                      poseStack.translate(-center.x, -center.y, -center.z);
                      IOverrideModel model = ModelOverrides.getModel(attachmentStack);
@@ -968,12 +959,7 @@ public class GunRenderingHandler {
                               renderTypeBuffer,
                               light,
                               OverlayTexture.NO_OVERLAY,
-                           // Do NOT wrap this in GunModel: that wrapper forces RenderType.entityTranslucent with the
-                           // BLOCK atlas, while the attachment models here (the stocks especially) are ordinary item
-                           // models whose texture lives in the ITEM atlas. Sampling the block atlas for an item
-                           // texture is what produced the missing-texture checkerboard in third person. The baked
-                           // model already carries the right render types from its own json.
-                           bakedModel
+                              GunModel.wrap(bakedModel)
                            );
                      }
 

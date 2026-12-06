@@ -879,13 +879,6 @@ public class AnimatedGunRenderer extends GeoItemRenderer<AnimatedGunItem> implem
       Vec3 gunOrigin = PropertyHelper.getModelOrigin(stack, PropertyHelper.GUN_DEFAULT_ORIGIN);
       Vec3 translation = PropertyHelper.getAttachmentPosition(stack, modifiedGun, type).subtract(gunOrigin);
       Vec3 scale = PropertyHelper.getAttachmentScale(stack, modifiedGun, type);
-      // Same rule as the held-item path: a zero scale means the slot is drawn by the gun's own model, not by an
-      // attachment item model.
-      if (scale.x == 0.0 || scale.y == 0.0 || scale.z == 0.0) {
-         poseStack.popPose();
-         return;
-      }
-
       Vec3 center = origin.subtract(8.0, 8.0, 8.0).scale(0.0625);
       poseStack.translate(-origin.x * 0.0625, -origin.y * 0.0625, -origin.z * 0.0625);
       poseStack.translate(gunOrigin.x * 0.0625, gunOrigin.y * 0.0625, gunOrigin.z * 0.0625);
