@@ -24,6 +24,7 @@ public class SCEntityAttributes {
       event.add(EntityType.PLAYER, SCAttributes.BULLET_DAMAGE_MULTIPLIER);
       event.add(EntityType.PLAYER, SCAttributes.SPREAD_MULTIPLIER);
       event.add(EntityType.PLAYER, SCAttributes.BULLET_RESISTANCE);
+      event.add(EntityType.PLAYER, SCAttributes.GUN_JAM_CHANCE);
 
       // Every living entity that already carries attributes gets the new one too, with 1.0 as the
       // default. Nothing changes for mobs that were never configured, and a data pack or KubeJS can
@@ -33,6 +34,7 @@ public class SCEntityAttributes {
          EntityType<? extends net.minecraft.world.entity.LivingEntity> livingType =
             (EntityType<? extends net.minecraft.world.entity.LivingEntity>) type;
          event.add(livingType, SCAttributes.BULLET_RESISTANCE);
+         event.add(livingType, SCAttributes.GUN_JAM_CHANCE);
       }
    }
 }

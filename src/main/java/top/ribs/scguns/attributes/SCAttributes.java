@@ -30,6 +30,15 @@ public class SCAttributes {
       "bullet_resistance",
       () -> new RangedAttribute("attribute.scguns.bullet_resistance", 1.0, 0.0, 10.0).setSyncable(true));
 
+   /**
+    * Extra chance, 0..1, that a shot jams for this shooter. Added on top of the gun's own {@code jamChance},
+    * its attachment modifiers and the durability / Gun Rust rules, so a data pack, KubeJS or {@code /attribute}
+    * can make any entity's guns less (or more) reliable without touching item data.
+    */
+   public static final DeferredHolder<Attribute, Attribute> GUN_JAM_CHANCE = ATTRIBUTES.register(
+      "gun_jam_chance",
+      () -> new RangedAttribute("attribute.scguns.gun_jam_chance", 0.0, 0.0, 1.0).setSyncable(true));
+
    public SCAttributes() {
       super();
    }

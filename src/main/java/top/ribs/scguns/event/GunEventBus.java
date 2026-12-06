@@ -249,6 +249,8 @@ public class GunEventBus {
                jamChance += 0.025;
             }
 
+            // An independent, data-pack tunable source: the shooter's own gun_jam_chance attribute.
+            jamChance += (double)player.getAttributeValue(top.ribs.scguns.attributes.SCAttributes.GUN_JAM_CHANCE);
             jamChance = Math.min(jamChance, 1.0);
 
             if (jamChance > 0.0 && Math.random() < jamChance) {
