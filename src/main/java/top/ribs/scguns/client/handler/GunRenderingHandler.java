@@ -939,6 +939,15 @@ public class GunRenderingHandler {
                      Vec3 translation = PropertyHelper.getAttachmentPosition(stack, modifiedGun, type).subtract(gunOrigin);
                      poseStack.translate(translation.x * 0.0625, translation.y * 0.0625, translation.z * 0.0625);
                      Vec3 scale = PropertyHelper.getAttachmentScale(stack, modifiedGun, type);
+                     // A zero component means "do not draw this slot's item model": gun JSONs use
+                     // "stock": {"scale": 0.0} for every gun that lets the player attach a stock, because the stock is
+                     // part of the gun's own model. Scaling to zero used to still hand a degenerate matrix to the item
+                     // renderer, which is what produced the purple garbage seen on krauser and soul_drummer in third
+                     // person (first person and the inventory use GunItemStackRenderer, so they were unaffected).
+                     if (scale.x == 0.0 || scale.y == 0.0 || scale.z == 0.0) {
+                        continue;
+                     }
+
                      Vec3 center = origin.subtract(8.0, 8.0, 8.0).scale(0.0625);
                      poseStack.translate(center.x, center.y, center.z);
                      poseStack.scale((float)scale.x, (float)scale.y, (float)scale.z);
