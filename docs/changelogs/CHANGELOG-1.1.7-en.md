@@ -30,11 +30,11 @@ Fixed
 - Explosive rounds no longer detonate a block or two short of the target they hit (the hit box used for collision is
   inflated by the round's radius).
 
-- Fixed stocks showing as a purple/black block in third person (most visible on krauser and soul_drummer). A stock is
-  drawn by the bone the gun's own model carries, but the held-item third-person path drew the stock item model a
-  second time: in the wrong place, and through GunModel, whose render types point at the block atlas - so an
-  item-atlas texture came out as the missing-texture checkerboard. That path now skips stocks. The attachment render
-  layer also only takes over when both its model and texture really ship.
+- Fixed stocks showing as the missing-texture checkerboard in third person (most visible on krauser and soul_drummer).
+  The held-item third-person path draws attachments as item models, but wrapped them in GunModel, whose render types
+  are pinned to the block atlas; stock textures live in the item atlas, so they could not be sampled. That path now
+  uses each model's own render types instead, and stocks look the same in first person, the inventory and third
+  person. The GeckoLib attachment layer also only takes over when both its model and its texture really ship.
 
 Notes
 
