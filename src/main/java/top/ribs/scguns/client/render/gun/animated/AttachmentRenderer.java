@@ -3,6 +3,7 @@ package top.ribs.scguns.client.render.gun.animated;
 import top.ribs.scguns.Config;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -34,8 +35,29 @@ public class AttachmentRenderer extends GeoRenderLayer<AnimatedGunItem> {
       // shipped (geo/item/attachment/<path>.geo.json, textures/animated/attachment/<path>.png).
       ResourceLocation attachmentId = BuiltInRegistries.ITEM.getKey(attachmentStack.getItem());
       String attachmentPath = attachmentId.getPath();
-      model_resource = ResourceLocation.fromNamespaceAndPath(attachmentId.getNamespace(), "geo/item/attachment/" + attachmentPath + ".geo.json");
-      texture_resource = ResourceLocation.fromNamespaceAndPath(attachmentId.getNamespace(), "textures/animated/attachment/" + attachmentPath + ".png");
+      ResourceLocation model = ResourceLocation.fromNamespaceAndPath(attachmentId.getNamespace(),
+         "geo/item/attachment/" + attachmentPath + ".geo.json");
+      ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(attachmentId.getNamespace(),
+         "textures/animated/attachment/" + attachmentPath + ".png");
+
+      // Not every attachment has a GeckoLib model: stocks are plain item models and the gun's own geo carries a
+      // built-in bone for them. Rendering such an item through this layer asked for a geo file that does not exist,
+      // and GeckoLib answers a missing geo with its placeholder model - the purple/black block seen on krauser and
+      // soul_drummer in third person (their attachment data lists a stock slot, which is why this ran at all).
+      // Only take over when both files really ship; otherwise the built-in bone is used as before.
+      if (!this.resourceExists(model) || !this.resourceExists(texture)) {
+         model_resource = null;
+         texture_resource = null;
+         return;
+      }
+
+      model_resource = model;
+      texture_resource = texture;
+   }
+
+   /** Whether a client resource (geo model or texture) actually exists in the loaded packs. */
+   private boolean resourceExists(ResourceLocation location) {
+      return Minecraft.getInstance().getResourceManager().getResource(location).isPresent();
    }
 
    public void renderForBone(

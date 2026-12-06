@@ -30,6 +30,11 @@ Fixed
 - Explosive rounds no longer detonate a block or two short of the target they hit (the hit box used for collision is
   inflated by the round's radius).
 
+- Fixed the light stock showing as a purple/black block on krauser and soul_drummer in third person. Both guns list a
+  stock slot in their attachment data, so the attachment render layer tried to load a GeckoLib model that does not
+  exist and drew its placeholder; the layer now only takes over when both the model and the texture really ship, and
+  stocks fall back to the bone the gun's own geo carries.
+
 Notes
 
 - Target: Minecraft 1.21.1, NeoForge 21.1.x, Java 21.
