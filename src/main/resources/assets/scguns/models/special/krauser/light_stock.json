@@ -3,8 +3,8 @@
 	"credit": "Made with Blockbench",
 	"texture_size": [32, 32],
 	"textures": {
-		"0": "scguns:animated/gun/krauser",
-		"particle": "scguns:animated/gun/krauser"
+		"0": "scguns:item/krauser_stocks",
+		"particle": "scguns:item/krauser_stocks"
 	},
 	"elements": [
 		{
