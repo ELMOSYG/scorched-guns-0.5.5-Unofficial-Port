@@ -894,8 +894,6 @@ public class AnimatedGunRenderer extends GeoItemRenderer<AnimatedGunItem> implem
       poseStack.scale((float)scale.x, (float)scale.y, (float)scale.z);
       poseStack.translate(-center.x, -center.y, -center.z);
       IOverrideModel overrideModel = ModelOverrides.getModel(attachmentStack);
-      top.ribs.scguns.client.render.gun.AttachmentDebugLog.log("A", stack, attachmentStack, type, scale,
-         overrideModel != null, this.attachmentRenderer.hasModel());
       if (overrideModel != null) {
          overrideModel.render(
             partialTicks,

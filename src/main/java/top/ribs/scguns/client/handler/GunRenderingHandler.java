@@ -953,8 +953,6 @@ public class GunRenderingHandler {
                      poseStack.scale((float)scale.x, (float)scale.y, (float)scale.z);
                      poseStack.translate(-center.x, -center.y, -center.z);
                      IOverrideModel model = ModelOverrides.getModel(attachmentStack);
-                     top.ribs.scguns.client.render.gun.AttachmentDebugLog.log("B", stack, attachmentStack, type, scale,
-                        model != null, false);
                      if (model != null) {
                         model.render(partialTicks, display, attachmentStack, stack, entity, poseStack, renderTypeBuffer, light, OverlayTexture.NO_OVERLAY);
                      } else {
