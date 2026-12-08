@@ -147,3 +147,32 @@ A beam also has to be ended: the player's client stops its beam from `C2SMessage
 packet, so the first version left every beam permanently active - one endless line that kept following the shooter,
 which read as the mining laser on guns that were semi-automatic beams. The server now schedules
 `S2CMessageStopBeam` two ticks after each shot.
+
+## IronsLib 长矛移植：`canSprint = true` 会让所有物品的右键打断疾跑
+
+有玩家报告的「vanilla backport」长矛 mod 存在这个问题：它给长矛加了 `canSprint = true`，结果右键使用任意物品
+都会打断疾跑。按 IronsLib 2.4.0 的实现（`UseEffects`）：
+
+```java
+public static final UseEffects DEFAULT = new UseEffects(false, 0.2f);
+
+public boolean unrestricting() {
+    return canSprint && speedMultiplier >= 1.0f;   // 两个条件都要满足
+}
+
+public static boolean useIsUnrestricted(LivingEntity entity) {
+    return UseEffects.of(entity.getUseItem()).unrestricting();   // 只看“正在使用的物品”
+}
+```
+
+`LocalPlayerMixin` 用 `@ModifyExpressionValue`（`irons_lib$chargeIsNotASlowUse` /
+`irons_lib$chargeDoesNotRefuseSprint`）把原版「使用物品时不能疾跑 / 会中断疾跑」的判定替换成
+`useIsUnrestricted(...)`。所以豁免是按「当前正在使用的物品」查 `USE_EFFECTS` 组件生效的：只要 `canSprint = true`
+被挂到别处（作为全局默认、或给所有物品都塞一份 `USE_EFFECTS`），原版判定就被整段绕开，表现就是右键使用任何物品
+都不再打断疾跑。
+
+**建议**：不要给非 kinetic 物品写 `USE_EFFECTS`（缺失时 `UseEffects.of` 返回 `DEFAULT = (false, 0.2)`，完全
+不影响原版行为）；需要「使用时可以疾跑」时再单独给自家 kinetic 物品加，且 `speedMultiplier` 必须 ≥ 1.0，并在
+游戏内实测。
+
+完整机制与移植笔记见 [`spear-and-kinetic-weapons.md`](spear-and-kinetic-weapons.md)。
