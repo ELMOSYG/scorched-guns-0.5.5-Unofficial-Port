@@ -9,7 +9,8 @@ Changed
 - Target hitboxes are no longer inflated by default. `gameplay.growBoundingBoxAmount` now defaults to 0; packs that want looser hit detection can raise it again.
 - Guard Villagers with guns retreat the way a crossbow piglin does: inside five blocks they walk backwards, keep facing the target, and keep shooting.
 - Projectile hit points come from the ray/collision-box intersection, and blood particles spawn there.
-- Entities inside a Sable structure are hit in their own structure frame, and headshots are decided by ray distance.
+- Projectiles now hit mobs riding a seat on a Sable physical structure.
+- Firing from a physical structure no longer produces recoil. This is a temporary measure; it will be revisited.
 
 Notes
 
