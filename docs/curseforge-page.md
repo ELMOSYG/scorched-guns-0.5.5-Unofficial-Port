@@ -15,9 +15,13 @@ A pack featuring a variety of guns, mobs, dungeons and more - the 0.5.5 content 
 - Blueprint and gun bench progression, from scrap-built pistols to the late-game arsenal.
 - No dependency on Create. If it is installed, the mod ships recipes that slot guns and ammo into Create's production lines (sequenced assembly, mixing, crushing, mechanical crafting, recycling); without it, everything still works through the mod's own bench and machines.
 
+## Gun progression
+
+The gun system runs through the whole vanilla game rather than sitting beside it. You start with scrap-built pistols on the first nights, move to standard rounds once iron is available, pick up better frames and calibers alongside diamonds, and end with the late-game arsenal (diamond steel, plasma, energy weapons) that keeps up with netherite-tier content. Blueprints gate each tier and come from the normal progression: loot, structures, raids and the COG faction. By the time you are fighting raids you are building the same guns the gunners use.
+
 ## Sable integration
 
-This is where the port differs most from the original. Sable adds physical structures - airships, vehicles, moving platforms - and the port makes gunplay work on them:
+Sable support is the feature most players ask for, and it is the biggest difference from the original. Sable adds physical structures - airships, vehicles, moving platforms - and the port makes gunplay work on them:
 
 - Stand on or ride a structure and fire normally.
 - Projectiles hit mobs that live inside a structure, including mobs sitting on its seats.
@@ -61,7 +65,9 @@ Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，
 - 蓝图与枪械工作台进度，从废料手枪一路做到后期那一套。
 - 不依赖 Create。装了的话，本模组带了把枪和弹药接进 Create 产线的配方（序列组装、搅拌、粉碎、机械合成、回收）；不装也照常靠自己的工作台和机器运转。
 
-**Sable 联动**（当前移植版最重要的部分）：Sable 提供飞艇、载具、移动平台这类物理结构，本移植让枪战在结构上成立。
+**枪械进度贯穿原版流程**：枪械系统不是另开一条线，而是跟着原版游戏从头走到尾。开局靠废料手枪撑过第一晚，有铁之后换标准弹，和钻石一起解锁更好的枪身与口径，末期是钻石钢、等离子、能量武器那一套，跟得上下界合金级内容。蓝图按阶段解锁，来源就是正常流程里的战利品、结构、袭击和 COG 阵营；打袭击的时候，你造的枪和枪手手里的是同一批。
+
+**Sable 联动**（很多玩家就是冲这个来的，也是本移植和原版差别最大的部分）：Sable 提供飞艇、载具、移动平台这类物理结构，本移植让枪战在结构上成立。
 
 - 站在结构上或骑着结构开枪，操作和地面一致。
 - 射弹能命中结构内部的生物，包括坐在结构座椅上的生物。
