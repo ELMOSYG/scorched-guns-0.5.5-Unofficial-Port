@@ -50,6 +50,7 @@ cmd /c "gradlew.bat build --console=plain"    # -> build/libs/scguns-1.1.0hotfix
 
 * Only the **dedicated server** is verified on the lowest NeoForge (21.1.150); the client has been tested on 21.1.250.
 * Two recipes (`mech_press/depleted_diamond_steel` and its powered variant) reference a Create item without a mod-loaded condition — inherited from 0.5.5, and only a log error when Create is absent.
+* Most addons, including those written for other ports of the mod, run normally. If one does not, open an issue at https://github.com/ELMOSYG/scorched-guns-0.5.5-Unofficial-Port/issues with the addon name, its version, this mod's version and the log line. Note that the original's Valkyrien Skies structure hook is a Sable hook here, so addons that talk to the VS API directly will not carry over.
 * 3D sights are drawn with `entityTranslucent`, and Minecraft's translucent pass does not write depth, so a sight can show the world through its solid parts. Most likely this is a vanilla rendering issue and not something the mod can fix; `sightsUseCutout = true` in `config/scguns-client.toml` is a workaround.
 
 ## Credits and license
