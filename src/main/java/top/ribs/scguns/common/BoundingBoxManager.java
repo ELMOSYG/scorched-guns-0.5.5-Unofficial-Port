@@ -19,6 +19,7 @@ import top.ribs.scguns.Config;
 import top.ribs.scguns.common.headshot.BasicHeadshotBox;
 import top.ribs.scguns.common.headshot.ChildHeadshotBox;
 import top.ribs.scguns.common.headshot.DynamicHeadshotBox;
+import top.ribs.scguns.common.headshot.GeneratedVanillaHeadshotBoxes;
 import top.ribs.scguns.common.headshot.NoChildHeadshotBox;
 import top.ribs.scguns.common.headshot.NoChildRotatedHeadshotBox;
 import top.ribs.scguns.common.headshot.RotatedHeadshotBox;
@@ -169,5 +170,9 @@ public class BoundingBoxManager {
       registerHeadshotBox((EntityType)ModEntities.SULFURHEAD.get(), new BasicHeadshotBox(8.0, 18.0));
       registerHeadshotBox((EntityType)ModEntities.DISSIDENT.get(), new BasicHeadshotBox(8.0, 18.0));
       registerHeadshotBox((EntityType)ModEntities.SCAMP_TANK.get(), new BasicHeadshotBox(8.0, 30.0));
+
+      // Boxes measured from the vanilla entity models (tools/gen_headshot_boxes.py). registerHeadshotBox is
+      // putIfAbsent, so every hand-tuned entry above still wins; this only fills in the mobs that had none.
+      GeneratedVanillaHeadshotBoxes.register();
    }
 }

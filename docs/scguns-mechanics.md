@@ -207,27 +207,36 @@ mob.setYRot(Mth.rotateIfNecessary(mob.getYRot(), mob.yHeadRot, 0.0F));   // 身�
 实现位置：`compat/guardvillagers/GuardGunAttackGoal#position`（常量 `RETREAT_RANGE` / `RETREAT_STRAFE_SPEED`）。
 
 
-## 10. 爆头碰撞箱：为什么不能直接读头部模型
+## 10. 爆头碰撞箱：从模型导出的表
 
-爆头判定在**服务端**，而生物的模型（`RavagerModel` 之类的 `ModelPart` 树）只在**客户端**存在，服务端拿不到
-头部骨骼的世界坐标，所以不可能在命中那一刻直接“按模型骨骼”判定。
+爆头判定在**服务端**，而生物的模型（`RavagerModel` 的 `ModelPart` 树）只在**客户端**存在，所以不能直接按骨骼判定。
+现在的机制分三层：
 
-现有机制的组成：
+| 层 | 来源 | 适用 |
+|---|---|---|
+| 手写表 | `BoundingBoxManager` 静态块里的 `registerHeadshotBox(...)` | 已调好的生物（僵尸、村民、猪、马……），永远优先 |
+| 模型导出表 | `GeneratedVanillaHeadshotBoxes`（由脚本生成） | 手写表没有的原版生物，例如劫掠兽、监守者、唤魔者系的空缺 |
+| 动态兜底 | `DynamicHeadshotBox`（体型 + 眼高，宽体按体宽前移/下移） | 其它 mod 的生物 |
 
-1. `BoundingBoxManager` 为常见生物注册了逐类型的盒子（`BasicHeadshotBox` / `RotatedHeadshotBox` 等，单位是
-   模型像素，Y 偏移从脚算起，`Rotated*` 还会按身体朝向把盒子前移）；
-2. 没有条目的怪物/生物走 `DynamicHeadshotBox`：用体型与眼高估一个盒子。
+### 模型导出表怎么来的
 
-劫掠兽没有条目，只能走动态盒。它的模型里头部在 **世界高度约 0.5~1.75、前方约 1.2 格**，而眼高接近 1.9——
-原来的动态盒因此浮在头顶后方，打不到。现在动态盒对**宽体生物**按体宽做补偿：
+`tools/gen_headshot_boxes.py` 从 Minecraft 的映射 jar 里反推：
 
-```java
-double extraWidth = Math.max(0.0, entity.getBbWidth() - 1.0);
-headBox = headBox.move(0.0, -extraWidth * 0.9, 0.0);                       // 往下
-headBox = headBox.move(Vec3.directionFromRotation(0, entity.yBodyRot).scale(extraWidth * 1.2)); // 往前
+1. `EntityRenderers` 的静态初始化 → `EntityType.X` 对应哪个渲染器（`REF_newInvokeSpecial` 直接构造器引用）；
+2. 渲染器构造器 → `new XxxModel(...)`，并读取渲染器 `scale()` 里 `PoseStack.scale` 前的第一个常量（村民 0.9375、幻翼 1.0 这类）；
+3. 模型类（含父类链）里所有静态构建方法 → 找 `"head"` 部件，沿 `addOrReplaceChild` 的父子链累加 `PartPose.offset`，再取它的 cube 并集。
+
+坐标换算沿用原版渲染约定：模型 16 像素 = 1 格、Y 轴向下、整体再平移 +24 像素（1.5 格）并 `scale(-1,-1,1)`，所以：
+
+- 盒子底 = `24 - headMaxY`（像素，从脚算）
+- 盒高 = `headMaxY - headMinY`
+- 前移 = `-(headMinZ + headMaxZ) / 2`（模型 -Z 是正前方），运行时按 `yBodyRot` 旋转
+- 再乘渲染器 `scale`，幼体额外 ×0.5
+
+这些值写进 `GeneratedVanillaHeadshotBoxes`（`ModelHeadshotBox`），只需在模型或映射更新后重跑脚本：
+
+```
+python tools/gen_headshot_boxes.py
 ```
 
-对劫掠兽（宽 1.95）大约是前移 1.14、下移 0.86，盒子落在真实头部附近。
-
-如果还要更精确，正确方向是**逐类型数据表**（从模型导出的 `headWidth/headHeight/yOffset/zOffset/rotate`），
-而不是在运行时猜；需要的话可以做成数据包/配置覆盖，让每个生物都有自己的一行。
+脚本只会补手写表没有的类型，所以手调过的条目不会被覆盖。剩余缺口是**没有 `head` 命名部件的模型**（恶魂、末影龙等）和 mod 生物——它们继续走动态兜底；要给某个 mod 生物精修，可以按同一套像素单位手写一条 `registerHeadshotBox`（或在后续版本里加数据包覆盖）。
