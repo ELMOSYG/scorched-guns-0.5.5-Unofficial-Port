@@ -64,3 +64,27 @@ Sable 会把方块结构变成**子世界（sub-level）**：结构可以整体�
 - 世界 → 方块内：`toLocal(...)`
 
 把搜索框、距离比较改成局部坐标会让索敌静默失效——这正是我们在另一个移植版里看到的现象。
+
+## 三、实体命中：结构里的实体也在自己的坐标系
+
+上面那条规则只写了「方块」。**实体同样有自己的坐标系**：Sable 把结构上的实体（包括坐垫乘客）的坐标和
+碰撞箱都保存在 sub-level 自己的 frame 里，而不是世界坐标。于是：
+
+- 世界空间的射线去和 `entity.getBoundingBox()` 比较，等于拿世界坐标和 plot 坐标相减——永远不命中；
+- Sable 自己是这样修的（反编译 `sable.mixin.entity.entity_interaction.ProjectileUtilMixin`）：
+  取射线起点的 frame 与**目标实体**的 frame，若不同就先把射线两端用
+  `subLevel.logicalPose().transformPosition / transformPositionInverse` 换到目标 frame，再 `AABB.clip`；
+  命中位置按目标 frame 返回，距离比较改用 `distanceSquaredWithSubLevels`。
+
+本项目在 `ProjectileEntity` 里按同一思路实现（`ProjectileEntity#getHitResult`、`#entitySearchBox`）：
+
+| 位置 | 处理 |
+|---|---|
+| 候选实体查询 | 射弹自身在结构 frame 里时，把查询用的 AABB 用 pose 投影成世界空间 AABB 再 `getEntities` |
+| 命中裁剪 | 射线起点 frame ≠ 目标实体 frame 时，射线两端换到目标 frame 再 clip |
+| 命中点 | clip 结果在目标 frame，返回前用 pose 换回世界坐标（伤害/粒子在世界空间） |
+| 遮挡射线 | 跨 frame 时跳过主世界方块遮挡检查（那条射线不在主世界空间） |
+
+注意 `PhysicsStructureHelper` 里只能出现不依赖 Sable 类型的门面方法，Sable 类型全部留在
+`SablePhysicsBridge`——这条规则见该文件的类注释，破坏它会在没有 Sable 的客户端上
+`NoClassDefFoundError`。

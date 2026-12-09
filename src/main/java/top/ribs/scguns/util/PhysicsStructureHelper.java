@@ -1,7 +1,9 @@
 package top.ribs.scguns.util;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import top.ribs.scguns.ScorchedGuns;
@@ -73,6 +75,65 @@ public final class PhysicsStructureHelper {
         }
 
         return Sable.BRIDGE.normalToWorld(level, localPos, localDirection);
+    }
+
+    /**
+     * The structure whose frame contains {@code point}, as an opaque handle, or null when the point
+     * is in the main level's own space. See {@link #betweenFrames} for why callers need it.
+     */
+    @Nullable
+    public static Object frameAt(Level level, Vec3 point) {
+        if (!ScorchedGuns.physicsStructuresLoaded || level == null) {
+            return null;
+        }
+
+        return Sable.BRIDGE.frameAt(level, point);
+    }
+
+    /** The structure an entity lives in, as an opaque handle, or null for a main-level entity. */
+    @Nullable
+    public static Object frameOf(Entity entity) {
+        if (!ScorchedGuns.physicsStructuresLoaded || entity == null) {
+            return null;
+        }
+
+        return Sable.BRIDGE.frameOf(entity);
+    }
+
+    /**
+     * Sable keeps the blocks <b>and entity hit boxes</b> of a structure in that structure's own
+     * frame. A projectile that has entered a structure is in that frame too, while everything in
+     * the main level is not, so a ray cast at an entity has to be moved into the entity's frame
+     * before the boxes can be compared - which is exactly what Sable does inside its own
+     * {@code ProjectileUtil} patch. Null means "main level's space" on either side.
+     */
+    @Nullable
+    public static Vec3 betweenFrames(Vec3 point, @Nullable Object from, @Nullable Object to) {
+        if (!ScorchedGuns.physicsStructuresLoaded || point == null) {
+            return point;
+        }
+
+        return Sable.BRIDGE.betweenFrames(point, from, to);
+    }
+
+    /** Converts a point from a structure's frame into world space (null frame: unchanged). */
+    @Nullable
+    public static Vec3 framePointToWorld(@Nullable Object frame, Vec3 point) {
+        if (!ScorchedGuns.physicsStructuresLoaded || point == null) {
+            return point;
+        }
+
+        return Sable.BRIDGE.framePointToWorld(frame, point);
+    }
+
+    /** Converts a box from a structure's frame into the world-space AABB around it (null frame: unchanged). */
+    @Nullable
+    public static AABB frameBoxToWorld(@Nullable Object frame, AABB box) {
+        if (!ScorchedGuns.physicsStructuresLoaded || box == null) {
+            return box;
+        }
+
+        return Sable.BRIDGE.frameBoxToWorld(frame, box);
     }
 
     /**

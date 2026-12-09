@@ -568,12 +568,31 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    protected void onExpired() {
    }
 
+   /**
+    * The box used to look for candidate entities, in world space.
+    *
+    * <p>Sable moves a projectile that entered one of its structures into that structure's own
+    * frame, where {@code getBoundingBox()} is then in structure coordinates. Querying the level
+    * with that box compares two different frames and finds nothing, so it is projected back into
+    * world space first. Outside a structure this is the plain box it always was.</p>
+    */
+   protected AABB entitySearchBox() {
+      AABB box = this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0);
+      if (!ScorchedGuns.physicsStructuresLoaded) {
+         return box;
+      }
+
+      Object frame = PhysicsStructureHelper.frameAt(this.level(), this.position());
+      AABB world = PhysicsStructureHelper.frameBoxToWorld(frame, box);
+      return world == null ? box : world;
+   }
+
    @Nullable
    protected ProjectileEntity.EntityResult findEntityOnPath(Vec3 startVec, Vec3 endVec) {
       Vec3 hitVec = null;
       Entity hitEntity = null;
       boolean headshot = false;
-      List<Entity> entities = this.level().getEntities(this, this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS);
+      List<Entity> entities = this.level().getEntities(this, this.entitySearchBox(), PROJECTILE_TARGETS);
       double closestDistance = Double.MAX_VALUE;
 
       for (Entity entity : entities) {
@@ -604,7 +623,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    protected List<ProjectileEntity.EntityResult> findEntitiesOnPath(Vec3 startVec, Vec3 endVec) {
       List<ProjectileEntity.EntityResult> hitEntities = new ArrayList<>();
 
-      for (Entity entity : this.level().getEntities(this, this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS)) {
+      for (Entity entity : this.level().getEntities(this, this.entitySearchBox(), PROJECTILE_TARGETS)) {
          // A dead entity must not stop the shot: corpses still in the world (mid death animation, or
          // held by another mod) used to absorb bullets instead of letting them pass through.
          if (!entity.isAlive()) {
@@ -639,17 +658,43 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       AABB collisionBox = roundRadius > 0.0F
          ? boundingBox.inflate(roundRadius, 0.0, roundRadius)
          : boundingBox;
+      // Sable keeps the blocks and hit boxes of a physics structure in that structure's own frame.
+      // This projectile may already be inside one frame while the target is in another (or in the
+      // main level), and two frames cannot be compared directly - Sable's own ProjectileUtil patch
+      // moves the ray into the target's frame for exactly this reason.
+      Object fromFrame = null;
+      Object toFrame = null;
+      Vec3 rayStart = startVec;
+      Vec3 rayEnd = endVec;
+      boolean crossedFrames = false;
+      if (ScorchedGuns.physicsStructuresLoaded) {
+         fromFrame = PhysicsStructureHelper.frameAt(this.level(), startVec);
+         toFrame = PhysicsStructureHelper.frameOf(entity);
+         if (fromFrame != toFrame) {
+            Vec3 convertedStart = PhysicsStructureHelper.betweenFrames(startVec, fromFrame, toFrame);
+            Vec3 convertedEnd = PhysicsStructureHelper.betweenFrames(endVec, fromFrame, toFrame);
+            if (convertedStart != null && convertedEnd != null) {
+               rayStart = convertedStart;
+               rayEnd = convertedEnd;
+               crossedFrames = true;
+            }
+         }
+      }
 
-      Vec3 hitPos = (Vec3)collisionBox.clip(startVec, endVec).orElse(null);
+
+      Vec3 hitPos = (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
       Vec3 grownHitPos = (Vec3)collisionBox.inflate(
             (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
          )
-         .clip(startVec, endVec)
+         .clip(rayStart, rayEnd)
          .orElse(null);
       if (hitPos == null && grownHitPos != null) {
-         HitResult raytraceresult = rayTraceBlocks(this.level(), new ClipContext(startVec, grownHitPos, Block.COLLIDER, Fluid.NONE, this), IGNORE_LEAVES);
-         if (raytraceresult.getType() == Type.BLOCK) {
-            return null;
+         // Across frames the ray is not in the main level's space; the target box alone decides.
+         if (!crossedFrames) {
+            HitResult raytraceresult = rayTraceBlocks(this.level(), new ClipContext(rayStart, grownHitPos, Block.COLLIDER, Fluid.NONE, this), IGNORE_LEAVES);
+            if (raytraceresult.getType() == Type.BLOCK) {
+               return null;
+            }
          }
 
          hitPos = grownHitPos;
@@ -662,12 +707,12 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             AABB box = headshotBox.getHeadshotBox((LivingEntity)entity);
             if (box != null) {
                box = box.move(boundingBox.getCenter().x, boundingBox.minY, boundingBox.getCenter().z);
-               Optional<Vec3> headshotHitPos = box.clip(startVec, endVec);
+               Optional<Vec3> headshotHitPos = box.clip(rayStart, rayEnd);
                if (!headshotHitPos.isPresent()) {
                   box = box.inflate(
                      (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
                   );
-                  headshotHitPos = box.clip(startVec, endVec);
+                  headshotHitPos = box.clip(rayStart, rayEnd);
                }
 
                if (headshotHitPos.isPresent() && (hitPos == null || headshotHitPos.get().distanceTo(hitPos) < 0.5)) {
@@ -675,6 +720,14 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                   headshot = true;
                }
             }
+         }
+      }
+
+      if (hitPos != null && toFrame != null) {
+         // The clip ran in the target's frame; effects and damage use world space.
+         Vec3 worldHitPos = PhysicsStructureHelper.framePointToWorld(toFrame, hitPos);
+         if (worldHitPos != null) {
+            hitPos = worldHitPos;
          }
       }
 

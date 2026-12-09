@@ -1,5 +1,6 @@
 package top.ribs.scguns.compat;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -11,7 +12,9 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3dc;
@@ -112,6 +115,104 @@ public final class SablePhysicsBridge {
 
         SubLevel subLevel = plot.getSubLevel();
         return subLevel == null ? null : subLevel.logicalPose();
+    }
+
+    /**
+     * The physics structure whose frame contains {@code point}, or null when it is in the main level's
+     * own space. Used to match an entity hit box against a ray that may be travelling in a different
+     * frame: Sable keeps the blocks and entity boxes of a structure in that structure's own frame.
+     */
+    @Nullable
+    public static Object frameAt(Level level, Vec3 point) {
+        if (level == null || point == null) {
+            return null;
+        }
+
+        return Sable.HELPER.getContaining(level, point);
+    }
+
+    /** The physics structure an entity lives in, or null when it is in the main level's space. */
+    @Nullable
+    public static Object frameOf(Entity entity) {
+        if (entity == null) {
+            return null;
+        }
+
+        return Sable.HELPER.getContaining(entity);
+    }
+
+    /**
+     * Converts a point from one frame to another: {@code from == null} means the main level's space,
+     * and so does {@code to == null}. Returns the point unchanged when both are the same frame.
+     */
+    @Nullable
+    public static Vec3 betweenFrames(Vec3 point, @Nullable Object from, @Nullable Object to) {
+        if (point == null) {
+            return null;
+        }
+
+        if (from == to) {
+            return point;
+        }
+
+        Vec3 converted = point;
+        if (from instanceof SubLevel subLevel) {
+            converted = subLevel.logicalPose().transformPosition(converted);
+        }
+
+        if (to instanceof SubLevel subLevel) {
+            converted = subLevel.logicalPose().transformPositionInverse(converted);
+        }
+
+        return converted;
+    }
+
+    /** Converts a point from a structure's frame into world space; null frame means no conversion. */
+    @Nullable
+    public static Vec3 framePointToWorld(@Nullable Object frame, Vec3 point) {
+        if (point == null) {
+            return null;
+        }
+
+        return frame instanceof SubLevel subLevel ? subLevel.logicalPose().transformPosition(point) : point;
+    }
+
+    /**
+     * Converts an axis-aligned box from a structure's frame into world space. A rotated structure's box
+     * is no longer axis aligned, so the result is the world-space AABB around its eight transformed
+     * corners - which is what a level-wide entity query needs. Null frame returns the box unchanged.
+     */
+    @Nullable
+    public static AABB frameBoxToWorld(@Nullable Object frame, AABB box) {
+        if (box == null) {
+            return null;
+        }
+
+        if (!(frame instanceof SubLevel subLevel)) {
+            return box;
+        }
+
+        Pose3dc pose = subLevel.logicalPose();
+        double minX = Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double minZ = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+        double maxZ = -Double.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            double x = (i & 1) == 0 ? box.minX : box.maxX;
+            double y = (i & 2) == 0 ? box.minY : box.maxY;
+            double z = (i & 4) == 0 ? box.minZ : box.maxZ;
+            Vec3 corner = pose.transformPosition(new Vec3(x, y, z));
+            minX = Math.min(minX, corner.x);
+            minY = Math.min(minY, corner.y);
+            minZ = Math.min(minZ, corner.z);
+            maxX = Math.max(maxX, corner.x);
+            maxY = Math.max(maxY, corner.y);
+            maxZ = Math.max(maxZ, corner.z);
+        }
+
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     /** Converts a structure-local point into world space, or null when there is no structure. */
