@@ -193,3 +193,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 本移植把默认值改成 **0.0**（配置项仍在，范围 0.0~1.0，想要宽松判定可以调回去）。另外子弹自身的半径还会按
 `projectile size` 对碰撞箱做一次膨胀（`getBbWidth() * 0.5`），这是「大子弹更容易打中」的刻意设计，不是这次的
 0.3 格来源；如果还觉得偏宽，下一步可以把这一项也做成配置或按尺寸缩放。
+
+## Modular Golems（傀儡装配）
+
+人形傀儡可以持枪射击，但节奏按它自己的远程攻击走（自动武器打几发会停一下）。当前状态可用，优先级低，细节见 `docs/modular-golems.md`。
