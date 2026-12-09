@@ -32,12 +32,28 @@ public final class SpartanShieldsCompat {
         1.0F, 0.9F, 0.8F, 0.7F, 0.58F, 0.5F, 0.42F, 0.34F, 0.27F, 0.2F, 0.16F, 0.13F, 0.1F
     };
 
+    /**
+     * Set on first use: is the other mod present at all? The class itself only names vanilla types, so loading it
+     * is always safe; this check is what keeps the two lookups below from running in a pack without the mod.
+     * {@code ModList.get()} is not touched during class initialisation on purpose - only when the first gunshot
+     * actually reaches a blocking shield.
+     */
+    private static Boolean loaded;
+
     private SpartanShieldsCompat() {
+    }
+
+    private static boolean loaded() {
+        if (loaded == null) {
+            loaded = net.neoforged.fml.ModList.get().isLoaded(NAMESPACE);
+        }
+
+        return loaded;
     }
 
     /** True when this stack is a shield from Spartan Shields Unofficial. */
     public static boolean isSpartanShield(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
+        if (!loaded() || stack == null || stack.isEmpty()) {
             return false;
         }
 

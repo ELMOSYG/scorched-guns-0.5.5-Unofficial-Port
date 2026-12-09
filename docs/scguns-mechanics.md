@@ -205,3 +205,7 @@ mob.setYRot(Mth.rotateIfNecessary(mob.getYRot(), mob.yHeadRot, 0.0F));   // 身�
 - 没有视线时仍回退到“找远处的落点走过去”，因为猪灵在这种情况下直接不开火，而警卫需要脱离近战。
 
 实现位置：`compat/guardvillagers/GuardGunAttackGoal#position`（常量 `RETREAT_RANGE` / `RETREAT_STRAFE_SPEED`）。
+
+斯巴达盾牌兼容的加载边界：`SpartanShieldsCompat` 里**没有任何对方 mod 的类引用**，只比较注册名命名空间，
+所以没装该 mod 时类可以正常加载；另外第一次用到时会用 `ModList.get().isLoaded("spartanshieldsunofficial")`
+做一次缓存判断，缺 mod 时两个入口直接返回 `false` / `1.0`，不查注册表也不参与破盾计算。
