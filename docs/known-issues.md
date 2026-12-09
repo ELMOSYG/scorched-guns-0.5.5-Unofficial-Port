@@ -176,3 +176,20 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 游戏内实测。
 
 完整机制与移植笔记见 [`spear-and-kinetic-weapons.md`](spear-and-kinetic-weapons.md)。
+
+## 射弹命中判定比看到的碰撞箱宽 0.3 格
+
+现象：子弹明显擦着实体边缘飞过也算命中，实测大约多出 0.3 格。
+
+原因不是我们加的代码，而是上游 0.5.5 的配置默认值：
+
+```java
+.defineInRange("growBoundingBoxAmount", 0.3, 0.0, 1.0);
+```
+
+这个值会先把目标碰撞箱放大，再做线段裁剪（`grownHitPos` 回退和爆头盒都用它）。0.5.5 的默认值就是 0.3，所以
+上游同样偏宽。
+
+本移植把默认值改成 **0.0**（配置项仍在，范围 0.0~1.0，想要宽松判定可以调回去）。另外子弹自身的半径还会按
+`projectile size` 对碰撞箱做一次膨胀（`getBbWidth() * 0.5`），这是「大子弹更容易打中」的刻意设计，不是这次的
+0.3 格来源；如果还觉得偏宽，下一步可以把这一项也做成配置或按尺寸缩放。

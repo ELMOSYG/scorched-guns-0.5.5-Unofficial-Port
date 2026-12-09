@@ -677,9 +677,9 @@ public class Config {
             )
             .defineInRange("physicsStructureMaxSpin", 3.0, 0.0, 100.0);
          this.growBoundingBoxAmount = builder.comment(
-               "The extra amount to expand an entity's bounding box when checking for projectile collision. Setting this value higher will make it easier to hit entities"
+               "The extra amount to expand an entity's bounding box when checking for projectile collision. Setting this value higher will make it easier to hit entities Defaults to 0.0 in this port: upstream expands every entity hit box by 0.3 blocks, which reads as the shot hitting air (the round already carries its own radius)."
             )
-            .defineInRange("growBoundingBoxAmount", 0.3, 0.0, 1.0);
+            .defineInRange("growBoundingBoxAmount", 0.0, 0.0, 1.0);
          this.enableHeadShots = builder.comment(
                "Enables the check for head shots for players. Projectiles that hit the head of a player will have increased damage."
             )
