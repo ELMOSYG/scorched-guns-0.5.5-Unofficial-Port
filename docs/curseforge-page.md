@@ -1,24 +1,27 @@
 # Scorched Guns 0.5.5 — 1.21.1 / NeoForge port
 
-Unofficial port of [Scorched Guns](https://www.curseforge.com/minecraft/mc-mods/scorched-guns) (1.20.1 / Forge) to 1.21.1 / NeoForge, made from the 0.5.5 release. Original mod by ribs.
+Unofficial port of [Scorched Guns](https://www.curseforge.com/minecraft/mc-mods/scorched-guns) (1.20.1 / Forge) to 1.21.1 / NeoForge, made from the 0.5.5 release. Original mod by ribs — the original page is the place for the full feature list and gameplay notes.
 
-## What it plays like
+## What it is
 
-Scorched Guns is an RPG-flavoured, vanilla-style gun mod: guns are part of the progression instead of a separate combat system dropped on top. They are built at the gun bench from blueprints, ammo is crafted and reloaded, and the late game moves to machines and exo-suits for the bigger fights.
+An RPG-flavoured, vanilla-style gun mod: guns are part of the progression instead of a separate combat system dropped on top. You scavenge blueprints, build guns at the gun bench, craft and reload your own ammo, and work up to machines and exo-suits for the later fights.
 
-- 141 guns across pistols, rifles, shotguns, launchers and energy weapons, plus attachments that change how a gun handles.
-- Grenades, turrets and raid encounters, with the COG faction as the main enemy.
-- Blueprints, the gun bench, ammo and the machines that produce them.
-- Exo-suits for the last tier of content.
+## Features
+
+- 141 guns: pistols, rifles, shotguns, launchers and energy weapons, with attachments that change how each one handles.
+- Ammo types and grenades, plus turrets and the machines that produce ammo and parts.
+- Exo-suits, the last tier of gear.
+- Raids and the COG faction, with gunner mobs that carry Scorched Guns weapons.
+- Blueprint and gun bench progression, from scrap-built pistols to the late-game arsenal.
 
 ## Sable integration
 
-This is the part of the port that differs most from the original. Sable adds physical structures - airships, vehicles, moving platforms - and the port makes gunplay work on them:
+This is where the port differs most from the original. Sable adds physical structures - airships, vehicles, moving platforms - and the port makes gunplay work on them:
 
-- You can stand on or ride a structure and fire normally.
+- Stand on or ride a structure and fire normally.
 - Projectiles hit mobs that live inside a structure, including mobs sitting on its seats.
 - Hit points, headshots and bullet impact effects are worked out in the structure's own frame, so they stay on the target while the structure moves and rotates.
-- Firing from a structure does not push you backwards. Recoil on structures is only visual for now; it may get a physical version later.
+- Firing from a structure does not push you backwards. Recoil on structures is visual only for now; it may get a physical version later.
 
 Explosive rounds are the exception: they use their own explosion logic and Sable only handles vanilla explosions, so they don't break structure blocks.
 
@@ -44,14 +47,17 @@ GPL-3.0, inherited from the original mod. Port by ELMO_SYG; not affiliated with 
 
 ## 中文
 
-Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，内容取自 0.5.5 发布版。
+Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，内容取自 0.5.5 发布版。完整功能与玩法说明以[原版页面](https://www.curseforge.com/minecraft/mc-mods/scorched-guns)为准。
 
-**玩法定位**：RPG 向、原版化的枪械模组。枪是进度线的一部分，不是另起一套战斗系统叠在上面：枪在工作台上按蓝图做，弹药要自己搓、自己压，后期靠机器和外骨骼打硬仗。
+**定位**：RPG 向、原版化的枪械模组。枪是进度线的一部分，不是另起一套战斗系统叠在上面：捡蓝图、在工作台上造枪、自己搓弹药压弹，后期转向机器和外骨骼。
 
-- 141 把枪，手枪到步枪、霰弹、发射器、能量武器都有，配件会改变手感。
-- 手雷、炮塔和袭击内容，主要敌人是 COG 阵营。
-- 蓝图、枪械工作台、弹药与生产机器。
-- 末期内容用外骨骼。
+**内容**
+
+- 141 把枪：手枪、步枪、霰弹、发射器、能量武器，配件会改变手感。
+- 弹药与手雷，另有炮塔和负责生产弹药、零件的机器。
+- 外骨骼，末期装备。
+- 袭击内容与 COG 阵营，枪手怪物会带 Scorched Guns 的武器。
+- 蓝图与枪械工作台进度，从废料手枪一路做到后期那一套。
 
 **Sable 联动**（当前移植版最重要的部分）：Sable 提供飞艇、载具、移动平台这类物理结构，本移植让枪战在结构上成立。
 
