@@ -18,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.common.headshot.BasicHeadshotBox;
 import top.ribs.scguns.common.headshot.ChildHeadshotBox;
+import top.ribs.scguns.common.headshot.ChildRotatedHeadshotBox;
 import top.ribs.scguns.common.headshot.DynamicHeadshotBox;
 import top.ribs.scguns.common.headshot.GeneratedVanillaHeadshotBoxes;
 import top.ribs.scguns.common.headshot.NoChildHeadshotBox;
@@ -162,8 +163,8 @@ public class BoundingBoxManager {
       registerHeadshotBox(EntityType.TURTLE, new RotatedHeadshotBox(6.0, 5.0, 1.0, 10.0, false, true));
       registerHeadshotBox(EntityType.IRON_GOLEM, new RotatedHeadshotBox(8.0, 10.0, 33.0, 3.5, false, true));
       registerHeadshotBox(EntityType.PHANTOM, new RotatedHeadshotBox(6.0, 3.0, 1.5, 6.5, true, true));
-      registerHeadshotBox(EntityType.HOGLIN, new RotatedHeadshotBox(14.0, 16.0, 7.0, 19.0, false, true));
-      registerHeadshotBox(EntityType.ZOGLIN, new RotatedHeadshotBox(14.0, 16.0, 7.0, 19.0, false, true));
+      registerHeadshotBox(EntityType.HOGLIN, new ChildRotatedHeadshotBox(14.0, 16.0, 7.0, 19.0, false, true, 0.5));
+      registerHeadshotBox(EntityType.ZOGLIN, new ChildRotatedHeadshotBox(14.0, 16.0, 7.0, 19.0, false, true, 0.5));
       registerHeadshotBox(EntityType.PIGLIN, new ChildHeadshotBox(8.0, 24.0, 0.75, 0.5));
       registerHeadshotBox((EntityType)ModEntities.HORNLIN.get(), new BasicHeadshotBox(8.0, 24.0));
       registerHeadshotBox((EntityType)ModEntities.ZOMBIFIED_HORNLIN.get(), new BasicHeadshotBox(8.0, 24.0));

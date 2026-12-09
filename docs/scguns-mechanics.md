@@ -262,3 +262,7 @@ python tools/gen_headshot_boxes.py
   （洞穴蜘蛛在 `SpiderRenderer` 里建模型、凋灵骷髅在 `SkeletonRenderer` 里建模型）。
 
 手动条目：洞穴蜘蛛按蜘蛛盒 ×0.7；僵尸马与马/骷髅马一致；凋灵骷髅按 1.2 倍体型改为 10×29。
+
+幼体：`NoChildRotatedHeadshotBox` 是“幼体直接不给爆头”，但犹猪兽/僵尸犹猪兽的幼体有自己的模型，原来却共用
+成年盒，看起来像一整块大碰撞箱。新增 `ChildRotatedHeadshotBox`（旋转盒 + 幼体按 0.5 整体缩放，头大小、离地高度、
+前移量一起缩），这两个生物改用它；其它已有 `NoChild*` 条目的生物保持“幼体无爆头”。
