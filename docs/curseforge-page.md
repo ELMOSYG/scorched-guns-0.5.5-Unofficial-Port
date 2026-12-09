@@ -4,16 +4,16 @@ Unofficial port of [Scorched Guns](https://www.curseforge.com/minecraft/mc-mods/
 
 ## What it is
 
-A gun mod built the Create way: guns and ammunition are part of a production line instead of being handed to you. Blueprints lead to the gun bench, rounds are assembled on Create machinery, and the late game adds machines, exo-suits and raids.
+A pack featuring a variety of guns, mobs, dungeons and more - the 0.5.5 content of Scorched Guns, running on 1.21.1 / NeoForge.
 
 ## Features
 
 - 141 guns: pistols, rifles, shotguns, launchers and energy weapons, with attachments that change how each one handles.
-- Deep Create integration: rounds go through sequenced assembly, mixing, crushing and deploying recipes, guns have mechanical crafting recipes, and old gear can be recycled.
 - Ammo types, grenades and turrets, plus the machines that keep them fed.
 - Exo-suits, the last tier of gear.
 - Raids and the COG faction, with gunner mobs that carry Scorched Guns weapons.
 - Blueprint and gun bench progression, from scrap-built pistols to the late-game arsenal.
+- No dependency on Create. If it is installed, the mod ships recipes that slot guns and ammo into Create's production lines (sequenced assembly, mixing, crushing, mechanical crafting, recycling); without it, everything still works through the mod's own bench and machines.
 
 ## Sable integration
 
@@ -50,16 +50,16 @@ GPL-3.0, inherited from the original mod. Port by ELMO_SYG; not affiliated with 
 
 Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，内容取自 0.5.5 发布版。完整功能与玩法说明以[原版页面](https://www.curseforge.com/minecraft/mc-mods/scorched-guns)为准。
 
-**定位**：Create 风格、与 Create 深度集成的枪械模组。枪和弹药是生产线的一部分，不是发到你手上就完事：蓝图接枪械工作台，子弹用 Create 的机器组装，后期再上机器、外骨骼和袭击。
+**内容简介**：一个包含多种枪械、怪物、地牢内容的整合向模组——Scorched Guns 0.5.5 的内容，跑在 1.21.1 / NeoForge 上。
 
 **内容**
 
 - 141 把枪：手枪、步枪、霰弹、发射器、能量武器，配件会改变手感。
-- 深度 Create 联动：弹药的序列组装、搅拌、粉碎、压印配方，枪本体的机械合成配方，旧装备还能回收。
 - 弹药、手雷与炮塔，以及给它们供料的机器。
 - 外骨骼，末期装备。
 - 袭击内容与 COG 阵营，枪手怪物会带 Scorched Guns 的武器。
 - 蓝图与枪械工作台进度，从废料手枪一路做到后期那一套。
+- 不依赖 Create。装了的话，本模组带了把枪和弹药接进 Create 产线的配方（序列组装、搅拌、粉碎、机械合成、回收）；不装也照常靠自己的工作台和机器运转。
 
 **Sable 联动**（当前移植版最重要的部分）：Sable 提供飞艇、载具、移动平台这类物理结构，本移植让枪战在结构上成立。
 
