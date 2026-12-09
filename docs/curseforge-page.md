@@ -4,7 +4,7 @@ Unofficial port of [Scorched Guns](https://www.curseforge.com/minecraft/mc-mods/
 
 ## What it plays like
 
-Scorched Guns is a gun mod with its own progression rather than a pile of dropped weapons. Guns are built at the gun bench from blueprints, ammo is crafted and reloaded, and the late game moves to machines and exo-suits for the bigger fights.
+Scorched Guns is an RPG-flavoured, vanilla-style gun mod: guns are part of the progression instead of a separate combat system dropped on top. They are built at the gun bench from blueprints, ammo is crafted and reloaded, and the late game moves to machines and exo-suits for the bigger fights.
 
 - 141 guns across pistols, rifles, shotguns, launchers and energy weapons, plus attachments that change how a gun handles.
 - Grenades, turrets and raid encounters, with the COG faction as the main enemy.
@@ -46,7 +46,7 @@ GPL-3.0, inherited from the original mod. Port by ELMO_SYG; not affiliated with 
 
 Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，内容取自 0.5.5 发布版。
 
-**玩法**：不是扔一堆枪出来，而是带自己的进度线。枪在工作台上按蓝图做，弹药要自己搓、自己压，后期靠机器和外骨骼打硬仗。
+**玩法定位**：RPG 向、原版化的枪械模组。枪是进度线的一部分，不是另起一套战斗系统叠在上面：枪在工作台上按蓝图做，弹药要自己搓、自己压，后期靠机器和外骨骼打硬仗。
 
 - 141 把枪，手枪到步枪、霰弹、发射器、能量武器都有，配件会改变手感。
 - 手雷、炮塔和袭击内容，主要敌人是 COG 阵营。
