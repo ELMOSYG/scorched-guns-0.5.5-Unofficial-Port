@@ -247,9 +247,11 @@ public class Config {
          this.spartanShieldMaterialBreakChance = builder.comment(
                "Scale a Spartan shield's chance of being shot out of the hand by its material.",
                "Spartan Shields Unofficial builds every shield from a tier, and the only material-dependent",
-               "property visible from outside is durability, so weak shields (wood, gold) break more often than",
-               "strong ones (steel, diamond, netherite, obsidian) and tower shields a little less often than their",
-               "material alone. Off means every Spartan shield uses the gun's plain shield-disable chance.")
+               "property visible from outside is durability. Better materials (steel, diamond, netherite,",
+               "obsidian) resist gunfire noticeably more than the gun's plain chance, while the weakest tiers keep",
+               "the full chance - so a Spartan shield is never easier to shoot away than a vanilla one. Tower",
+               "shields resist a little more than their material alone. Off means every Spartan shield uses the",
+               "gun's plain shield-disable chance.")
             .define("spartan_shield_material_break_chance", true);
 
          this.guardGunMoveSpeed = builder.comment(

@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>Spartan shields are ordinary {@code ShieldItem}s, so a gunshot that knocks a shield away treats a wooden
  * buckler and an obsidian tower shield exactly alike. Their one material-dependent property that is visible from
  * outside the mod is durability ({@code BasicShieldItem} builds each shield from a {@code TierSS}, and every tier
- * sets its own uses), so this maps that durability onto a multiplier for the gun's shield-disable chance.</p>
+ * sets its own uses), so this maps that durability onto a multiplier for the gun's shield-disable chance: lower for better material.</p>
  *
  * <p>There is deliberately no class reference into the other mod: the namespace is enough to identify its items,
  * which keeps this file loadable in packs that do not have it (the same reason {@code SablePhysicsBridge} exists for
@@ -21,11 +21,13 @@ public final class SpartanShieldsCompat {
     private static final String NAMESPACE = "spartanshieldsunofficial";
 
     /**
-     * Durability brackets, weakest first. A shield at {@code uses <= 150} (wood, gold, most low tiers) is easier to
-     * shoot out of a hand than steel or diamond, and obsidian-class shields (4000+) barely care.
+     * Durability brackets, weakest first. The point is to make Spartan shields <b>hold up better</b> against
+     * gunfire than the flat chance does, and to let the material matter on top of that: even the weakest shield
+     * keeps the gun's full chance (1.0, never worse than before), and every step up the ladder shrugs off more.
+     * Obsidian-class shields (4000+) mostly ignore small arms.
      */
     private static final int[] DURABILITY_LIMITS = { 150, 250, 450, 800, 1500, 2200 };
-    private static final float[] DURABILITY_MULTIPLIERS = { 1.8F, 1.5F, 1.2F, 1.0F, 0.8F, 0.6F, 0.4F };
+    private static final float[] DURABILITY_MULTIPLIERS = { 1.0F, 0.85F, 0.7F, 0.5F, 0.35F, 0.25F, 0.15F };
 
     private SpartanShieldsCompat() {
     }
@@ -52,7 +54,7 @@ public final class SpartanShieldsCompat {
         float multiplier = byDurability(shield.getMaxDamage());
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(shield.getItem());
         if (id != null && id.getPath().contains("tower")) {
-            multiplier *= 0.85F;
+            multiplier *= 0.8F;
         }
 
         return multiplier;
