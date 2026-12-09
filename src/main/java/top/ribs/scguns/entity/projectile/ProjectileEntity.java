@@ -473,8 +473,13 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
       if (!this.level().isClientSide()) {
          Vec3 startVec = this.position();
-         Vec3 endVec = startVec.add(this.getDeltaMovement());
-         BlockHitResult fluidResult = this.level().clip(new ClipContext(startVec, endVec, Block.COLLIDER, Fluid.ANY, this));
+         // The full travel of this tick. It is deliberately not shortened to the block hit below: the
+         // entity test has to see the whole segment, then the nearer of the two hits wins. Shortening it
+         // first is what made a round that should have hit a seat's passenger stop at the wall behind it.
+         Vec3 segmentEnd = startVec.add(this.getDeltaMovement());
+         // Where the effects report the impact: the block hit when there is one, the segment end otherwise.
+         Vec3 endVec = segmentEnd;
+         BlockHitResult fluidResult = this.level().clip(new ClipContext(startVec, segmentEnd, Block.COLLIDER, Fluid.ANY, this));
          AABB range = new AABB(
             startVec.x - 5.0,
             startVec.y - 5.0,
@@ -515,7 +520,12 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             }
          }
 
-         HitResult result = rayTraceBlocks(this.level(), new ClipContext(startVec, endVec, Block.COLLIDER, Fluid.NONE, this), IGNORE_LEAVES);
+         HitResult result = rayTraceBlocks(this.level(), new ClipContext(startVec, segmentEnd, Block.COLLIDER, Fluid.NONE, this), IGNORE_LEAVES);
+         // How far the shot would have flown before hitting a block. An entity at least this far away is
+         // behind the wall and must not be hit; an entity nearer than this stops the round first.
+         double blockDistance = result.getType() == Type.MISS
+            ? Double.MAX_VALUE
+            : startVec.distanceTo(result.getLocation());
          if (result.getType() != Type.MISS) {
             endVec = result.getLocation();
          }
@@ -523,12 +533,17 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          List<ProjectileEntity.EntityResult> hitEntities = null;
          int level = ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL);
          if (level == 0) {
-            ProjectileEntity.EntityResult entityResult = this.findEntityOnPath(startVec, endVec);
+            ProjectileEntity.EntityResult entityResult = this.findEntityOnPath(startVec, segmentEnd);
             if (entityResult != null) {
                hitEntities = Collections.singletonList(entityResult);
             }
          } else {
-            hitEntities = this.findEntitiesOnPath(startVec, endVec);
+            hitEntities = this.findEntitiesOnPath(startVec, segmentEnd);
+         }
+
+         if (hitEntities != null && !hitEntities.isEmpty()) {
+            // Only entities nearer than the wall stop the round; the rest are behind it.
+            hitEntities.removeIf(hit -> startVec.distanceTo(hit.getHitPos()) > blockDistance + 0.05);
          }
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
