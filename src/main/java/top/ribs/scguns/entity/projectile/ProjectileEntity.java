@@ -542,8 +542,12 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
-            // Only entities nearer than the wall stop the round; the rest are behind it.
-            hitEntities.removeIf(hit -> startVec.distanceTo(hit.getHitPos()) > blockDistance + 0.05);
+            // Only entities nearer than the wall stop the round; the rest are behind it. Filtered into a new
+            // list rather than removeIf: the single-target path hands over Collections.singletonList, which is
+            // immutable, and removing from it crashed the game (UnsupportedOperationException in tick).
+            hitEntities = hitEntities.stream()
+               .filter(hit -> startVec.distanceTo(hit.getHitPos()) <= blockDistance + 0.05)
+               .toList();
          }
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
