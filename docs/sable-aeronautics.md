@@ -150,3 +150,17 @@ try {
 
 如果以后发现这条路径仍有异常，最保守的降级是把结构上的后坐力改成纯客户端相机后坐力（不写任何速度），
 机制解释与原因都记录在上面。
+
+### 命中判定：直接复用箭矢那条路
+
+手工做跨坐标系裁剪仍然会出现「命中但有偏移」。箭矢在 Sable 里的命中断言走的是被 Sable 改写过的
+`ProjectileUtil#getEntityHitResult`：它把射线换算到目标实体的 frame、裁剪、再把命中点留在该 frame 里，
+下游用 Sable 的 `ProjectileUtilMixin` / `HitResultMixin` 处理坐标系。
+
+所以射弹对每个候选实体**先问这个被改写的帮助函数**，拿到命中点后用 Sable 自己的
+`ActiveSableCompanion#projectOutOfSubLevel(Level, Vec3)` 投影回世界空间再生成效果——这也是箭矢把命中点放回
+世界的同一个入口（它会用客户端插值后的 pose，而手写 `logicalPose` 换算会差一帧）。只有它返回空时才回退到我们
+自己的跨 frame 裁剪。
+
+头爆盒只在我们自己的路径命中时比较：Sable 返回的命中点在目标 frame、头爆盒也在目标 frame，两者可以比；但一旦
+命中点已经投影回世界，再和局部头爆盒比距离就会误判。

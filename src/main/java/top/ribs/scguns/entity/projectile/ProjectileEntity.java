@@ -663,6 +663,19 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       AABB collisionBox = roundRadius > 0.0F
          ? boundingBox.inflate(roundRadius, 0.0, roundRadius)
          : boundingBox;
+      // Arrows on a structure go through Sable's own ProjectileUtil patch, which converts the ray into the
+      // target's frame and returns the hit in that frame. Repeating that maths by hand left the impact point
+      // slightly off, so the patched helper is asked first and its result is projected out of the sub-level
+      // the way Sable places an arrow impact.
+      Vec3 sableHitPos = null;
+      if (ScorchedGuns.physicsStructuresLoaded) {
+         EntityHitResult sableHit = ProjectileUtil.getEntityHitResult(
+            this.level(), this, startVec, endVec, collisionBox, candidate -> candidate == entity
+         );
+         if (sableHit != null) {
+            sableHitPos = PhysicsStructureHelper.projectHitToWorld(this.level(), sableHit.getLocation());
+         }
+      }
       // Sable keeps the blocks and hit boxes of a physics structure in that structure's own frame.
       // This projectile may already be inside one frame while the target is in another (or in the
       // main level), and two frames cannot be compared directly - Sable's own ProjectileUtil patch
@@ -687,7 +700,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
 
 
-      Vec3 hitPos = (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
+      Vec3 hitPos = sableHitPos != null ? sableHitPos : (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
       Vec3 grownHitPos = (Vec3)collisionBox.inflate(
             (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
          )
@@ -706,7 +719,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
 
       boolean headshot = false;
-      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
+      if (sableHitPos == null && (Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
          if (headshotBox != null) {
             AABB box = headshotBox.getHeadshotBox((LivingEntity)entity);
@@ -757,8 +770,10 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
 
       if (hitPos != null && toFrame != null) {
-         // The clip ran in the target's frame; effects and damage use world space.
-         Vec3 worldHitPos = PhysicsStructureHelper.framePointToWorld(toFrame, hitPos);
+         // The clip ran in the target's frame. Sable's own way of placing an arrow impact is to project the
+         // result out of the sub-level, which also uses the client's interpolated pose - our frame maths alone
+         // placed hit effects slightly off.
+         Vec3 worldHitPos = PhysicsStructureHelper.projectHitToWorld(this.level(), hitPos);
          if (worldHitPos != null) {
             hitPos = worldHitPos;
          }

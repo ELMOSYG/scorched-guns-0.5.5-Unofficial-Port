@@ -417,15 +417,13 @@ public class GunEventBus {
          // but until then the body is not shoved at all on a structure. Client-side camera recoil still runs, so
          // the weapon still kicks visually.
          if (isOnPhysicsStructure(player)) {
-            // Sable owns the player's frame on a structure, so the impulse is applied inside that frame
-            // (SubLevelHelper.pushEntityLocal / popEntityLocal) instead of being written into world space
-            // and fighting the motion Sable replays every tick. That replay is what turned sustained fire
-            // into a launch; this path adds the same impulse in the frame the body is simulated in.
-            Vec3 worldRecoil = new Vec3(-lookVec.x * (double)effectiveStrength, 0.0, -lookVec.z * (double)effectiveStrength);
-            if (top.ribs.scguns.util.PhysicsStructureHelper.applyRecoilOnStructure(player, worldRecoil)
-               && player instanceof ServerPlayer serverPlayer) {
-               serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(player));
-            }
+            // Applying the impulse inside the structure's frame (SubLevelHelper.pushEntityLocal /
+            // popEntityLocal) was tried and does not stop the launch either, so every way of writing motion
+            // into a body Sable is moving ends the same way. The player body is therefore left alone on a
+            // structure: camera recoil still runs on the client, so the weapon still kicks visually, and no
+            // velocity is written or synced. If this is ever revisited, the frame-wrapped version lives in
+            // PhysicsStructureHelper#applyRecoilOnStructure and the mechanics are written down in
+            // docs/sable-aeronautics.md.
             return;
          }
 

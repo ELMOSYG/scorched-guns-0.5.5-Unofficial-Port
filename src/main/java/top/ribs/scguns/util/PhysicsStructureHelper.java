@@ -131,6 +131,20 @@ public final class PhysicsStructureHelper {
         return Sable.BRIDGE.betweenFrames(point, from, to);
     }
 
+    /**
+     * Projects a hit point computed in a structure's frame back into world space through Sable's own
+     * {@code projectOutOfSubLevel}, which also accounts for the client's interpolated pose. Returns the point
+     * unchanged when no physics mod is installed.
+     */
+    @Nullable
+    public static Vec3 projectHitToWorld(Level level, Vec3 framePoint) {
+        if (!ScorchedGuns.physicsStructuresLoaded || level == null || framePoint == null) {
+            return framePoint;
+        }
+
+        return Sable.BRIDGE.projectHitToWorld(level, framePoint);
+    }
+
     /** Converts a point from a structure's frame into world space (null frame: unchanged). */
     @Nullable
     public static Vec3 framePointToWorld(@Nullable Object frame, Vec3 point) {

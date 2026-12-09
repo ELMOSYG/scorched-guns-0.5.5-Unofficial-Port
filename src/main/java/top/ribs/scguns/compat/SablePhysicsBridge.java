@@ -276,6 +276,21 @@ public final class SablePhysicsBridge {
         return true;
     }
 
+    /**
+     * Projects a point that was computed in a structure's frame back into world space, using Sable's own
+     * {@code projectOutOfSubLevel}. This is the same conversion Sable applies to projectile hit results, and it
+     * handles the level's pose provider (client interpolation) rather than only the logical pose, which is why hit
+     * effects put the impact exactly where the arrow would have put it.
+     */
+    @Nullable
+    public static Vec3 projectHitToWorld(Level level, Vec3 framePoint) {
+        if (level == null || framePoint == null) {
+            return framePoint;
+        }
+
+        return Sable.HELPER.projectOutOfSubLevel(level, framePoint);
+    }
+
     /** Converts a structure-local point into world space, or null when there is no structure. */
     @Nullable
     public static Vec3 toWorld(Level level, BlockPos localPos, Vec3 localPoint) {
