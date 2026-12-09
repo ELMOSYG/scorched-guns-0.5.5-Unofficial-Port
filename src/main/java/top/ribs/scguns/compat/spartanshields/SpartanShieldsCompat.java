@@ -21,13 +21,16 @@ public final class SpartanShieldsCompat {
     private static final String NAMESPACE = "spartanshieldsunofficial";
 
     /**
-     * Durability brackets, weakest first. The point is to make Spartan shields <b>hold up better</b> against
-     * gunfire than the flat chance does, and to let the material matter on top of that: even the weakest shield
-     * keeps the gun's full chance (1.0, never worse than before), and every step up the ladder shrugs off more.
-     * Obsidian-class shields (4000+) mostly ignore small arms.
+     * Durability brackets, weakest first. The values are this mod's real shield durabilities, not tool-shaped
+     * guesses: wood is 104, stone 230, iron 538, diamond 2560, netherite 3554 and refined obsidian 3750, against a
+     * vanilla shield's 336. The point is to make Spartan shields <b>hold up better</b> against gunfire than the flat
+     * chance does, with the material mattering on top: the weakest shield keeps the gun's full chance (1.0, never
+     * worse than a vanilla shield) and every step up the ladder shrugs off more.
      */
-    private static final int[] DURABILITY_LIMITS = { 150, 250, 450, 800, 1500, 2200 };
-    private static final float[] DURABILITY_MULTIPLIERS = { 1.0F, 0.85F, 0.7F, 0.5F, 0.35F, 0.25F, 0.15F };
+    private static final int[] DURABILITY_LIMITS = { 120, 240, 360, 480, 600, 760, 900, 1300, 1800, 2700, 3100, 3400 };
+    private static final float[] DURABILITY_MULTIPLIERS = {
+        1.0F, 0.9F, 0.8F, 0.7F, 0.58F, 0.5F, 0.42F, 0.34F, 0.27F, 0.2F, 0.16F, 0.13F, 0.1F
+    };
 
     private SpartanShieldsCompat() {
     }
