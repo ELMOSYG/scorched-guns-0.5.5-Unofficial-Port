@@ -2,6 +2,7 @@ package top.ribs.scguns.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -78,6 +79,20 @@ public final class PhysicsStructureHelper {
     }
 
     /**
+     * The structure Sable is moving this entity with, as an opaque handle, or null. A player standing on a
+     * structure is tracked by Sable even when no structure frame contains its position, which is why "standing on a
+     * structure" has to be asked this way rather than with {@link #frameOf}.
+     */
+    @Nullable
+    public static Object trackingFrameOf(Entity entity) {
+        if (!ScorchedGuns.physicsStructuresLoaded || entity == null) {
+            return null;
+        }
+
+        return Sable.BRIDGE.trackingFrameOf(entity);
+    }
+
+    /**
      * The structure whose frame contains {@code point}, as an opaque handle, or null when the point
      * is in the main level's own space. See {@link #betweenFrames} for why callers need it.
      */
@@ -134,6 +149,19 @@ public final class PhysicsStructureHelper {
         }
 
         return Sable.BRIDGE.frameBoxToWorld(frame, box);
+    }
+
+    /**
+     * Applies a world-space recoil to a player standing on a structure, inside that structure's frame, so it does
+     * not fight the motion Sable replays onto the body every tick. Returns false when the player is not on a
+     * structure (or no physics mod is installed); the caller then uses its normal path.
+     */
+    public static boolean applyRecoilOnStructure(Player player, Vec3 worldRecoil) {
+        if (!ScorchedGuns.physicsStructuresLoaded || player == null || worldRecoil == null) {
+            return false;
+        }
+
+        return Sable.BRIDGE.applyRecoilOnStructure(player, worldRecoil);
     }
 
     /**

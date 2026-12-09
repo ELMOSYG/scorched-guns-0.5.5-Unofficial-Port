@@ -120,20 +120,33 @@ return converted != null && converted.distanceToSqr(Vec3.ZERO) > 1e-4;   // 只�
 
 候选实体的查询盒在装了物理结构 mod 时再放宽 1 格，用来吸收旋转造成的投影抖动。三者都失败才真正算穿过。
 
-### 最终处理：结构上的后坐力只保留相机部分
+### 最终处理：在结构自己的坐标系里施加后坐力
 
-把竖直分量置 0 并不够：**只要仍然往玩家身上写速度，连续开火就会被抬起来，甚至朝天开火也一样**——说明抬升不是
-「后坐力方向」造成的，而是「往 Sable 托管的玩家上写世界速度」本身造成的。同一个现象在别的枪械 mod（IAA）上也
-能复现，所以这是这类「后坐力 = 直接改玩家速度」实现和 Sable 的通用冲突：
+只把竖直分量置 0 不够：**只要仍然往玩家身上写世界空间速度，连续开火就会被抬起来，朝天开火也一样**——说明抬升不是
+「后坐力方向」造成的，而是「往 Sable 托管的玩家上写世界速度」本身造成。同一个现象在别的枪械 mod（IAA）上也复现，
+所以这是「后坐力 = 直接改玩家速度」这类实现与 Sable 的通用冲突。
 
-- Sable 拥有结构上玩家的坐标与运动坐标系，并每 tick 把结构位移重放到玩家身上
-  （`ServerPlayerMixin#tick` 的 `sable$trackedSubLevelPos`）；
-- 我们用 `setDeltaMovement` 写世界速度、再用 `ClientboundSetEntityMotionPacket` 同步给客户端，等于和这套重放
-  互相拉扯，误差随连发累积 → 起飞。
+Sable 拥有结构上玩家的运动：`ServerPlayerMixin#tick` 每 tick 按 `lastPose → logicalPose` 的差把玩家位置重放一次，
+并且用 `ActiveSableCompanion#getTrackingSubLevel` 判断玩家被哪个结构带着走。所以判断“站在结构上”必须用
+**`trackingFrameOf`（`getTrackingSubLevel`）**，而不是 `frameOf`（`getContaining`）：玩家站在甲板上时可能不在任何
+结构 frame 的“包含”范围内，但一定在 tracking 里。
 
-现在的处理：**玩家在结构上时不再施加任何物理后坐力**（`applyGunKnockback` 直接返回），只保留客户端相机后坐力，
-所以射击手感仍在、身体不会被推。
+施加方式改成 Sable 自己的模式：
 
-正确的长期做法是照 Sable 自己的模式，用 `SubLevelHelper.pushEntityLocal(subLevel, player)` /
-`popEntityLocal(...)` 把操作包进结构坐标系：push 会把实体位置与朝向转进结构 frame，操作完 pop 再用
-`pose.transformNormal` 把 `deltaMovement` 转回世界空间。这样后坐力可以在结构上以本地坐标系施加，不再和重放打架。
+```java
+SubLevelHelper.pushEntityLocal(subLevel, player);   // 位置/朝向换进结构 frame
+try {
+    Vec3 localMotion = pose.transformNormalInverse(player.getDeltaMovement());
+    Vec3 localRecoil = pose.transformNormalInverse(worldRecoil);
+    player.setDeltaMovement(localMotion.add(localRecoil));   // 在结构坐标系里加冲量
+} finally {
+    SubLevelHelper.popEntityLocal(subLevel, player);         // deltaMovement 用 pose.transformNormal 转回世界
+}
+```
+
+这样加进去的是和空地上同样的冲量，只是在玩家身体实际被模拟的坐标系里表达，不再与每 tick 的位置重放互相拉扯。
+实现位置：`SablePhysicsBridge#applyRecoilOnStructure`（门面 `PhysicsStructureHelper#applyRecoilOnStructure`），
+调用点在 `GunEventBus#applyGunKnockback`。
+
+如果以后发现这条路径仍有异常，最保守的降级是把结构上的后坐力改成纯客户端相机后坐力（不写任何速度），
+机制解释与原因都记录在上面。

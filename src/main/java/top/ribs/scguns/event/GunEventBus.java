@@ -377,7 +377,8 @@ public class GunEventBus {
          return false;
       }
       try {
-         return top.ribs.scguns.util.PhysicsStructureHelper.frameOf(player) != null;
+         return top.ribs.scguns.util.PhysicsStructureHelper.trackingFrameOf(player) != null
+            || top.ribs.scguns.util.PhysicsStructureHelper.frameOf(player) != null;
       } catch (RuntimeException e) {
          return false;
       }
@@ -416,6 +417,15 @@ public class GunEventBus {
          // but until then the body is not shoved at all on a structure. Client-side camera recoil still runs, so
          // the weapon still kicks visually.
          if (isOnPhysicsStructure(player)) {
+            // Sable owns the player's frame on a structure, so the impulse is applied inside that frame
+            // (SubLevelHelper.pushEntityLocal / popEntityLocal) instead of being written into world space
+            // and fighting the motion Sable replays every tick. That replay is what turned sustained fire
+            // into a launch; this path adds the same impulse in the frame the body is simulated in.
+            Vec3 worldRecoil = new Vec3(-lookVec.x * (double)effectiveStrength, 0.0, -lookVec.z * (double)effectiveStrength);
+            if (top.ribs.scguns.util.PhysicsStructureHelper.applyRecoilOnStructure(player, worldRecoil)
+               && player instanceof ServerPlayer serverPlayer) {
+               serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(player));
+            }
             return;
          }
 

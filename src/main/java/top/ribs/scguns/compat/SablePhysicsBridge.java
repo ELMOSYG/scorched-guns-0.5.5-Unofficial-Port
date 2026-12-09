@@ -3,6 +3,7 @@ package top.ribs.scguns.compat;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
+import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
@@ -13,6 +14,7 @@ import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -131,6 +133,22 @@ public final class SablePhysicsBridge {
         return Sable.HELPER.getContaining(level, point);
     }
 
+    /**
+     * The structure Sable is <b>moving</b> this entity with, or null. This is not the same question as
+     * {@link #frameOf}: a player standing on a structure is tracked by Sable (its motion is replayed every tick) even
+     * when no structure frame "contains" its position. The player replay uses
+     * {@code ActiveSableCompanion#getTrackingSubLevel}, so the same call is the right test for "standing on a
+     * structure".
+     */
+    @Nullable
+    public static Object trackingFrameOf(Entity entity) {
+        if (entity == null) {
+            return null;
+        }
+
+        return Sable.HELPER.getTrackingSubLevel(entity);
+    }
+
     /** The physics structure an entity lives in, or null when it is in the main level's space. */
     @Nullable
     public static Object frameOf(Entity entity) {
@@ -213,6 +231,49 @@ public final class SablePhysicsBridge {
         }
 
         return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    /**
+     * Applies a world-space recoil to a player standing on a structure, in the structure's own frame.
+     *
+     * <p>Sable owns the player's frame while the player stands on a structure: it replays the body's motion
+     * through {@code ServerPlayerMixin#tick}, so a plain {@code setDeltaMovement} writes world-space motion into a
+     * body whose movement Sable keeps re-deriving, and repeated shots accumulate that mismatch into a launch - the
+     * same symptom other gun mods have. Sable's own way to act on such an entity is
+     * {@code SubLevelHelper.pushEntityLocal} / {@code popEntityLocal}: push converts the entity's position and look
+     * into the structure frame, pop converts {@code deltaMovement} back with {@code pose.transformNormal}.</p>
+     *
+     * <p>The recoil is converted into the structure frame explicitly rather than relying on whatever the entity's
+     * motion happens to be in while pushed, so the amount added is the same impulse the player would get in the open
+     * - just expressed in the frame the player's body is being simulated in. Returns false when the player is not on
+     * a structure, in which case the caller keeps its normal path.</p>
+     */
+    public static boolean applyRecoilOnStructure(Player player, Vec3 worldRecoil) {
+        if (player == null || worldRecoil == null) {
+            return false;
+        }
+
+        Object tracked = trackingFrameOf(player);
+        if (tracked == null) {
+            tracked = frameOf(player);
+        }
+
+        if (!(tracked instanceof SubLevel subLevel)) {
+            return false;
+        }
+
+        Pose3dc pose = subLevel.logicalPose();
+        SubLevelHelper.pushEntityLocal(subLevel, player);
+        try {
+            Vec3 localMotion = pose.transformNormalInverse(player.getDeltaMovement());
+            Vec3 localRecoil = pose.transformNormalInverse(worldRecoil);
+            player.setDeltaMovement(localMotion.add(localRecoil));
+        } finally {
+            // Converts the accumulated motion back into world space.
+            SubLevelHelper.popEntityLocal(subLevel, player);
+        }
+
+        return true;
     }
 
     /** Converts a structure-local point into world space, or null when there is no structure. */
