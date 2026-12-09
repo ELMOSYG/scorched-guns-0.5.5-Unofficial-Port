@@ -739,6 +739,10 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          hitPos = grownHitPos;
       }
 
+      // The head box sits inside the body silhouette and is much smaller, so the body clip almost always
+      // reports first. Whether the shot is a headshot is therefore decided against the body clip's own
+      // point on the same ray: the head has to be no more than half a block further along it.
+      Vec3 localBodyHit = (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
       boolean headshot = false;
       if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
@@ -755,21 +759,17 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                }
 
                if (headLocal.isPresent()) {
-                  // Both the head box and the body box live in the target's frame, so the head hit is
-                  // projected the same way the body hit was and the two are compared in world space.
-                  Vec3 headPos = toFrame == null
-                     ? headLocal.get()
-                     : PhysicsStructureHelper.projectHitToWorld(this.level(), headLocal.get());
-                  Vec3 reference = sableHitPos != null ? sableHitPos : hitPos;
-                  Vec3 referenceWorld = reference;
-                  if (reference != null && toFrame != null && sableHitPos == null) {
-                     referenceWorld = PhysicsStructureHelper.projectHitToWorld(this.level(), reference);
-                  }
-
-                  if (headPos != null && (referenceWorld == null || headPos.distanceTo(referenceWorld) < 0.5)) {
-                     hitPos = headPos;
-                     hitPosWorld = toFrame != null;
-                     headshot = true;
+                  double headDistance = rayStart.distanceTo(headLocal.get());
+                  double bodyDistance = localBodyHit == null ? Double.MAX_VALUE : rayStart.distanceTo(localBodyHit);
+                  if (localBodyHit == null || headDistance - bodyDistance < 0.5) {
+                     Vec3 headPos = toFrame == null
+                        ? headLocal.get()
+                        : PhysicsStructureHelper.projectHitToWorld(this.level(), headLocal.get());
+                     if (headPos != null) {
+                        hitPos = headPos;
+                        hitPosWorld = toFrame != null;
+                        headshot = true;
+                     }
                   }
                }
             }

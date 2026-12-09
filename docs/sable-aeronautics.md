@@ -180,9 +180,21 @@ try {
 
 这样“墙前的人”一定比“墙”更近，命中就归人。
 
-### 爆头盒：两条命中路径上都要判
+### 爆头盒：按“沿射线距离”判，而不是比两个命中点
 
-上一版为了避开「世界命中点 vs 局部头爆盒」混算，把 Sable 路径下的头爆判定整段跳过了，结果结构上的目标
-永远不会爆头。现在头爆盒统一在**目标实体自己的 frame** 里裁剪（`rayStart/rayEnd` 已经换算到那一帧），再把结果
-用 `projectOutOfSubLevel` 投回世界，与身体命中点在世界空间比距离（< 0.5 才算爆头）。非结构场景（没有 frame 转换）
-下退化成原来的世界空间比较，行为不变。
+结构上无法爆头的直接原因是上一版在 Sable 命中路径上把爆头判定整段跳过了。修好这一条后又暴露出第二个问题：
+爆头盒比实体碰撞箱小一圈，身体命中点（尤其被子弹半径膨胀过）几乎总在射线更早的位置，拿两个命中点的世界距离
+去比就会随机失败——平地上也会。
+
+现在的判据改成在同一帧里沿射线比较：
+
+```java
+double headDistance = rayStart.distanceTo(headLocal);
+double bodyDistance = localBodyHit == null ? MAX : rayStart.distanceTo(localBodyHit);
+boolean headshot = localBodyHit == null || headDistance - bodyDistance < 0.5;
+```
+
+- 身体命中点用我们自己裁剪的 `localBodyHit`，与头盒同在目标的 frame 里，不受 Sable 返回点的影响；
+- 命中点需要给效果用时才用 `projectOutOfSubLevel` 投回世界（`hitPosWorld` 标记防止二次投影）；
+- 没有 frame 转换（平地、普通世界）时退化为原来的世界空间行为。
+
