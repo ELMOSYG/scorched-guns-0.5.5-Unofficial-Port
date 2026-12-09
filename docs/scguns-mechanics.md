@@ -205,3 +205,29 @@ mob.setYRot(Mth.rotateIfNecessary(mob.getYRot(), mob.yHeadRot, 0.0F));   // 身�
 - 没有视线时仍回退到“找远处的落点走过去”，因为猪灵在这种情况下直接不开火，而警卫需要脱离近战。
 
 实现位置：`compat/guardvillagers/GuardGunAttackGoal#position`（常量 `RETREAT_RANGE` / `RETREAT_STRAFE_SPEED`）。
+
+
+## 10. 爆头碰撞箱：为什么不能直接读头部模型
+
+爆头判定在**服务端**，而生物的模型（`RavagerModel` 之类的 `ModelPart` 树）只在**客户端**存在，服务端拿不到
+头部骨骼的世界坐标，所以不可能在命中那一刻直接“按模型骨骼”判定。
+
+现有机制的组成：
+
+1. `BoundingBoxManager` 为常见生物注册了逐类型的盒子（`BasicHeadshotBox` / `RotatedHeadshotBox` 等，单位是
+   模型像素，Y 偏移从脚算起，`Rotated*` 还会按身体朝向把盒子前移）；
+2. 没有条目的怪物/生物走 `DynamicHeadshotBox`：用体型与眼高估一个盒子。
+
+劫掠兽没有条目，只能走动态盒。它的模型里头部在 **世界高度约 0.5~1.75、前方约 1.2 格**，而眼高接近 1.9——
+原来的动态盒因此浮在头顶后方，打不到。现在动态盒对**宽体生物**按体宽做补偿：
+
+```java
+double extraWidth = Math.max(0.0, entity.getBbWidth() - 1.0);
+headBox = headBox.move(0.0, -extraWidth * 0.9, 0.0);                       // 往下
+headBox = headBox.move(Vec3.directionFromRotation(0, entity.yBodyRot).scale(extraWidth * 1.2)); // 往前
+```
+
+对劫掠兽（宽 1.95）大约是前移 1.14、下移 0.86，盒子落在真实头部附近。
+
+如果还要更精确，正确方向是**逐类型数据表**（从模型导出的 `headWidth/headHeight/yOffset/zOffset/rotate`），
+而不是在运行时猜；需要的话可以做成数据包/配置覆盖，让每个生物都有自己的一行。

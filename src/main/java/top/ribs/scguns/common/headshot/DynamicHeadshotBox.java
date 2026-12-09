@@ -36,8 +36,20 @@ public class DynamicHeadshotBox<T extends LivingEntity> implements IHeadshotBox<
       double headSize = headSizePixels * 0.0625;
       double halfHeadSize = headSize / 2.0;
       AABB headBox = new AABB(-halfHeadSize, 0.0, -halfHeadSize, halfHeadSize, headSize, halfHeadSize);
-      double headBottom = eyeHeight - headSize * 0.2;
+
+      // A head at eye height works for humanoids and small quadrupeds, but wide-bodied mobs carry their head out
+      // in front and below their eyes: the ravager's model puts it around y 0.5..1.75 and about 1.2 blocks
+      // ahead, while its eye height is nearly 1.9 - the box used to float above and behind the actual head, which
+      // is why those mobs could not be headshot. Wide bodies get pushed forward and down in proportion to how
+      // much wider than a player they are.
+      double extraWidth = Math.max(0.0, entity.getBbWidth() - 1.0);
+      double forward = extraWidth * 1.2;
+      double down = extraWidth * 0.9;
+      double headBottom = eyeHeight - headSize * 0.2 - down;
       headBox = headBox.move(0.0, headBottom, 0.0);
+      if (forward > 0.0) {
+         headBox = headBox.move(Vec3.directionFromRotation(0.0F, entity.yBodyRot).scale(forward));
+      }
       if (entity.isBaby()) {
          double babyScale = 0.75;
          Vec3 center = headBox.getCenter();
