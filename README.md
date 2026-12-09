@@ -50,7 +50,7 @@ cmd /c "gradlew.bat build --console=plain"    # -> build/libs/scguns-1.1.0hotfix
 
 * Only the **dedicated server** is verified on the lowest NeoForge (21.1.150); the client has been tested on 21.1.250.
 * Two recipes (`mech_press/depleted_diamond_steel` and its powered variant) reference a Create item without a mod-loaded condition — inherited from 0.5.5, and only a log error when Create is absent.
-* 3D sights render through `entityTranslucent`, which shader packs draw in a pass that does not write depth, so a sight can show the world through its solid parts. Set `sightsUseCutout = true` in `config/scguns-client.toml` if that happens.
+* 3D sights are drawn with `entityTranslucent`, and Minecraft's translucent pass does not write depth, so a sight can show the world through its solid parts. Most likely this is a vanilla rendering issue and not something the mod can fix; `sightsUseCutout = true` in `config/scguns-client.toml` is a workaround.
 
 ## Credits and license
 
@@ -72,6 +72,6 @@ Full details, including the "this is unofficial" disclaimer, are in [`NOTICE`](N
 
 * 需要：Minecraft 1.21.1、**NeoForge 21.1.150+**、Framework 0.13.11+、GeckoLib 4.9.3+、Curios 9.5.1+。
 * 文档：移植记录在 [`docs/HANDOFF.md`](docs/HANDOFF.md) 与 [`docs/PORTING_STATUS.md`](docs/PORTING_STATUS.md)，发布日志在 [`docs/changelogs/`](docs/changelogs)。
-* 光影下瞄具会“透出世界”：把 `config/scguns-client.toml` 的 `sightsUseCutout` 设为 `true`。
+* 3D 瞄具用 `entityTranslucent` 绘制，原版半透明阶段不写深度，所以瞄具会透出后面的世界。这更像是原版渲染的问题、不是本模组能修的，`sightsUseCutout = true` 只是绕开的办法。
 * 授权：GPL-3.0（沿用上游），原作者 ribs；本移植为非官方作品，与原作者无关。
 * 移植：**ELMO_SYG**；移植过程与新增内容的代码使用了 AI 辅助。

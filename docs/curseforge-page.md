@@ -14,7 +14,7 @@ A few numbers and one mob were changed on purpose; the rest is 0.5.5 as released
 
 ## Known
 
-With shaders on, sights can show the world through them. Set `sightsUseCutout = true` in `config/scguns-client.toml`.
+Sights are translucent geometry, and Minecraft's translucent pass does not write depth, so a sight can show the world through it - most likely a vanilla rendering issue. Set `sightsUseCutout = true` in `config/scguns-client.toml` as a workaround.
 
 EMF / Fresh Animations compatibility is partial. When an extra arm or a wrong pose shows up, drop EMF or the resource pack.
 
@@ -32,6 +32,6 @@ Scorched Guns（原作者 ribs，1.20.1 / Forge）移植到 1.21.1 / NeoForge，
 
 **与原版不同**：少数数值和一个生物的机制改过，其余沿用 0.5.5，细节写在仓库里，这里不展开。
 
-**已知情况**：光影下瞄具可能透出后面的世界，把 `config/scguns-client.toml` 里的 `sightsUseCutout` 改成 `true`。EMF / Fresh Animations 的兼容只做了一部分，出现多余手臂时关掉 EMF 或资源包。
+**已知情况**：瞄具是半透明几何体，原版半透明阶段不写深度，所以会透出后面的世界——多半是原版渲染的问题。绕开的办法是在 `config/scguns-client.toml` 里把 `sightsUseCutout` 改成 `true`。EMF / Fresh Animations 的兼容只做了一部分，出现多余手臂时关掉 EMF 或资源包。
 
 **授权**：GPL-3.0，沿用原模组。移植 ELMO_SYG，与原作者没有隶属关系。
