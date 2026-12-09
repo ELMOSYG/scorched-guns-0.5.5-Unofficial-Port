@@ -153,6 +153,10 @@ public class BoundingBoxManager {
       registerHeadshotBox(EntityType.TRADER_LLAMA, new RotatedHeadshotBox(8.0, 26.0, 10.0, false, true));
       registerHeadshotBox(EntityType.POLAR_BEAR, new RotatedHeadshotBox(9.0, 12.0, 20.0, false, true));
       registerHeadshotBox(EntityType.SNOW_GOLEM, new BasicHeadshotBox(10.0, 20.5));
+      // A guardian's model "head" part is the whole body plus its spikes (union 30x30 px), which made a pointlessly
+      // huge head: only its front half counts, and the elder guardian is twice the size.
+      registerHeadshotBox(EntityType.GUARDIAN, new RotatedHeadshotBox(8.0, 8.0, 4.0, 4.0, false, true));
+      registerHeadshotBox(EntityType.ELDER_GUARDIAN, new RotatedHeadshotBox(16.0, 16.0, 8.0, 8.0, false, true));
       registerHeadshotBox(EntityType.TURTLE, new RotatedHeadshotBox(6.0, 5.0, 1.0, 10.0, false, true));
       registerHeadshotBox(EntityType.IRON_GOLEM, new RotatedHeadshotBox(8.0, 10.0, 33.0, 3.5, false, true));
       registerHeadshotBox(EntityType.PHANTOM, new RotatedHeadshotBox(6.0, 3.0, 1.5, 6.5, true, true));

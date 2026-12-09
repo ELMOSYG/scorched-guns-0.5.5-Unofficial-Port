@@ -8,8 +8,8 @@ import top.ribs.scguns.common.BoundingBoxManager;
  *
  * <p>Each box is measured from the model's {@code head} part: width/height in model pixels, its bottom
  * as pixels above the feet (the renderer's +24 px / 1.5 block translation), and how far in front of
- * the entity centre it sits (the model's -Z direction). The factor after the box is the renderer's own
- * {@code scale()} value, which shrinks some models (the villager's 0.9375, for example).</p>
+ * the entity centre it sits (the model's -Z direction). The last value is the renderer's own
+ * {@code scale()} factor, which shrinks a few models (the villager's 0.9375, for example).</p>
  *
  * <p>Only entity types the hand-written table in {@link BoundingBoxManager} does not already cover are
  * registered here, so this can never override a tuned entry.</p>
@@ -20,9 +20,9 @@ public final class GeneratedVanillaHeadshotBoxes {
 
    public static void register() {
       BoundingBoxManager.registerHeadshotBox(EntityType.ALLAY,
-         new ModelHeadshotBox(5F, 5F, 1.99F, -5F, 1F));
+         new ModelHeadshotBox(5F, 5F, 4.49F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.ARMADILLO,
-         new ModelHeadshotBox(5F, 2F, 4F, 4F, 1F));
+         new ModelHeadshotBox(3F, 5F, 1F, 7F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.ARMOR_STAND,
          new ModelHeadshotBox(2F, 7F, 23F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.AXOLOTL,
@@ -34,13 +34,13 @@ public final class GeneratedVanillaHeadshotBoxes {
       BoundingBoxManager.registerHeadshotBox(EntityType.BOGGED,
          new ModelHeadshotBox(8F, 8F, 24F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.BREEZE,
-         new ModelHeadshotBox(8F, 8.2F, 16F, -9F, 1F));
+         new ModelHeadshotBox(10F, 8F, 20F, 0.1F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.CAT,
          new ModelHeadshotBox(6.5F, 9F, 2F, -2.5F, 0.8F));
       BoundingBoxManager.registerHeadshotBox(EntityType.COD,
          new ModelHeadshotBox(2F, 4F, 0F, 1.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.DOLPHIN,
-         new ModelHeadshotBox(8F, 7F, 24F, 3F, 1F));
+         new ModelHeadshotBox(8F, 7F, 2F, 8F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.ENDERMAN,
          new ModelHeadshotBox(8F, 8F, 24F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.FOX,
@@ -49,8 +49,6 @@ public final class GeneratedVanillaHeadshotBoxes {
          new ModelHeadshotBox(7F, 3F, 3F, -0.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.GOAT,
          new ModelHeadshotBox(11F, 15F, 6F, 11.5F, 1F));
-      BoundingBoxManager.registerHeadshotBox(EntityType.GUARDIAN,
-         new ModelHeadshotBox(30F, 30F, 0F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.OCELOT,
          new ModelHeadshotBox(6.5F, 9F, 2F, -2.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.PANDA,
@@ -66,9 +64,9 @@ public final class GeneratedVanillaHeadshotBoxes {
       BoundingBoxManager.registerHeadshotBox(EntityType.SHULKER,
          new ModelHeadshotBox(6F, 6F, 6F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.SNIFFER,
-         new ModelHeadshotBox(18F, 11F, 13F, 6.48F, 1F));
+         new ModelHeadshotBox(13F, 18F, 2F, 25.48F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.VEX,
-         new ModelHeadshotBox(5F, 5F, 4F, -5F, 1F));
+         new ModelHeadshotBox(5F, 5F, 6.5F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.WARDEN,
          new ModelHeadshotBox(16F, 16F, 34F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.WITHER,
