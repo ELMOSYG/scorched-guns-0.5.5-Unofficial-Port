@@ -250,3 +250,15 @@ python tools/gen_headshot_boxes.py
 - 渲染器 `scale()` 取 `PoseStack.scale` 之前的第一个常量：幻翼是 `1 + 0.15 * size`（取 1.0），村民是 0.9375；
 - 少数模型的 `head` 部件并不是头：守卫者的 `head` 是“身体 + 一圈尖刺”，并集 30×30 像素，所以它和远古守卫者
   改为手写表（守卫者 8×8、远古守卫者 16×16），脚本会自动跳过手写表已有类型。
+
+补充的解析坑（第二版）：
+
+- 父部件要在**名字常量出现的那一刻**取 `aload` 的变量号：`addBox(..., CubeDeformation)` 的参数 `aload` 会覆盖
+  “最后一个 aload”，照抄会让悦灵、美西螈、狼这类“头挂在 body 下”的盒子丢掉父级 offset（狼盒子因此偏高、
+  美西螈整体错位）；
+- lambda 里 `new` 的类名在 javap 里是注释 `// class .../XxxRenderer`，模型引用也必须带包路径
+  （否则会把 `createModel` 这种方法名当成模型）；
+- 模型类除了看渲染器构造器，还要看类声明的泛型（`MobRenderer<Entity, XxxModel>`）并回溯父渲染器
+  （洞穴蜘蛛在 `SpiderRenderer` 里建模型、凋灵骷髅在 `SkeletonRenderer` 里建模型）。
+
+手动条目：洞穴蜘蛛按蜘蛛盒 ×0.7；僵尸马与马/骷髅马一致；凋灵骷髅按 1.2 倍体型改为 10×29。

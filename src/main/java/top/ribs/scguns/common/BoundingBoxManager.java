@@ -127,10 +127,11 @@ public class BoundingBoxManager {
       registerHeadshotBox(EntityType.ZOMBIFIED_PIGLIN, new ChildHeadshotBox(8.0, 24.0, 0.75, 0.5));
       registerHeadshotBox(EntityType.HUSK, new ChildHeadshotBox(8.0, 24.0, 0.75, 0.5));
       registerHeadshotBox(EntityType.SKELETON, new BasicHeadshotBox(8.0, 24.0));
-      registerHeadshotBox(EntityType.WITHER_SKELETON, new BasicHeadshotBox(8.0, 26.0));
+      registerHeadshotBox(EntityType.WITHER_SKELETON, new BasicHeadshotBox(10.0, 29.0));
       registerHeadshotBox(EntityType.STRAY, new BasicHeadshotBox(8.0, 24.0));
       registerHeadshotBox(EntityType.CREEPER, new BasicHeadshotBox(8.0, 18.0));
       registerHeadshotBox(EntityType.SPIDER, new RotatedHeadshotBox(8.0, 5.0, 7.0, false, true));
+      registerHeadshotBox(EntityType.CAVE_SPIDER, new RotatedHeadshotBox(5.6, 3.5, 4.9, false, true));
       registerHeadshotBox(EntityType.DROWNED, new BasicHeadshotBox(8.0, 24.0));
       registerHeadshotBox(EntityType.VILLAGER, new NoChildHeadshotBox(8.0, 9.0, 23.0));
       registerHeadshotBox(EntityType.ZOMBIE_VILLAGER, new NoChildHeadshotBox(8.0, 9.0, 23.0));
@@ -147,6 +148,7 @@ public class BoundingBoxManager {
       registerHeadshotBox(EntityType.PIG, new NoChildRotatedHeadshotBox(8.0, 8.0, 10.0, false, true));
       registerHeadshotBox(EntityType.HORSE, new RotatedHeadshotBox(10.0, 26.0, 16.0, false, true));
       registerHeadshotBox(EntityType.SKELETON_HORSE, new RotatedHeadshotBox(10.0, 26.0, 16.0, false, true));
+      registerHeadshotBox(EntityType.ZOMBIE_HORSE, new RotatedHeadshotBox(10.0, 26.0, 16.0, false, true));
       registerHeadshotBox(EntityType.DONKEY, new RotatedHeadshotBox(7.5, 8.0, 20.0, 13.0, false, true));
       registerHeadshotBox(EntityType.MULE, new RotatedHeadshotBox(7.5, 8.0, 21.0, 14.0, false, true));
       registerHeadshotBox(EntityType.LLAMA, new RotatedHeadshotBox(8.0, 26.0, 10.0, false, true));

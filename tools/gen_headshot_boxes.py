@@ -142,6 +142,7 @@ def parse_parts(insns):
     vars_ = {}
     stack = []
     pending_name = None
+    pending_parent = None
     pending_boxes = []
     pending_offset = None
     last_aload = None
@@ -150,6 +151,7 @@ def parse_parts(insns):
         m = NAME_BEFORE_CREATE.search(insn)
         if m and index + 1 < len(insns) and "CubeListBuilder.create" in insns[index + 1]:
             pending_name = m.group(1)
+            pending_parent = last_aload
             pending_boxes = []
             pending_offset = None
             stack = []
@@ -196,7 +198,7 @@ def parse_parts(insns):
 
         if "PartDefinition.addOrReplaceChild" in insn:
             if pending_name:
-                part = Part(pending_name, vars_.get(last_aload))
+                part = Part(pending_name, vars_.get(pending_parent) if pending_parent is not None else None)
                 if pending_offset:
                     part.offset = pending_offset
                 part.boxes = list(pending_boxes)
@@ -324,11 +326,11 @@ def parse_renderers(javap):
                 continue
             mm = re.search(r"REF_newInvokeSpecial (\S+?)\.", line)
             if mm:
-                boot[current] = "NEW:" + mm.group(1).split("/")[-1]
+                boot[current] = "NEW:" + mm.group(1).split("/")[-1].split(".")[-1]
                 continue
             mm = re.search(r"REF_invokeStatic (\S+?)\.(\S+?):", line)
             if mm:
-                boot[current] = "STATIC:" + mm.group(1).replace("/", ".") + "." + mm.group(2)
+                boot[current] = "STATIC:" + mm.group(1).split("/")[-1] + "." + mm.group(2)
 
     lambda_bodies = {}
     for value in boot.values():
@@ -349,9 +351,9 @@ def parse_renderers(javap):
             if value and value.startswith("NEW:"):
                 renderer = value[4:]
             elif value and value.startswith("LAMBDA:"):
-                cm = re.search(r"new \S*?/?([A-Za-z0-9_$]+Renderer)", lambda_bodies.get(value, ""))
+                cm = re.search(r"// class (\S*?/?[A-Za-z0-9_$]+Renderer)$", lambda_bodies.get(value, ""), re.M)
                 if cm:
-                    renderer = cm.group(1)
+                    renderer = cm.group(1).split("/")[-1]
             if renderer:
                 result[last_type] = renderer
             last_type = None
@@ -359,19 +361,36 @@ def parse_renderers(javap):
 
 
 def model_of_renderer(javap, renderer_simple):
-    text = javap.text("net.minecraft.client.renderer.entity." + renderer_simple)
-    if not text:
-        return None
-    ctor = ""
-    for line in text.split("\n"):
-        if line.startswith("  public ") and "(" in line and line.rstrip().endswith(";"):
-            ctor = method_body(text, line.strip().split("(")[0].split()[-1])
-            break
-    model_ref = re.compile(r"(?:class|Method) ([A-Za-z0-9_$/]+Model)")
-    for chunk in (ctor, text):
-        m = model_ref.search(chunk)
+    model_ref = re.compile(r"(?:class|Method) ([A-Za-z0-9_$/]+/[A-Za-z0-9_$]+Model)")
+    declaration = javap.text("net.minecraft.client.renderer.entity." + renderer_simple)
+    if declaration:
+        for line in declaration.split("\n"):
+            if " class " in line and "extends" in line:
+                m = re.search(r"extends\s+\S+?<[^,>]+,\s*([A-Za-z0-9_$./]+Model)", line)
+                if m:
+                    return m.group(1)
+                break
+    queue = ["net.minecraft.client.renderer.entity." + renderer_simple]
+    seen = set()
+    while queue:
+        cls = queue.pop(0)
+        if cls in seen:
+            continue
+        seen.add(cls)
+        text = javap.text(cls)
+        if not text:
+            continue
+        ctor = ""
+        for line in text.split("\n"):
+            if line.startswith("  public ") and "(" in line and line.rstrip().endswith(";"):
+                ctor = method_body(text, line.strip().split("(")[0].split()[-1])
+                break
+        m = model_ref.search(ctor)
         if m:
             return m.group(1)
+        parent = superclass_of(text)
+        if parent and parent.startswith("net.minecraft.client.renderer.entity"):
+            queue.append(parent)
     return None
 
 

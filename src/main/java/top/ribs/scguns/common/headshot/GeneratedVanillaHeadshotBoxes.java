@@ -24,9 +24,9 @@ public final class GeneratedVanillaHeadshotBoxes {
       BoundingBoxManager.registerHeadshotBox(EntityType.ARMADILLO,
          new ModelHeadshotBox(3F, 5F, 1F, 7F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.ARMOR_STAND,
-         new ModelHeadshotBox(2F, 7F, 23F, 0F, 1F));
+         new ModelHeadshotBox(8F, 8F, 23F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.AXOLOTL,
-         new ModelHeadshotBox(8F, 5F, 22F, 11.5F, 1F));
+         new ModelHeadshotBox(8F, 5F, 2F, 6.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.BAT,
          new ModelHeadshotBox(4F, 3F, 7F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.BLAZE,
@@ -35,6 +35,8 @@ public final class GeneratedVanillaHeadshotBoxes {
          new ModelHeadshotBox(8F, 8F, 24F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.BREEZE,
          new ModelHeadshotBox(10F, 8F, 20F, 0.1F, 1F));
+      BoundingBoxManager.registerHeadshotBox(EntityType.CAMEL,
+         new ModelHeadshotBox(7F, 22F, 22F, 18.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.CAT,
          new ModelHeadshotBox(6.5F, 9F, 2F, -2.5F, 0.8F));
       BoundingBoxManager.registerHeadshotBox(EntityType.COD,
@@ -47,6 +49,8 @@ public final class GeneratedVanillaHeadshotBoxes {
          new ModelHeadshotBox(8F, 6F, 3.5F, 5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.FROG,
          new ModelHeadshotBox(7F, 3F, 3F, -0.5F, 1F));
+      BoundingBoxManager.registerHeadshotBox(EntityType.GIANT,
+         new ModelHeadshotBox(8F, 8F, 24F, 0F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.GOAT,
          new ModelHeadshotBox(11F, 15F, 6F, 11.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.OCELOT,
@@ -55,6 +59,8 @@ public final class GeneratedVanillaHeadshotBoxes {
          new ModelHeadshotBox(17F, 13F, 7.5F, 17.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.PARROT,
          new ModelHeadshotBox(2F, 3F, 6.81F, 2.76F, 1F));
+      BoundingBoxManager.registerHeadshotBox(EntityType.PIGLIN_BRUTE,
+         new ModelHeadshotBox(10F, 8F, 24F, 0.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.RABBIT,
          new ModelHeadshotBox(5F, 4F, 8F, 3.5F, 1F));
       BoundingBoxManager.registerHeadshotBox(EntityType.RAVAGER,
@@ -72,6 +78,6 @@ public final class GeneratedVanillaHeadshotBoxes {
       BoundingBoxManager.registerHeadshotBox(EntityType.WITHER,
          new ModelHeadshotBox(8F, 8F, 20F, 0F, 2F));
       BoundingBoxManager.registerHeadshotBox(EntityType.WOLF,
-         new ModelHeadshotBox(6F, 8F, 21F, 1.5F, 1F));
+         new ModelHeadshotBox(6F, 8F, 7.5F, 8.5F, 1F));
    }
 }
