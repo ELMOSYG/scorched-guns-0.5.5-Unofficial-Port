@@ -720,6 +720,8 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
 
       Vec3 hitPos = sableHitPos != null ? sableHitPos : (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
+      // Whether hitPos is already world space; Sable's helper returns its result in the target's frame.
+      boolean hitPosWorld = sableHitPos != null;
       Vec3 grownHitPos = (Vec3)collisionBox.inflate(
             (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
          )
@@ -738,23 +740,37 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
 
       boolean headshot = false;
-      if (sableHitPos == null && (Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
+      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
          if (headshotBox != null) {
             AABB box = headshotBox.getHeadshotBox((LivingEntity)entity);
             if (box != null) {
                box = box.move(boundingBox.getCenter().x, boundingBox.minY, boundingBox.getCenter().z);
-               Optional<Vec3> headshotHitPos = box.clip(rayStart, rayEnd);
-               if (!headshotHitPos.isPresent()) {
+               Optional<Vec3> headLocal = box.clip(rayStart, rayEnd);
+               if (!headLocal.isPresent()) {
                   box = box.inflate(
                      (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
                   );
-                  headshotHitPos = box.clip(rayStart, rayEnd);
+                  headLocal = box.clip(rayStart, rayEnd);
                }
 
-               if (headshotHitPos.isPresent() && (hitPos == null || headshotHitPos.get().distanceTo(hitPos) < 0.5)) {
-                  hitPos = headshotHitPos.get();
-                  headshot = true;
+               if (headLocal.isPresent()) {
+                  // Both the head box and the body box live in the target's frame, so the head hit is
+                  // projected the same way the body hit was and the two are compared in world space.
+                  Vec3 headPos = toFrame == null
+                     ? headLocal.get()
+                     : PhysicsStructureHelper.projectHitToWorld(this.level(), headLocal.get());
+                  Vec3 reference = sableHitPos != null ? sableHitPos : hitPos;
+                  Vec3 referenceWorld = reference;
+                  if (reference != null && toFrame != null && sableHitPos == null) {
+                     referenceWorld = PhysicsStructureHelper.projectHitToWorld(this.level(), reference);
+                  }
+
+                  if (headPos != null && (referenceWorld == null || headPos.distanceTo(referenceWorld) < 0.5)) {
+                     hitPos = headPos;
+                     hitPosWorld = toFrame != null;
+                     headshot = true;
+                  }
                }
             }
          }
@@ -769,7 +785,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             hitPos = worldBox.clip(startVec, endVec).orElse(null);
             if (hitPos != null) {
                // Already in world space; skip the conversion further down.
-               toFrame = null;
+               hitPosWorld = true;
                fromFrame = null;
             }
          }
@@ -788,7 +804,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
       }
 
-      if (hitPos != null && toFrame != null) {
+      if (hitPos != null && toFrame != null && !hitPosWorld) {
          // The clip ran in the target's frame. Sable's own way of placing an arrow impact is to project the
          // result out of the sub-level, which also uses the client's interpolated pose - our frame maths alone
          // placed hit effects slightly off.
