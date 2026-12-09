@@ -214,3 +214,14 @@ sableHitPos = PhysicsStructureHelper.frameOf(entity) == null
 
 同时给服务端加了一条受 `bloodDebugLog` 控制的日志（`SCGUNS-BLOOD-SRC`），会打印血粒子的发送坐标与实体碰撞箱
 的 y 范围。下次再出现“血的位置不对”，把 `bloodDebugLog` 打开复现一次，就能直接看到是命中点错了还是客户端画错了。
+
+### 命中点改用“我们自己的裁剪点”
+
+Sable 的 `ProjectileUtil` 结果只用来判断“这一发算不算命中”：命中坐标一律取自己的 `collisionBox.clip(rayStart,
+rayEnd)`。这样身体命中和头部命中共用同一套几何——头爆点本来就来自后者，所以它是准的；`ProjectileUtil` 返回的
+点则会落到实体脚底，血粒子因此贴着碰撞箱底部生成。目标在结构 frame 里时再把这个点用 `projectOutOfSubLevel`
+投回世界。
+
+另外加了两条 debug 日志（`SCGUNS-HIT`：实体、本地命中点、Sable 命中点、最终命中点、碰撞箱 y 范围、是否爆头、
+是否有 frame；`SCGUNS-BLOOD-SRC`：血包发送坐标与实体 y 范围）。两者都是 `LOGGER.debug`，出现“位置不对”时直接
+看日志就能判断是哪一侧的问题。

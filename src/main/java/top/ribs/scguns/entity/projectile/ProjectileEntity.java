@@ -726,9 +726,22 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
 
 
-      Vec3 hitPos = sableHitPos != null ? sableHitPos : (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
-      // Whether hitPos is already world space; Sable's helper returns its result in the target's frame.
-      boolean hitPosWorld = sableHitPos != null;
+      // The hit point comes from our own box clip whenever that clip hits: it is the same geometry the head
+      // box uses (which reports the correct point), while ProjectileUtil's location came back at the entity's
+      // feet and blood burst along the bottom of the hit box. The patched helper is still what decides that
+      // the target counts as hit when our clip misses.
+      Vec3 localBodyHit = (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
+      Vec3 hitPos = localBodyHit;
+      boolean hitPosWorld = false;
+      if (localBodyHit != null) {
+         if (toFrame != null) {
+            hitPos = PhysicsStructureHelper.projectHitToWorld(this.level(), localBodyHit);
+            hitPosWorld = true;
+         }
+      } else {
+         hitPos = sableHitPos;
+         hitPosWorld = sableHitPos != null;
+      }
       Vec3 grownHitPos = (Vec3)collisionBox.inflate(
             (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0.0, (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get()
          )
@@ -749,7 +762,6 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       // The head box sits inside the body silhouette and is much smaller, so the body clip almost always
       // reports first. Whether the shot is a headshot is therefore decided against the body clip's own
       // point on the same ray: the head has to be no more than half a block further along it.
-      Vec3 localBodyHit = (Vec3)collisionBox.clip(rayStart, rayEnd).orElse(null);
       boolean headshot = false;
       if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
@@ -819,6 +831,14 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          if (worldHitPos != null) {
             hitPos = worldHitPos;
          }
+      }
+
+      if (ScorchedGuns.LOGGER.isDebugEnabled()) {
+         ScorchedGuns.LOGGER.debug(
+            "SCGUNS-HIT entity={} localHit={} sableHit={} final={} boxY=[{}, {}] headshot={} toFrame={}",
+            entity.getType(), localBodyHit, sableHitPos, hitPos,
+            entity.getBoundingBox().minY, entity.getBoundingBox().maxY, headshot, toFrame != null
+         );
       }
 
       return hitPos == null ? null : new ProjectileEntity.EntityResult(entity, hitPos, headshot);
@@ -1140,7 +1160,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          this.checkForDiamondSteelBonus(livingEntityx, hitVec);
       }
 
-   if ((Boolean)Config.CLIENT.particle.bloodDebugLog.get()) {
+   if (ScorchedGuns.LOGGER.isDebugEnabled()) {
       ScorchedGuns.LOGGER.debug(
          "SCGUNS-BLOOD-SRC hit=({}, {}, {}) entityBox=[y {} .. {}] headshot={}",
          hitVec.x, hitVec.y, hitVec.z, entity.getBoundingBox().minY, entity.getBoundingBox().maxY, headshot
