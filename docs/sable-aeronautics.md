@@ -225,3 +225,18 @@ rayEnd)`。这样身体命中和头部命中共用同一套几何——头爆点
 另外加了两条 debug 日志（`SCGUNS-HIT`：实体、本地命中点、Sable 命中点、最终命中点、碰撞箱 y 范围、是否爆头、
 是否有 frame；`SCGUNS-BLOOD-SRC`：血包发送坐标与实体 y 范围）。两者都是 `LOGGER.debug`，出现“位置不对”时直接
 看日志就能判断是哪一侧的问题。
+
+### 爆炸射弹与 Sable 结构：不可修
+
+枪械的爆炸射弹（榴弹、火箭等）走的是本模组自己的爆炸逻辑，不是 Minecraft 的 `Explosion`；而 Sable 只接管原版爆炸
+系统（`Explosion` 对 sub-level 的处理），所以这些射弹的爆炸不会作用到结构上，也炸不掉结构里的方块。这是两套系统
+的边界，不是可以调参或打补丁修掉的问题。
+
+对外的统一回复（英文）：
+
+> Explosive rounds run their own explosion logic instead of Minecraft's vanilla explosion system, and Sable only
+> supports the vanilla explosion system, so this is a limitation we can't fix on our side.
+
+中文：
+
+> 爆炸射弹的运行逻辑与 Minecraft 本身的爆炸不同，而 Sable 只支持原版爆炸系统，所以这是一个无法修复的特性。
