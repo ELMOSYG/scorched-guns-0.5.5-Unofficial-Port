@@ -405,11 +405,21 @@ public class GunEventBus {
       totalKnockbackResistance = Math.min(0.75F, totalKnockbackResistance);
       float effectiveStrength = baseStrength * (1.0F - totalKnockbackResistance);
       if (effectiveStrength > 0.0F) {
-         // Standing on a Sable sub-level reports onGround() == false, because the block under the player belongs to a
-         // moving body rather than to the level. Firing downwards then took this branch - the "in the air, aiming down"
-         // case that boosts the player upwards by 1.25x - and launched them off the deck. A physics structure is a
-         // floor, so it counts as one here.
-         boolean onFloor = player.onGround() || isOnPhysicsStructure(player);
+         // A player on a Sable structure is moved by Sable itself: it owns the frame the player's position and
+         // motion live in and replays the structure's motion onto the player every tick. Writing a world-space
+         // velocity into that with setDeltaMovement - and mirroring it to the client with
+         // ClientboundSetEntityMotionPacket - fights that replay, and continuous fire accumulated the difference
+         // into a launch. That happens even when the shot goes straight up (this was also reported against another
+         // gun mod), so the lift is neither the vertical kick nor the look direction: the push itself is the problem.
+         // Sable's own pattern for acting on such an entity is SubLevelHelper.pushEntityLocal / popEntityLocal, which
+         // converts position and motion into the structure frame and back; doing that for recoil is the proper fix,
+         // but until then the body is not shoved at all on a structure. Client-side camera recoil still runs, so
+         // the weapon still kicks visually.
+         if (isOnPhysicsStructure(player)) {
+            return;
+         }
+
+         boolean onFloor = player.onGround();
 
          // The vertical part must not accumulate. It used to be added to the player's existing motion on every shot, so
          // a high rate of fire lifted the player off the floor one shot at a time; once airborne, the "aiming down while
@@ -417,12 +427,7 @@ public class GunEventBus {
          // kick-heavy gun were normal and then the shooter took off.
          double currentY = player.getDeltaMovement().y;
          double verticalBoost;
-         // On a physics structure the recoil gets no upward component at all. A moving body cannot be leaned against,
-         // so any lift there does not read as a kick - it reads as floating off the deck, and sustained fire kept the
-         // player aloft. Horizontal recoil still applies normally.
-         if (isOnPhysicsStructure(player)) {
-            verticalBoost = 0.0;
-         } else if (!onFloor) {
+         if (!onFloor) {
             // Nothing pushes upwards once the player is off the floor. Any lift while airborne kept them airborne, so
             // sustained fire held them in the air - "it takes off even when I am not aiming at the floor". A real jump
             // plus a downward shot still gets the 1.25x below, which is the manoeuvre that branch is for.

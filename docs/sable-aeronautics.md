@@ -119,3 +119,21 @@ return converted != null && converted.distanceToSqr(Vec3.ZERO) > 1e-4;   // 只�
 3. 仍未命中时回退到 `ProjectileUtil#getEntityHitResult`（Sable 已经改写过的版本）。
 
 候选实体的查询盒在装了物理结构 mod 时再放宽 1 格，用来吸收旋转造成的投影抖动。三者都失败才真正算穿过。
+
+### 最终处理：结构上的后坐力只保留相机部分
+
+把竖直分量置 0 并不够：**只要仍然往玩家身上写速度，连续开火就会被抬起来，甚至朝天开火也一样**——说明抬升不是
+「后坐力方向」造成的，而是「往 Sable 托管的玩家上写世界速度」本身造成的。同一个现象在别的枪械 mod（IAA）上也
+能复现，所以这是这类「后坐力 = 直接改玩家速度」实现和 Sable 的通用冲突：
+
+- Sable 拥有结构上玩家的坐标与运动坐标系，并每 tick 把结构位移重放到玩家身上
+  （`ServerPlayerMixin#tick` 的 `sable$trackedSubLevelPos`）；
+- 我们用 `setDeltaMovement` 写世界速度、再用 `ClientboundSetEntityMotionPacket` 同步给客户端，等于和这套重放
+  互相拉扯，误差随连发累积 → 起飞。
+
+现在的处理：**玩家在结构上时不再施加任何物理后坐力**（`applyGunKnockback` 直接返回），只保留客户端相机后坐力，
+所以射击手感仍在、身体不会被推。
+
+正确的长期做法是照 Sable 自己的模式，用 `SubLevelHelper.pushEntityLocal(subLevel, player)` /
+`popEntityLocal(...)` 把操作包进结构坐标系：push 会把实体位置与朝向转进结构 frame，操作完 pop 再用
+`pose.transformNormal` 把 `deltaMovement` 转回世界空间。这样后坐力可以在结构上以本地坐标系施加，不再和重放打架。
