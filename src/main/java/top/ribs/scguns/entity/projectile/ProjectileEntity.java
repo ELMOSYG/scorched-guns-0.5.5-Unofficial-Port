@@ -58,6 +58,7 @@ import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
@@ -80,6 +81,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
@@ -584,7 +586,10 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
       Object frame = PhysicsStructureHelper.frameAt(this.level(), this.position());
       AABB world = PhysicsStructureHelper.frameBoxToWorld(frame, box);
-      return world == null ? box : world;
+      // A structure's entities are queried through a pose conversion on Sable's side, and a rotating
+      // body can move their projected boxes between the query and the hit test. One extra block of
+      // slack costs nothing (the per-entity clip still decides) and stops those near misses.
+      return (world == null ? box : world).inflate(1.0);
    }
 
    @Nullable
@@ -720,6 +725,34 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                   headshot = true;
                }
             }
+         }
+      }
+
+      if (hitPos == null && toFrame != null) {
+         // Second opinion, the other way round: leave the ray in world space and project the target's
+         // box into world space instead. Equivalent maths to the conversion above, but it does not
+         // depend on the ray's own frame guess being right, which is what a rotating body can spoil.
+         AABB worldBox = PhysicsStructureHelper.frameBoxToWorld(toFrame, collisionBox);
+         if (worldBox != null) {
+            hitPos = worldBox.clip(startVec, endVec).orElse(null);
+            if (hitPos != null) {
+               // Already in world space; skip the conversion further down.
+               toFrame = null;
+               fromFrame = null;
+            }
+         }
+      }
+
+      if (hitPos == null && ScorchedGuns.physicsStructuresLoaded) {
+         // Sable rewrites ProjectileUtil#getEntityHitResult for entities that live in a structure
+         // frame. When the pose maths above finds nothing - a rotating body moved the entity's box
+         // between the query and the clip - let the patched vanilla helper have the last word
+         // instead of passing the round through the entity and into the deck behind it.
+         EntityHitResult vanillaHit = ProjectileUtil.getEntityHitResult(
+            this.level(), this, startVec, endVec, collisionBox, candidate -> candidate == entity
+         );
+         if (vanillaHit != null) {
+            hitPos = vanillaHit.getLocation();
          }
       }
 

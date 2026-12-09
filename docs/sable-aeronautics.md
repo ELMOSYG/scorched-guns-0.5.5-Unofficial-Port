@@ -108,3 +108,14 @@ return converted != null && converted.distanceToSqr(Vec3.ZERO) > 1e-4;   // 只�
 
 现在改成问 Sable「这个实体属于哪个 sub-level」：`PhysicsStructureHelper.frameOf(player) != null`，与 Sable
 自己的投射物代码用同一个 API。检测通过后后坐力的竖直分量直接置 0（结构上无法「顶」），水平分量保留。
+
+### 命中判定再加两道保险
+
+结构在旋转时，查询时候的 pose 和裁剪时候的 pose 可能已经不同，单靠「把射线换到目标 frame」仍会偶发打空
+（表现为子弹穿过实体、打到后面的结构）。所以现在对每个候选实体依次尝试：
+
+1. 射线换到目标 frame（Sable 自己的做法）；
+2. **反向投影**：射线保持世界坐标，把目标碰撞箱用 pose 投影到世界空间再裁一次；
+3. 仍未命中时回退到 `ProjectileUtil#getEntityHitResult`（Sable 已经改写过的版本）。
+
+候选实体的查询盒在装了物理结构 mod 时再放宽 1 格，用来吸收旋转造成的投影抖动。三者都失败才真正算穿过。
