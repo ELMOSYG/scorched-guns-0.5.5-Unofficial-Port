@@ -156,3 +156,27 @@ datapacks/<名称>/data/scguns/guns/<枪>.json       整份覆盖（不是合并
 | 高能子弹（`ramrod_round`） | 优势 `scguns:undead`，数据文件里是 1.75 倍 + 2 秒点燃 |
 | 枪手 AI（`GunAttackGoal`） | 刻意不接 `baseRate * mobFireRateMultiplier`：有走位、瞄准延迟与点射节奏 |
 | 女仆兼容定位 | 视为「可直接用枪的可移动炮塔」；炮塔弹丸的穿甲是**真生效**的，若复用会让女仆强于玩家 |
+
+## 8. 破盾概率与斯巴达盾牌（Spartan Shields Unofficial）
+
+枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`：每种射弹带一个固定的
+`shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9），命中时掷一次，成功就打断举盾、给玩家上 100
+tick 冷却；非玩家则把盾打落在地。
+
+斯巴达盾牌（mod id `spartanshieldsunofficial`）的每一面盾都由 `TierSS` 材质构造，但对外只剩下**耐久**这一个
+材质相关数值，所以兼容按耐久分档，把材质差异折算成破盾概率的倍率（`compat/spartanshields/SpartanShieldsCompat`）：
+
+| 盾牌耐久 | 倍率 | 大致对应 |
+|---|---|---|
+| ≤ 150 | 1.8x | 木、金等低阶 |
+| ≤ 250 | 1.5x | 铜、铁 |
+| ≤ 450 | 1.2x | 青铜、钢 |
+| ≤ 800 | 1.0x | 钻石 |
+| ≤ 1500 | 0.8x | 下界合金 |
+| ≤ 2200 | 0.6x | 更硬的合金 |
+| 其它 | 0.4x | 黑曜石级 |
+
+塔盾（物品 id 含 `tower`）再乘 0.85；最终概率夹紧在 0~1。原版盾牌与其他 mod 的盾不受影响（倍率 1.0）。
+配置项：`compat.spartan_shield_material_break_chance`（默认 true），关掉就回到「所有盾同一概率」。
+
+实现刻意不引用斯巴达盾牌的类，只用注册名命名空间判断，因此没装该 mod 时这个文件也能正常加载。

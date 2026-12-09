@@ -200,6 +200,8 @@ public class Config {
       public final BooleanValue guardGunsReplaceExistingWeapons;
       /** Whether a gunshot can disable a shield held by a non-player mob. */
       public final BooleanValue gunsBreakMobShields;
+      /** Whether Spartan Shields of stronger materials resist being shot out of a hand. */
+      public final BooleanValue spartanShieldMaterialBreakChance;
       public final DoubleValue guardGunMoveSpeed;
       public final DoubleValue guardGunMaxRange;
       public final BooleanValue guardGunsFromConfig;
@@ -241,6 +243,14 @@ public class Config {
                "drive that shield with their own logic, so knocking it away can disturb their AI. Left off by",
                "default; turn it on in packs where mobs holding shields are otherwise unbreakable.")
             .define("guns_break_mob_shields", false);
+
+         this.spartanShieldMaterialBreakChance = builder.comment(
+               "Scale a Spartan shield's chance of being shot out of the hand by its material.",
+               "Spartan Shields Unofficial builds every shield from a tier, and the only material-dependent",
+               "property visible from outside is durability, so weak shields (wood, gold) break more often than",
+               "strong ones (steel, diamond, netherite, obsidian) and tower shields a little less often than their",
+               "material alone. Off means every Spartan shield uses the gun's plain shield-disable chance.")
+            .define("spartan_shield_material_break_chance", true);
 
          this.guardGunMoveSpeed = builder.comment(
                new String[]{

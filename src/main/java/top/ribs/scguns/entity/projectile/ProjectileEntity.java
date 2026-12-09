@@ -1684,7 +1684,16 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
-         if (projectile.level().getRandom().nextFloat() < shieldDisableChance) {
+         // Spartan Shields of different materials should not all pop off at the same rate: their durability is
+         // the material-dependent value visible from outside the mod, so it scales the gun's chance. Everything
+         // else (vanilla shields included) keeps the plain chance.
+         float breakChance = shieldDisableChance;
+         if ((Boolean)top.ribs.scguns.Config.COMMON.compat.spartanShieldMaterialBreakChance.get()) {
+            breakChance *= top.ribs.scguns.compat.spartanshields.SpartanShieldsCompat.breakChanceMultiplier(shield);
+         }
+         breakChance = Math.max(0.0F, Math.min(1.0F, breakChance));
+
+         if (projectile.level().getRandom().nextFloat() < breakChance) {
             living.stopUsingItem();
 
             if (living instanceof Player player) {
