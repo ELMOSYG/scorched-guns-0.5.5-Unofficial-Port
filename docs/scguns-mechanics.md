@@ -186,3 +186,22 @@ datapacks/<名称>/data/scguns/guns/<枪>.json       整份覆盖（不是合并
 配置项：`compat.spartan_shield_material_break_chance`（默认 true），关掉就回到「所有盾同一概率」。
 
 实现刻意不引用斯巴达盾牌的类，只用注册名命名空间判断，因此没装该 mod 时这个文件也能正常加载。
+
+## 9. 警卫村民持枪 AI：后撤参考持弩猪灵
+
+原来警卫进入 6 格内会用 `LandRandomPos.getPosAway` 找一个远处的落点导航过去。问题是这条路会**转身**：后退时
+身体朝向落点，枪口随之离开目标，整段后撤都不会开火，而且和“举盾”目标抢导航。
+
+现在照搬原版猪灵的后撤写法（`PiglinAi` 注册 `BackUpIfTooClose.create(5, 0.75F)`，其 tick 是）：
+
+```java
+mob.getMoveControl().strafe(-speed, 0.0F);                       // 倒着走
+mob.setYRot(Mth.rotateIfNecessary(mob.getYRot(), mob.yHeadRot, 0.0F));   // 身体朝向立刻对齐头部
+```
+
+- 触发距离改成 **5 格**（猪灵同值），后撤速度 **0.75**（同值）；
+- 后撤前 `getNavigation().stop()`，避免旧路径和 strafe 抢移动；
+- 后撤期间**继续开火**（猪灵举弩后退时同样会射击），射击门控只保留视线、`seeTime`、枪的射程与射速；
+- 没有视线时仍回退到“找远处的落点走过去”，因为猪灵在这种情况下直接不开火，而警卫需要脱离近战。
+
+实现位置：`compat/guardvillagers/GuardGunAttackGoal#position`（常量 `RETREAT_RANGE` / `RETREAT_STRAFE_SPEED`）。

@@ -73,9 +73,15 @@ import net.minecraft.sounds.SoundSource;
  * guard; this goal only needs a {@code PathfinderMob}.</p>
  */
 public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
-   /** Inside this distance the guard steps back out of melee instead of standing in it, as the reference does. */
-   private static final double RETREAT_RANGE = 6.0;
+   /**
+    * Inside this distance the guard backs out of melee instead of standing in it. The number and the speed below are
+    * vanilla piglin values: {@code PiglinAi} registers {@code BackUpIfTooClose.create(5, 0.75F)}, so a crossbow
+    * piglin backs off within five blocks at a 0.75 strafe, which is the behaviour a gun-armed guard wants most.
+    */
+   private static final double RETREAT_RANGE = 5.0;
    private static final double RETREAT_RANGE_SQR = RETREAT_RANGE * RETREAT_RANGE;
+   /** Vanilla piglin's {@code BackUpIfTooClose} strafe speed. */
+   private static final float RETREAT_STRAFE_SPEED = 0.75F;
 
    /** How far ahead an ally is looked for before a shot is taken. */
    private static final double ALLY_CHECK_REACH = 6.0;
@@ -138,7 +144,6 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
    /** Shots fired since the last reload. Drives the magazine directly instead of trusting the gun's NBT. */
    private int shotsSinceReload;
    private int timeUntilShoot;
-   private boolean retreating;
    private boolean reloading;
    private int reloadTick;
 
@@ -212,7 +217,6 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
    public void stop() {
       this.guard.setAggressive(false);
       this.seeTime = 0;
-      this.retreating = false;
       this.reloading = false;
       this.reloadTick = 0;
       this.guard.getNavigation().stop();
@@ -276,7 +280,6 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       // just lost the race and left the guard standing against the enemy it was supposed to back away from. While
       // the shield is up this goal holds position and keeps shooting: a shield in front is worth staying for.
       if (this.guard.isUsingItem()) {
-         this.retreating = false;
 
          if (distanceSqr > this.fireRangeSqr) {
             // Out of range: lower the shield and close in. A raised shield halves the approach for no benefit when
@@ -296,7 +299,21 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       }
 
       if (distanceSqr < RETREAT_RANGE_SQR) {
-         this.retreating = true;
+         if (canSee) {
+            // Exactly how a crossbow piglin backs off (PiglinAi -> BackUpIfTooClose.create(5, 0.75F)): strafe
+            // backwards and snap the body yaw to the head yaw, so it keeps facing - and with a gun, keeps
+            // shooting - the target while it retreats. The old code navigated to a random spot away from the
+            // target, which turned the guard around and stopped it firing for the whole retreat.
+            this.guard.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            // A path left over from an earlier approach fights the strafe; the piglin behaviour never has one.
+            this.guard.getNavigation().stop();
+            this.guard.getMoveControl().strafe(-RETREAT_STRAFE_SPEED, 0.0F);
+            this.guard.setYRot(net.minecraft.util.Mth.rotateIfNecessary(this.guard.getYRot(), this.guard.yHeadRot, 0.0F));
+            return;
+         }
+
+         // No line of sight: the piglin behaviour does not fire at all, but a guard should still break away
+         // from melee, so fall back to walking to a walkable spot away from the target.
          if (this.guard.getNavigation().isDone()) {
             Vec3 away = LandRandomPos.getPosAway(this.guard, 10, 7, target.position());
             if (away != null) {
@@ -307,7 +324,6 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
          return;
       }
 
-      this.retreating = false;
       if (distanceSqr < this.attackRadiusSqr && canSee && this.seeTime >= AIM_GATE) {
          this.guard.getNavigation().stop();
       } else {
@@ -320,7 +336,10 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
          this.timeUntilShoot--;
       }
 
-      if (!canSee || this.retreating || this.seeTime < AIM_GATE || this.timeUntilShoot > 0) {
+      // Retreat no longer stops the guard firing: a crossbow piglin backs away with the crossbow still up and
+      // keeps shooting, and a guard with a gun should do the same. Everything else (line of sight, time on
+      // target, the gun's own range and cadence) still gates the shot.
+      if (!canSee || this.seeTime < AIM_GATE || this.timeUntilShoot > 0) {
          return;
       }
 
