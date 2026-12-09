@@ -198,3 +198,19 @@ boolean headshot = localBodyHit == null || headDistance - bodyDistance < 0.5;
 - 命中点需要给效果用时才用 `projectOutOfSubLevel` 投回世界（`hitPosWorld` 标记防止二次投影）；
 - 没有 frame 转换（平地、普通世界）时退化为原来的世界空间行为。
 
+### 血粒子落在碰撞箱底部：不要在非结构目标上做 frame 投影
+
+命中点从 Sable 的 `ProjectileUtil` 拿到后，之前**无条件**调了 `projectOutOfSubLevel`。对主世界实体来说命中点本来就是
+世界坐标，再投一次会被当成某个结构 frame 里的点换算，Y 被压低——表现就是血粒子始终在碰撞箱底部生成。
+
+现在只在目标真的属于结构 frame 时才投影：
+
+```java
+Vec3 rawHit = sableHit.getLocation();
+sableHitPos = PhysicsStructureHelper.frameOf(entity) == null
+   ? rawHit
+   : PhysicsStructureHelper.projectHitToWorld(this.level(), rawHit);
+```
+
+同时给服务端加了一条受 `bloodDebugLog` 控制的日志（`SCGUNS-BLOOD-SRC`），会打印血粒子的发送坐标与实体碰撞箱
+的 y 范围。下次再出现“血的位置不对”，把 `bloodDebugLog` 打开复现一次，就能直接看到是命中点错了还是客户端画错了。

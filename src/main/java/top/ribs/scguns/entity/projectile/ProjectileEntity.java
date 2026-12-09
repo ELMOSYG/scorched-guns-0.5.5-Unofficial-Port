@@ -692,7 +692,14 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             this.level(), this, startVec, endVec, collisionBox, candidate -> candidate == entity
          );
          if (sableHit != null) {
-            sableHitPos = PhysicsStructureHelper.projectHitToWorld(this.level(), sableHit.getLocation());
+            // Only project the result when the target really lives in a structure frame. Sable's helper
+            // returns the hit in the target's frame, but for a main-level entity the frame is the level
+            // itself and running the point through projectOutOfSubLevel anyway mangled its height - which
+            // is why blood then spawned along the bottom of the hit box.
+            Vec3 rawHit = sableHit.getLocation();
+            sableHitPos = PhysicsStructureHelper.frameOf(entity) == null
+               ? rawHit
+               : PhysicsStructureHelper.projectHitToWorld(this.level(), rawHit);
          }
       }
       // Sable keeps the blocks and hit boxes of a physics structure in that structure's own frame.
@@ -1132,6 +1139,13 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       if (wasAlive && entity instanceof LivingEntity livingEntityx && !livingEntityx.isAlive()) {
          this.checkForDiamondSteelBonus(livingEntityx, hitVec);
       }
+
+   if ((Boolean)Config.CLIENT.particle.bloodDebugLog.get()) {
+      ScorchedGuns.LOGGER.debug(
+         "SCGUNS-BLOOD-SRC hit=({}, {}, {}) entityBox=[y {} .. {}] headshot={}",
+         hitVec.x, hitVec.y, hitVec.z, entity.getBoundingBox().minY, entity.getBoundingBox().maxY, headshot
+      );
+   }
 
    PacketHandler.getPlayChannel().sendToTrackingEntity(() -> entity, new S2CMessageBlood(hitVec.x, hitVec.y, hitVec.z, entity.getType()));
    }
