@@ -88,3 +88,23 @@ Sable 会把方块结构变成**子世界（sub-level）**：结构可以整体�
 注意 `PhysicsStructureHelper` 里只能出现不依赖 Sable 类型的门面方法，Sable 类型全部留在
 `SablePhysicsBridge`——这条规则见该文件的类注释，破坏它会在没有 Sable 的客户端上
 `NoClassDefFoundError`。
+
+## 四、后坐力与“在结构上连续开火会起飞”
+
+旧判断用「方块坐标换算是否非零」来测试玩家是否站在结构上：
+
+```java
+Vec3 converted = PhysicsStructureHelper.toWorld(player.level(), player.blockPosition(), Vec3.ZERO);
+return converted != null && converted.distanceToSqr(Vec3.ZERO) > 1e-4;   // 只对 plot 坐标成立
+```
+
+**玩家和普通实体不一样**：Sable 把玩家留在世界坐标里，每 tick 把结构的位移增量重放到玩家身上
+（`sable.mixin.entity.entities_stick_sublevels.player.ServerPlayerMixin#tick`，字段
+`sable$trackedSubLevelPos`）。所以 `player.blockPosition()` 是世界坐标，`inBounds(pos)` 的 plot 判定失败，
+`toWorld` 返回 null——正好在最需要它的场景里返回 false。
+
+返回 false 后，后坐力走「in the air, aiming down」分支（`1.25x` 向上），高速武器连发时一发一发把玩家顶起来，
+也就是玩家反馈的「在结构上开火会起飞」。
+
+现在改成问 Sable「这个实体属于哪个 sub-level」：`PhysicsStructureHelper.frameOf(player) != null`，与 Sable
+自己的投射物代码用同一个 API。检测通过后后坐力的竖直分量直接置 0（结构上无法「顶」），水平分量保留。

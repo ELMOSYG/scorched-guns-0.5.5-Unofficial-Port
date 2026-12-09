@@ -362,18 +362,22 @@ public class GunEventBus {
    /**
     * Whether the player is standing inside a Sable sub-level.
     *
-    * <p>A block position inside a sub-level converts to a different world position - its coordinates are plot
-    * coordinates, in the tens of millions - so a non-identity conversion is a reliable test, and it needs no new API
-    * beyond what the physics helper already exposes. Returns false when Sable is not installed.</p>
+    * <p>The block-position conversion this used to rely on only works when the position is in a structure's
+    * <b>plot</b> coordinates. Players are different: Sable keeps them in world coordinates and moves them with the
+    * structure each tick ({@code sable.mixin.entity.entities_stick_sublevels.player.ServerPlayerMixin#tick} replays the
+    * structure's motion delta onto the player), so their {@code blockPosition()} is a world position, the plot-bounds
+    * test fails, and this returned false for exactly the case it was written for: standing on a moving structure. The
+    * recoil then took the "in the air" branch and every shot added upward speed until the player took off.</p>
+    *
+    * <p>Asking Sable which sub-level contains the entity is the same thing its own projectile code does, and it works
+    * for both kinds of entities. Returns false when Sable is not installed.</p>
     */
    private static boolean isOnPhysicsStructure(Player player) {
       if (!ScorchedGuns.physicsStructuresLoaded) {
          return false;
       }
       try {
-         Vec3 converted = top.ribs.scguns.util.PhysicsStructureHelper.toWorld(
-            player.level(), player.blockPosition(), Vec3.ZERO);
-         return converted != null && converted.distanceToSqr(Vec3.ZERO) > 1.0E-4;
+         return top.ribs.scguns.util.PhysicsStructureHelper.frameOf(player) != null;
       } catch (RuntimeException e) {
          return false;
       }
