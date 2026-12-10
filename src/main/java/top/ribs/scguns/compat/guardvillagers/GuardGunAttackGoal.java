@@ -265,6 +265,11 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
          // tick - a zero-tick reload, which read as a guard that never stops firing.
          this.reload(gun);
          this.updateAimPose(false);
+         // Reloading is a timer, not an action that pins the guard down: keep the same positioning the rest of the
+         // goal uses, so a guard caught in melee backs away (strafe-backwards, still facing the target) while the
+         // magazine refills instead of standing there until it is done. Nothing here can fire - tryToFire is not
+         // reached on this branch.
+         this.position(target, distanceSqr, canSee);
          return;
       }
 
@@ -280,6 +285,15 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       // just lost the race and left the guard standing against the enemy it was supposed to back away from. While
       // the shield is up this goal holds position and keeps shooting: a shield in front is worth staying for.
       if (this.guard.isUsingItem()) {
+         // A shield is worth holding, but it must not pin the guard in melee while the magazine is being swapped:
+         // back away with the shield still up, which is what the shield is there for.
+         if (this.reloading && distanceSqr < RETREAT_RANGE_SQR) {
+            this.guard.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            this.guard.getNavigation().stop();
+            this.guard.getMoveControl().strafe(-RETREAT_STRAFE_SPEED, 0.0F);
+            this.guard.setYRot(net.minecraft.util.Mth.rotateIfNecessary(this.guard.getYRot(), this.guard.yHeadRot, 0.0F));
+            return;
+         }
 
          if (distanceSqr > this.fireRangeSqr) {
             // Out of range: lower the shield and close in. A raised shield halves the approach for no benefit when
@@ -620,7 +634,8 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       }
 
       if (this.reloadTick > 0) {
-         this.guard.getNavigation().stop();
+         // No navigation stop here any more: position() now decides where the guard stands during a reload, and
+         // cancelling the path every tick would make it re-path each tick and go nowhere.
          this.reloadTick--;
          this.guard.getPersistentData().putInt(TAG_RELOAD_TICKS, this.reloadTick);
          return;

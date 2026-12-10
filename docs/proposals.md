@@ -1,6 +1,10 @@
 # 待做提案（未实现）
 
-## 1. 警卫换弹时也能后撤
+## 1. 警卫换弹时也能后撤（已实现 2026-12-10）
+
+“已实现”的说明：`tick()` 换弹分支里补了 `position(...)`；举盾分支在“换弹 + 贴脸”时改成保持举盾倒走；
+`reload()` 不再每 tick `navigation.stop()`，否则位置逻辑会被反复清路径。下面保留原始分析与注意点。
+
 
 **现状**：`compat/guardvillagers/GuardGunAttackGoal#tick` 里换弹分支是**提前 return** 的：
 
