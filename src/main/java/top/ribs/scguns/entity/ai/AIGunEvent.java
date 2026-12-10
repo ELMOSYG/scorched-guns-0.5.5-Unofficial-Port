@@ -70,11 +70,20 @@ public class AIGunEvent {
       Vec3 hitPos = blocked ? blockHit.getLocation() : end;
 
       if (!blocked) {
-         // The gun's own damage, the same numbers a player's beam uses. The mob projectile path scales its hits by
-         // difficulty and mobGunDamageMultiplier, but a beam is a continuous attack - applying that factor made a
-         // maid's beam do a fraction of the gun's listed damage.
+         // The gun's own damage, then the same difficulty and mobGunDamageMultiplier scaling the projectile path
+         // uses - except for maids, where that factor made the beam do a fraction of the gun's listed damage. The
+         // exception is deliberately maid-only: a guard or a raider with a laser was dealing full player damage,
+         // which is far above what the same mob gets from a bullet weapon.
          float baseDamage = modifiedGun.getProjectile() != null ? modifiedGun.getProjectile().getDamage() : 1.0F;
          float damage = GunModifierHelper.getModifiedDamage(itemStack, modifiedGun, baseDamage);
+
+         if (!top.ribs.scguns.event.BloodCompat.isMaid(shooter.getType())) {
+            float difficultyMultiplier = getDifficultyDamageMultiplier(level.getDifficulty());
+            float configMultiplier = safeRead(
+               () -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D
+            ).floatValue();
+            damage *= difficultyMultiplier * configMultiplier;
+         }
 
          // A beam lands every tick. Vanilla's ten-tick invulnerability window silently dropped most of those hits,
          // so the target only took one hit per window. The player's beam clears the window after each hit; a mob's
