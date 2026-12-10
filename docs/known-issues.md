@@ -197,3 +197,26 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 ## Modular Golems（傀儡装配）
 
 人形傀儡可以持枪射击，但节奏按它自己的远程攻击走（自动武器打几发会停一下）。当前状态可用，优先级低，细节见 `docs/modular-golems.md`。
+
+## 吉布斯弹 / 贝奥武夫弹的抢夺奖励：待重新设计
+
+**原版 0.5.5**：这两种弹丸（以及炮塔火力）在击杀时通过 Forge 的 `LootingLevelEvent` 临时提高抢夺等级——贝奥武夫 +3、
+吉布斯 +4，再由战利品表自己的 `enchanted_count_increase` 决定多掉多少。枪和盾不会变多，因为它们的表没挂这个函数。
+
+**当前移植**：NeoForge 21.1 没有 `LootingLevelEvent`，`LivingDropsEvent` 也改不了抢夺等级。现在的实现分两条
+（`util/ProjectileLootingHelper`）：
+
+- `applyProjectileLootingBonus` 是纯函数，供 `tepox_scguns_enchantments` 这类附属 mixin 进原版抢夺等级计算时调用；
+- 没有该附属时，用 `onLivingDrops` 逐物品栈补量：`nextInt(等级 + 1)`，只补可堆叠且没到上限的栈。
+
+**问题**：第二条只是"近似抢夺"，不是真的提高等级。稀有掉落（`random_chance_with_looting`）、`apply_bonus` 的
+公式、以及其它按等级算概率的掉落都不会跟着变；玩家看到的则更像"多掉/翻倍"，与原版手感不一致。之前也出过枪和
+盾被补成 3 个的问题，现在虽然用 `max <= 1` 拦住了，但根因仍是"补数量"而不是"提等级"。
+
+**可能的方向**（待定，先记录）：
+
+1. mixin `LivingEntity#dropFromLootTable`（或 `LootContext` 构建处）把击杀弹丸的 +3/+4 真正加到 `Looting` 等级上，
+   让战利品表按原版规则自己算——最贴近 0.5.5，也能救回稀有掉落；
+2. 若坚持现方案，至少把补量换成与 `enchanted_count_increase` 一致的公式（每级 0~1 个、上限受堆叠限制），并在
+   文档里说明稀有掉落不受影响；
+3. 附属 `tepox_scguns_enchantments` 在时继续走它的等级修补，本模组不要再重复补量。
