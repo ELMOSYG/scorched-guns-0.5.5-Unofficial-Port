@@ -32,7 +32,7 @@
         {
           "type": "minecraft:item",
           "name": "scguns:longarm",
-          "weight": 3
+          "weight": 2
         },
         {
           "type": "minecraft:item",
@@ -51,12 +51,12 @@
         },
         {
           "type": "minecraft:item",
-          "name": "scguns:winnie_millend",
+          "name": "scguns:winnie",
           "weight": 2
         },
         {
           "type": "minecraft:item",
-          "name": "scguns:pax",
+          "name": "scguns:repeating_musket",
           "weight": 1
         }
       ],
