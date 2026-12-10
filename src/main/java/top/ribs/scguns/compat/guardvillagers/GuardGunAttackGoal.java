@@ -573,19 +573,14 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
    /**
     * How many shots the gun holds before it has to be reloaded.
     *
-    * <p>Read from the reload type, not just {@code maxAmmo}. A single-item gun loads one round and fires one round,
-    * so its capacity is one no matter what the data says; a magazine-fed or manual gun uses {@code maxAmmo}, and a
-    * zero or missing value is treated as one instead of producing a gun that reloads forever without ever
-    * finishing.</p>
+    * <p>{@code SINGLE_ITEM} is not "one shot per round": the player's own reload path for that type consumes one
+    * reload item (a cell, a cartridge) and writes the gun's whole {@code maxAmmo} into the magazine - see
+    * {@code ReloadTracker#reloadItem}. Treating it as capacity one made a guard fire a single shot from a 15 or 150
+    * round gun and then start a full reload, over and over. Every type therefore uses {@code maxAmmo}, with a zero or
+    * missing value treated as one instead of producing a gun that reloads forever without ever finishing.</p>
     */
    private int magazineCapacity(Gun gun) {
-      var reloads = gun.getReloads();
-
-      if (reloads.getReloadType() == ReloadType.SINGLE_ITEM) {
-         return 1;
-      }
-
-      return Math.max(1, reloads.getMaxAmmo());
+      return Math.max(1, gun.getReloads().getMaxAmmo());
    }
 
    /** Guard Villagers' own pace for this action, scaled by the config multiplier (HANDOFF section 82.19). */
