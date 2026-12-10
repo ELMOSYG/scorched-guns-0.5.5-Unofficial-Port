@@ -18,14 +18,11 @@ import software.bernie.geckolib.renderer.GeoArmorRenderer;
  * so a player-sized helmet sits on the upper part of it and the face pokes through the armour. Guard Villagers solves
  * this for vanilla armour with its own {@code GuardArmorModel} head cube, which GeckoLib never sees.</p>
  *
- * <p>Rather than build a second set of models, the head bone is stretched to cover the taller head: 10/8 = 1.25 in Y,
- * then shifted down 2 px so the top edge stays where it was and the extra height goes to the chin.</p>
+ * <p>Rather than build a second set of models, the head bone is simply moved up 2 px, which is where the guard head
+ * sits relative to a player's. No stretching: the geo models keep their authored proportions.</p>
  */
 public abstract class ScgunsArmorRenderer<T extends Item & GeoItem> extends GeoArmorRenderer<T> {
-    /** The guard head is 10 px tall where the player's is 8. */
-    private static final float VILLAGER_HEAD_SCALE_Y = 1.25F;
-
-    /** Keeps the top of the helmet on the same pixel; the extra 2 px go below it. */
+    /** Pixels up, in model space, that a villager-shaped head sits above a player's. */
     private static final float VILLAGER_HEAD_SHIFT_Y = 2.0F;
 
     protected ScgunsArmorRenderer(GeoModel<T> model) {
@@ -40,7 +37,6 @@ public abstract class ScgunsArmorRenderer<T extends Item & GeoItem> extends GeoA
             return;
         }
 
-        this.head.setScaleY(VILLAGER_HEAD_SCALE_Y);
         this.head.updatePosition(
             this.head.getPosX(),
             this.head.getPosY() + VILLAGER_HEAD_SHIFT_Y,
