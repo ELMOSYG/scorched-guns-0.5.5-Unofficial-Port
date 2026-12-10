@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.renderer.GeoArmorRenderer;
 import top.ribs.scguns.common.exosuit.ExoSuitData;
 import top.ribs.scguns.common.exosuit.ExoSuitUpgrade;
 import top.ribs.scguns.common.exosuit.ExoSuitUpgradeManager;
@@ -19,7 +18,7 @@ import top.ribs.scguns.item.exosuit.RabbitModuleItem;
 import top.ribs.scguns.item.exosuit.RebreatherModuleItem;
 import top.ribs.scguns.item.exosuit.TargetTrackerModuleItem;
 
-public class ExoSuitRenderer extends GeoArmorRenderer<ExoSuitItem> {
+public class ExoSuitRenderer extends ScgunsArmorRenderer<ExoSuitItem> {
    public ExoSuitRenderer() {
       super(new ExoSuitModel());
    }
