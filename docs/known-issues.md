@@ -220,3 +220,24 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 2. 若坚持现方案，至少把补量换成与 `enchanted_count_increase` 一致的公式（每级 0~1 个、上限受堆叠限制），并在
    文档里说明稀有掉落不受影响；
 3. 附属 `tepox_scguns_enchantments` 在时继续走它的等级修补，本模组不要再重复补量。
+
+### 隐藏附魔方案的可行性
+
+查过 1.21.1 的两处实现：`EnchantedCountIncreaseFunction`（普通掉落数量）和
+`LootItemRandomChanceWithEnchantedBonusCondition`（稀有掉落概率）都只做两件事——取
+`LootContextParams.ATTACKING_ENTITY`，再调 `EnchantmentHelper.getEnchantmentLevel(LOOTING, 那个实体)`。
+而 `LivingEntity#dropFromLootTable` 里 `ATTACKING_ENTITY` 就是 `damageSource.getEntity()`，我们的
+`BulletDamageSource` 的 causing entity 是开枪者；`EnchantmentHelper` 这个重载读的是
+`LivingEntity#getWeaponItem()`（默认主手）。所以给枪挂一个隐藏的 `minecraft:enchantments`（`looting: 3/4`,
+`show_in_tooltip:false`）确实能让这两处按真实等级算。
+
+但语义对不上，四条硬伤：
+
+1. 附魔在**枪**上，不在**弹**上：枪本身会一直带 3/4 级抢夺，打普通弹也吃加成；原版只有吉布斯/贝奥武夫的击杀才有。
+2. 结算时看的是**击杀那一刻的主手**：发射后切物品/换枪，加成消失；反过来说，手上换成真带抢夺的剑，等级也会混进来。
+3. 只对“活着且手里拿着枪的击杀者”有效：炮塔火力没有 living attacker，原版炮塔那 +4 拿不到。
+4. 附魔会让枪出现附魔光效，`show_in_tooltip:false` 只藏 tooltip，不藏 foil；要藏得改枪的 `isFoil`。
+
+如果走这条路，得在开火时动态给枪挂上、弹丸落地/移除时还原 `ItemEnchantments`，还要处理切物品、读档、物品复制。
+相比之下，直接 mixin 上面两个战利品类、在 `DIRECT_ATTACKING_ENTITY` 是该弹丸时把等级 +3/+4，最接近 0.5.5 的
+`LootingLevelEvent`，也不受主手切换和炮塔影响。
