@@ -36,6 +36,11 @@
         },
         {
           "type": "minecraft:item",
+          "name": "scguns:fencer_carabine",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
           "name": "scguns:musket",
           "weight": 2
         },
