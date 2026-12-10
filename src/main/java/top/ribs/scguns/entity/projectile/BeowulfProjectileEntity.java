@@ -39,7 +39,6 @@ public class BeowulfProjectileEntity extends ProjectileEntity {
    private static final float SHIELD_DISABLE_CHANCE = 0.5F;
    private static final float SHIELD_DAMAGE_PENETRATION = 0.3F;
    private static final float BEOWULF_XP_MULTIPLIER = 0.75F;
-   private static final int BEOWULF_LOOTING_LEVEL = 3;
 
    public BeowulfProjectileEntity(EntityType<? extends Entity> entityType, Level worldIn) {
       super(entityType, worldIn);

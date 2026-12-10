@@ -1,18 +1,12 @@
 package top.ribs.scguns.util;
 
-import net.minecraft.core.Holder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import top.ribs.scguns.entity.projectile.BeowulfProjectileEntity;
 import top.ribs.scguns.entity.projectile.GibbsRoundProjectileEntity;
 import top.ribs.scguns.entity.projectile.turret.TurretProjectileEntity;
@@ -20,107 +14,104 @@ import top.ribs.scguns.entity.projectile.turret.TurretProjectileEntity;
 /**
  * The extra looting that a few projectiles grant their kills.
  *
- * <p>Upstream 0.5.5 registered a Forge {@code LootingLevelEvent} handler in each projectile class and simply added
- * a flat looting level ({@code +3} for the Beowulf round, {@code +4} for the Gibbs round and for turret fire).
- * NeoForge 21.1 has no such event, so the port dropped the feature.</p>
+ * <p>Upstream 0.5.5 registered a Forge {@code LootingLevelEvent} handler per projectile class and added a flat
+ * looting level: {@code +3} for the Beowulf round, {@code +4} for the Gibbs round and for turret fire.
+ * NeoForge 21.1 has no such event. The port used to approximate the bonus in {@code LivingDropsEvent} by growing
+ * dropped stacks, which is not the same thing and could duplicate items (a stack forced past its limit splits on
+ * pickup); that handler is gone.</p>
  *
- * <p>The upstream 0.5.5 behaviour is therefore "raise the looting level by 3 or 4" - the loot tables' own
- * {@code minecraft:enchanted_count_increase} functions then decide what that means, which is why a gun or a
- * shield never multiplied: no table attaches that function to them.</p>
- *
- * <p>Two ways to get it back live here:</p>
- * <ul>
- *    <li>{@link #applyProjectileLootingBonus} is a pure function of the vanilla looting-level computation. Addons
- *        built for the other 1.21.1 port mix into this exact class and call this exact method, so it has to exist
- *        with this name and signature or their mixin fails to apply
- *        ({@code @Inject ... could not find any target method}).</li>
- *    <li>{@link #onLivingDrops} is this port's own fallback for when no such addon is installed: it adds the same
- *        amount using vanilla's "each level adds zero or one" rule, i.e. {@code nextInt(level + 1)}. When the
- *        addon that patches the level calculation itself is present, this steps aside so the bonus is not
- *        counted twice.</li>
- * </ul>
+ * <p>What replaces it: both vanilla consumers of Looting - {@code EnchantedCountIncreaseFunction} (drop count) and
+ * {@code LootItemRandomChanceWithEnchantedBonusCondition} (rare drop chance) - read the level from
+ * {@code LootContextParams.ATTACKING_ENTITY}'s weapon. {@link top.ribs.scguns.mixin.common.LivingEntityLootBonusMixin}
+ * records the killing projectile for the duration of {@code LivingEntity#dropFromLootTable}, and
+ * {@link top.ribs.scguns.mixin.common.EnchantedCountIncreaseFunctionMixin} plus
+ * {@link top.ribs.scguns.mixin.common.LootItemRandomChanceWithEnchantedBonusConditionMixin} add this bonus to the
+ * level those two functions see. The loot tables then decide what that means, exactly as upstream did.</p>
  */
-@EventBusSubscriber(modid = "scguns", bus = EventBusSubscriber.Bus.GAME)
 public final class ProjectileLootingHelper {
-   /** Beowulf rounds behave like three levels of Looting. */
-   public static final int BEOWULF_LOOTING_LEVEL = 3;
+    /** Beowulf rounds behave like three levels of Looting. */
+    public static final int BEOWULF_LOOTING_LEVEL = 3;
 
-   /** Gibbs rounds (and turret fire, which reuses this constant) behave like four levels. */
-   public static final int GIBBS_LOOTING_LEVEL = 4;
+    /** Gibbs rounds (and turret fire, which reuses this constant) behave like four levels. */
+    public static final int GIBBS_LOOTING_LEVEL = 4;
 
-   /**
-    * Mod id of the addon that patches the vanilla looting-level calculation and calls
-    * {@link #applyProjectileLootingBonus} itself. While it is present, {@link #onLivingDrops} must not also apply
-    * the bonus.
-    */
-   private static final String LEVEL_PATCHING_ADDON = "tepox_scguns_enchantments";
+    /**
+     * Mod id of the addon that patches the vanilla looting-level calculation and calls
+     * {@link #applyProjectileLootingBonus} itself. While it is present this helper's own bonus stays at zero, so the
+     * bonus is not counted twice.
+     */
+    private static final String LEVEL_PATCHING_ADDON = "tepox_scguns_enchantments";
 
-   private ProjectileLootingHelper() {
-   }
+    /** Bonus in effect for the loot computation currently running on this thread; 0 outside one. */
+    private static final ThreadLocal<Integer> ACTIVE_BONUS = new ThreadLocal<>();
 
-   /** The looting bonus the given killing projectile grants, or {@code 0} for everything else. */
-   public static int lootingBonusFor(Entity killer) {
-      if (killer instanceof BeowulfProjectileEntity) {
-         return BEOWULF_LOOTING_LEVEL;
-      }
+    /** The value {@link #ACTIVE_BONUS} had before the current nested loot table, restored by {@link #endLoot}. */
+    private static final ThreadLocal<Integer> PREVIOUS_BONUS = new ThreadLocal<>();
 
-      if (killer instanceof GibbsRoundProjectileEntity) {
-         return GIBBS_LOOTING_LEVEL;
-      }
+    private static Boolean addonPatchesLevels;
 
-      return killer instanceof TurretProjectileEntity ? GIBBS_LOOTING_LEVEL : 0;
-   }
+    private ProjectileLootingHelper() {
+    }
 
-   /**
-    * Raises a looting level when the killing blow came from one of this mod's projectiles.
-    *
-    * <p>This is the method addons mix into, so its name and signature are part of the public surface: keep them.
-    * It returns {@code level} unchanged for every other enchantment or when the damage did not come from one of
-    * our projectiles, which makes it safe to call from a mixin that patches the vanilla level calculation.</p>
-    */
-   public static int applyProjectileLootingBonus(Holder<Enchantment> enchantment, LootContext context, int level) {
-      if (enchantment == null || !enchantment.is(Enchantments.LOOTING)) {
-         return level;
-      }
+    /** The looting bonus the given killing projectile grants, or {@code 0} for everything else. */
+    public static int lootingBonusFor(Entity killer) {
+        if (killer instanceof BeowulfProjectileEntity) {
+            return BEOWULF_LOOTING_LEVEL;
+        }
 
-      DamageSource damageSource = context.getParamOrNull(LootContextParams.DAMAGE_SOURCE);
-      if (damageSource == null) {
-         return level;
-      }
+        if (killer instanceof GibbsRoundProjectileEntity) {
+            return GIBBS_LOOTING_LEVEL;
+        }
 
-      int bonus = lootingBonusFor(damageSource.getDirectEntity());
-      return bonus > 0 ? level + bonus : level;
-   }
+        return killer instanceof TurretProjectileEntity ? GIBBS_LOOTING_LEVEL : 0;
+    }
 
-   @SubscribeEvent
-   public static void onLivingDrops(LivingDropsEvent event) {
-      // The addon patches the level calculation itself; counting here as well would double the bonus.
-      if (ModList.get().isLoaded(LEVEL_PATCHING_ADDON)) {
-         return;
-      }
+    /**
+     * Raises a looting level when the killing blow came from one of this mod's projectiles.
+     *
+     * <p>This is the method the level-patching addon mixins into, so its name and signature are part of the public
+     * surface: keep them. It returns {@code level} unchanged for every other enchantment or when the damage did not
+     * come from one of our projectiles.</p>
+     */
+    public static int applyProjectileLootingBonus(net.minecraft.core.Holder<Enchantment> enchantment, LootContext context, int level) {
+        if (enchantment == null || !enchantment.is(Enchantments.LOOTING)) {
+            return level;
+        }
 
-      int bonus = lootingBonusFor(event.getSource().getDirectEntity());
-      if (bonus <= 0) {
-         return;
-      }
+        DamageSource damageSource = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE);
+        if (damageSource == null) {
+            return level;
+        }
 
-      for (ItemEntity drop : event.getDrops()) {
-         ItemStack stack = drop.getItem();
-         int max = stack.getMaxStackSize();
+        int bonus = lootingBonusFor(damageSource.getDirectEntity());
+        return bonus > 0 ? level + bonus : level;
+    }
 
-         // Growing a stack past its limit is how a single dropped gun turned into three: guns and shields are
-         // unstackable, so a count of 3 is invalid and the game splits it into three separate items on pickup.
-         // Looting only ever adds to stacks that can hold more than one, and never past their limit.
-         if (max <= 1 || stack.getCount() >= max) {
-            continue;
-         }
+    /** Called from the mixin at the head of {@code LivingEntity#dropFromLootTable}. */
+    public static void beginLoot(DamageSource source) {
+        PREVIOUS_BONUS.set(ACTIVE_BONUS.get());
 
-         int extra = event.getEntity().getRandom().nextInt(bonus + 1);
-         extra = Math.min(extra, max - stack.getCount());
+        int bonus = patchesLevelsItself() ? 0 : lootingBonusFor(source == null ? null : source.getDirectEntity());
+        ACTIVE_BONUS.set(bonus);
+    }
 
-         if (extra > 0) {
-            stack.grow(extra);
-         }
-      }
-   }
+    /** Called from the same mixin at the return of {@code LivingEntity#dropFromLootTable}. */
+    public static void endLoot() {
+        ACTIVE_BONUS.set(PREVIOUS_BONUS.get());
+        PREVIOUS_BONUS.remove();
+    }
+
+    /** Extra looting levels the loot computation currently on this thread should see. */
+    public static int activeBonus() {
+        Integer bonus = ACTIVE_BONUS.get();
+        return bonus == null ? 0 : bonus;
+    }
+
+    private static boolean patchesLevelsItself() {
+        if (addonPatchesLevels == null) {
+            addonPatchesLevels = ModList.get().isLoaded(LEVEL_PATCHING_ADDON);
+        }
+
+        return addonPatchesLevels;
+    }
 }

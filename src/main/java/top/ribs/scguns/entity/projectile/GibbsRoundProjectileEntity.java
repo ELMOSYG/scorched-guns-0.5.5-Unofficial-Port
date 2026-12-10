@@ -34,7 +34,6 @@ public class GibbsRoundProjectileEntity extends ProjectileEntity {
    private static final float ADVANCED_SHIELD_DISABLE_CHANCE = 0.45F;
    private static final float HEADSHOT_EFFECT_DURATION_MULTIPLIER = 1.35F;
    private static final float GIBBS_ROUND_XP_MULTIPLIER = 0.25F;
-   private static final int GIBBS_ROUND_LOOTING_LEVEL = 4;
 
    public GibbsRoundProjectileEntity(EntityType<? extends Entity> entityType, Level worldIn) {
       super(entityType, worldIn);

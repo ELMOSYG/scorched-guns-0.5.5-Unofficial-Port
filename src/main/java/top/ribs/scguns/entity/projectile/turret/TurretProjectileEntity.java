@@ -48,7 +48,6 @@ public class TurretProjectileEntity extends AbstractArrow {
    }
 
    private static final float GIBBS_ROUND_XP_MULTIPLIER = 0.25F;
-   private static final int GIBBS_ROUND_LOOTING_LEVEL = 4;
    private static final int SHRAPNEL_COUNT = 20;
    private static final float SHRAPNEL_RANGE = 5.0F;
    private static final float SHRAPNEL_DAMAGE_MULTIPLIER = 0.3F;

@@ -241,3 +241,19 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 如果走这条路，得在开火时动态给枪挂上、弹丸落地/移除时还原 `ItemEnchantments`，还要处理切物品、读档、物品复制。
 相比之下，直接 mixin 上面两个战利品类、在 `DIRECT_ATTACKING_ENTITY` 是该弹丸时把等级 +3/+4，最接近 0.5.5 的
 `LootingLevelEvent`，也不受主手切换和炮塔影响。
+
+### 已实现：mixin 提等级（2026-12-10）
+
+`LivingDropsEvent` 里“补数量”的兜底已删除（它会强行把可堆叠物品补到超过上限，堆叠在拾取时拆分成多个，
+是刷物品的来源）。改为在战利品计算期间临时给抢夺等级加值：
+
+- `mixin/common/LivingEntityLootBonusMixin`：在 `LivingEntity#dropFromLootTable` 头尾记下/还原“本次击杀的弹丸”；
+- `mixin/common/EnchantedCountIncreaseFunctionMixin`：redirect 数量函数里的
+  `EnchantmentHelper.getEnchantmentLevel(LOOTING, attacker)`，加 +3/+4；
+- `mixin/common/LootItemRandomChanceWithEnchantedBonusConditionMixin`：同样的重定向，让
+  `random_chance_with_looting` 这类稀有掉率也吃到加成。
+
+加成按 `DIRECT_ATTACKING_ENTITY` 的类型判断（贝奥武夫 +3、吉布斯 +4、炮塔弹丸 +4），与 0.5.5 的
+`LootingLevelEvent` 等价；稀有掉率、`apply_bonus` 公式都会跟着等级走，也不再受主手切换影响。附属
+`tepox_scguns_enchantments` 存在时本模组不再加值（避免叠加），它调用的
+`ProjectileLootingHelper.applyProjectileLootingBonus` 仍然保留。

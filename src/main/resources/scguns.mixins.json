@@ -15,6 +15,9 @@
     "common.compat.guardvillagers.GuardKickGoalMixin",
     "common.compat.guardvillagers.GuardEquipmentMixin",
     "common.MobMeleeGuardMixin",
+    "common.LivingEntityLootBonusMixin",
+    "common.EnchantedCountIncreaseFunctionMixin",
+    "common.LootItemRandomChanceWithEnchantedBonusConditionMixin",
     "common.CopycatParticleMixin",
     "common.CopycatLevelEventMixin"
   ],
