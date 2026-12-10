@@ -57,3 +57,10 @@
 pwsh tools/setup_github_labels.ps1                  # 核心标签
 pwsh tools/setup_github_labels.ps1 -All             # 连按需组一起建
 ```
+
+## 5. 当前状态
+
+核心 22 个标签已于 2026-12-10 通过 `tools/setup_github_labels.ps1` 建在
+ELMOSYG/scorched-guns-0.5.5-Unofficial-Port 上（另有一批按需组尚未创建，用 `-All` 补）。
+
+仓库里原有的 `bugs`（红色、无描述）与新的 `bug` 重复，建议在网页的 Labels 页面删掉 `bugs`，issue 统一用 `bug`。
