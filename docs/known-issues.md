@@ -262,3 +262,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 `stack.grow(round(抢夺等级 × count))`，而战利品表里写的是 `count: uniform(1..4)`。所以贝奥武夫（+3 级）击杀
 `cog_minion` 的晶碳粒是 `0~1 + round(3 × U(1..4))` = **3~13 个**，吉布斯（+4 级）= **4~17 个**；空手只有 0~1。
 换句话说这不是额外刷出来的，而是这张表本来就按抢夺等级设计，原版拿抢夺 III 的剑也一样（+3 级）。
+
+## 待做提案
+
+警卫换弹时后撤、试炼大厅战利品注入这两条还没实现，方案与注意事项记在 `docs/proposals.md`。
