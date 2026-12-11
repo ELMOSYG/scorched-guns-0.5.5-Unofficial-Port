@@ -121,9 +121,10 @@ wrong does not fail loudly at runtime - it silently draws holes on the wrong pla
 `hide_gun_hit_particles` (section `[shield]` of `config/scg2_maid_compat-common.toml`) exists and works, but it is
 not offered by the in-game Cloth Config screens, so a player can only change it by editing the file.
 
-Fixed by adding the toggle to the shield subcategory in `SCG2TLMClothConfig.addEntries`, which both screens
-(the `IConfigScreenFactory` screen and the block `SCG2TLMClothConfigListener` adds to TLM's screen) share, with
-English and Chinese labels and tooltips in the maid compat's lang files.
+Fixed by adding the toggle to its own Hit Effects subcategory in `SCG2TLMClothConfig.addEntries` (it applies to
+every bullet hit, so it does not belong under Shield), which both screens (the `IConfigScreenFactory` screen and
+the block `SCG2TLMClothConfigListener` adds to TLM's screen) share, with English and Chinese labels and tooltips in
+the maid compat's lang files.
 Reported 2026-11-20; fixed in 1.2.0.1.
 
 ## Beams: first-person and third-person are two different drawings
