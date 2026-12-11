@@ -17,6 +17,11 @@ Changed
 - The Gibbs and Beowulf looting bonus now raises the actual looting level, so both normal and rare drops follow
   the loot table's formulas. This also removes the extra drops and item duplication the old stack-growing
   fallback could cause.
+- The maid compat's "hide gun hit particles" option is now on the config screens, both the mod's own screen and the
+  one Touhou Little Maid builds, with English and Chinese labels and tooltips.
+- The maid compat's config screen was regrouped: reload, target handling and shield entries were folded into the
+  Combat category and no longer get their own sections. Search radius, integrations and the native AI keep their
+  own categories.
 
 Notes
 
