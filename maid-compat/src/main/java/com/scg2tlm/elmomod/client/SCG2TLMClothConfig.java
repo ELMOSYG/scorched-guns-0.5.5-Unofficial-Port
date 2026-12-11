@@ -90,27 +90,24 @@ public class SCG2TLMClothConfig {
                 .setDefaultValue(SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.getDefault())
                 .setTooltip(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles.tooltip"))
                 .setSaveConsumer(b -> SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.set(b)).build());
-        main.addEntry(combat.build());
 
-        SubCategoryBuilder reload = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.text_29"));
-        reload.setExpanded(true);
-        reload.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.reload_free_ammo"), SCG2TLMConfig.RELOAD_FREE_AMMO.get())
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.reload_free_ammo"), SCG2TLMConfig.RELOAD_FREE_AMMO.get())
                 .setDefaultValue(SCG2TLMConfig.RELOAD_FREE_AMMO.getDefault())
                 .setTooltip(Component.translatable("scg2_maid_compat.config.text_31"))
                 .setSaveConsumer(b -> SCG2TLMConfig.RELOAD_FREE_AMMO.set(b)).build());
-        reload.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.idle_reload"), SCG2TLMConfig.IDLE_RELOAD.get())
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.idle_reload"), SCG2TLMConfig.IDLE_RELOAD.get())
                 .setDefaultValue(SCG2TLMConfig.IDLE_RELOAD.getDefault())
                 .setTooltip(Component.literal("启用后：身边没有敌人、且弹匣不满、背包里有对应弹药时，女仆会自己补满弹匣。\n"
                         + "换弹原本只由开火行为驱动，而开火要求有敌人 —— 所以关掉这个，她打完一波会一直半空着。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.IDLE_RELOAD.set(b)).build());
-        reload.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.idle_reload_delay"), SCG2TLMConfig.IDLE_RELOAD_DELAY.get(), 0, 1200)
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.idle_reload_delay"), SCG2TLMConfig.IDLE_RELOAD_DELAY.get(), 0, 1200)
                 .setDefaultValue(SCG2TLMConfig.IDLE_RELOAD_DELAY.getDefault())
                 .setTooltip(Component.literal("上面那个空闲补弹要「没有敌人」多久之后才开始，单位 tick（20 = 1 秒）。\n"
                         + "默认 100 = 5 秒：打完最后一只敌人后她不会立刻拉栓，等 5 秒确认真的没敌人了才补弹。\n"
                         + "这 5 秒内如果又冒出敌人，等待会重新计时（连续无敌人，不是累计）。\n"
                         + "填 0 = 恢复旧行为（目标一消失就换弹）。"))
                 .setSaveConsumer(i -> SCG2TLMConfig.IDLE_RELOAD_DELAY.set(i)).build());
-        reload.add(entry.startStrField(Component.translatable("scg2_maid_compat.config.reload_sound"), SCG2TLMConfig.RELOAD_SOUND.get())
+        combat.add(entry.startStrField(Component.translatable("scg2_maid_compat.config.reload_sound"), SCG2TLMConfig.RELOAD_SOUND.get())
                 .setDefaultValue(SCG2TLMConfig.RELOAD_SOUND.getDefault())
                 .setTooltip(Component.literal("女仆<b>开始</b>换弹那一刻播放的音效 id（留空 = 回退到 SC2 原规则：\n"
                         + "用枪数据里的 sounds.reload，动画枪不放）。\n"
@@ -127,7 +124,7 @@ public class SCG2TLMClothConfig {
                     return java.util.Optional.empty();
                 })
                 .setSaveConsumer(s -> SCG2TLMConfig.RELOAD_SOUND.set(s == null ? "" : s.trim())).build());
-        reload.add(entry.startStrField(Component.translatable("scg2_maid_compat.config.reload_end_sound"), SCG2TLMConfig.RELOAD_END_SOUND.get())
+        combat.add(entry.startStrField(Component.translatable("scg2_maid_compat.config.reload_end_sound"), SCG2TLMConfig.RELOAD_END_SOUND.get())
                 .setDefaultValue(SCG2TLMConfig.RELOAD_END_SOUND.getDefault())
                 .setTooltip(Component.literal("换弹<b>完成</b>那一刻（= 上膛）播放的音效 id（留空 = 静音）。\n"
                         + "原来用的是枪械的 cock 字段，但 SC2 的 item/pistol/cock.ogg 本身就是一段换弹录音，\n"
@@ -146,7 +143,6 @@ public class SCG2TLMClothConfig {
                     return java.util.Optional.empty();
                 })
                 .setSaveConsumer(s -> SCG2TLMConfig.RELOAD_END_SOUND.set(s == null ? "" : s.trim())).build());
-        main.addEntry(reload.build());
 
         SubCategoryBuilder search = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.text_37"));
         search.setExpanded(true);
@@ -197,10 +193,8 @@ public class SCG2TLMClothConfig {
         main.addEntry(search.build());
 
         // 目标与跟丢：跟丢之后的处理（换目标 / 长搜索 / 放弃）
-        SubCategoryBuilder target = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.target_handling"));
-        target.setExpanded(true);
         // 跟随模式牵引半径：加在这里是因为它只在「跟随主人」时生效（留守模式不受影响）
-        target.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.follow_leash_radius"),
+        combat.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.follow_leash_radius"),
                         SCG2TLMConfig.FOLLOW_LEASH_RADIUS.get())
                 .setDefaultValue(SCG2TLMConfig.FOLLOW_LEASH_RADIUS.getDefault())
                 .setMin(0.0).setMax(64.0)
@@ -209,36 +203,35 @@ public class SCG2TLMClothConfig {
                         + "走回来的过程中她仍然可以开枪（开火是独立行为，不需要站定）。\n"
                         + "TLM 的留守/待命模式不受此项影响。默认 8 格。"))
                 .setSaveConsumer(d -> SCG2TLMConfig.FOLLOW_LEASH_RADIUS.set(d)).build());
-        target.add(entry.startIntField(Component.translatable("scg2_maid_compat.config.lost_sight_ticks"), SCG2TLMConfig.TARGET_LOST_SIGHT_TICKS.get())
+        combat.add(entry.startIntField(Component.translatable("scg2_maid_compat.config.lost_sight_ticks"), SCG2TLMConfig.TARGET_LOST_SIGHT_TICKS.get())
                 .setDefaultValue(SCG2TLMConfig.TARGET_LOST_SIGHT_TICKS.getDefault())
                 .setMin(20).setMax(600)
                 .setTooltip(Component.literal("看不见目标多久之后才开始处理（tick，20 = 1 秒）。\n"
                         + "这段时间内只是等，敌人短暂掠过掩体不会掉锁。默认 60 = 3 秒。"))
                 .setSaveConsumer(i -> SCG2TLMConfig.TARGET_LOST_SIGHT_TICKS.set(i)).build());
-        target.add(entry.startIntField(Component.translatable("scg2_maid_compat.config.lost_target_search_ticks"), SCG2TLMConfig.TARGET_SEARCH_TICKS.get())
+        combat.add(entry.startIntField(Component.translatable("scg2_maid_compat.config.lost_target_search_ticks"), SCG2TLMConfig.TARGET_SEARCH_TICKS.get())
                 .setDefaultValue(SCG2TLMConfig.TARGET_SEARCH_TICKS.getDefault())
                 .setMin(0).setMax(1200)
                 .setTooltip(Component.literal("走向「最后目击点」并停留搜索的时长（tick）。0 = 不搜索、直接放弃。\n"
                         + "只有周围没有别的可见敌人时才会搜索；有别人的话会立刻换目标。\n"
                         + "默认 400 = 20 秒。"))
                 .setSaveConsumer(i -> SCG2TLMConfig.TARGET_SEARCH_TICKS.set(i)).build());
-        target.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.search_range"), SCG2TLMConfig.TARGET_SEARCH_RANGE.get())
+        combat.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.search_range"), SCG2TLMConfig.TARGET_SEARCH_RANGE.get())
                 .setDefaultValue(SCG2TLMConfig.TARGET_SEARCH_RANGE.getDefault())
                 .setMin(4.0).setMax(128.0)
                 .setTooltip(Component.translatable("scg2_maid_compat.config.text_55"))
                 .setSaveConsumer(i -> SCG2TLMConfig.TARGET_SEARCH_RANGE.set(i)).build());
-        target.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.interruptible"), SCG2TLMConfig.TARGET_SEARCH_INTERRUPTIBLE.get())
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.interruptible"), SCG2TLMConfig.TARGET_SEARCH_INTERRUPTIBLE.get())
                 .setDefaultValue(SCG2TLMConfig.TARGET_SEARCH_INTERRUPTIBLE.getDefault())
                 .setTooltip(Component.literal("搜索躲起来的敌人时，旁边出现别的可见敌人是否放弃原目标改打新敌人。\n"
                         + "关掉 = 先搜完（或放弃）再说，最贴近「专心 CQB 推进」。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.TARGET_SEARCH_INTERRUPTIBLE.set(b)).build());
-        target.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.resume_search"), SCG2TLMConfig.TARGET_SEARCH_RESUME.get())
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.resume_search"), SCG2TLMConfig.TARGET_SEARCH_RESUME.get())
                 .setDefaultValue(SCG2TLMConfig.TARGET_SEARCH_RESUME.getDefault())
                 .setTooltip(Component.literal("被打断时记住原目标的最后目击点和剩余搜索时间，\n"
                         + "打完眼前这波之后自己走回去补搜（CQB 清房间不半途而废）。\n"
                         + "关掉 = 打断即忘记（1.1.24 的行为）。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.TARGET_SEARCH_RESUME.set(b)).build());
-        main.addEntry(target.build());
 
         SubCategoryBuilder integration = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.text_58"));
         integration.setExpanded(true);
@@ -252,9 +245,7 @@ public class SCG2TLMClothConfig {
                 .setSaveConsumer(b -> SCG2TLMConfig.PREVENT_FACTION_FRIENDLY_FIRE.set(b)).build());
         main.addEntry(integration.build());
 
-        SubCategoryBuilder shield = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.text_63"));
-        shield.setExpanded(true);
-        shield.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.bullet_raises_shield"), SCG2TLMConfig.BULLET_RAISES_SHIELD.get())
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.bullet_raises_shield"), SCG2TLMConfig.BULLET_RAISES_SHIELD.get())
                 .setDefaultValue(SCG2TLMConfig.BULLET_RAISES_SHIELD.getDefault())
                 .setTooltip(Component.literal("SC2 的子弹不是弹射物（伤害类型 scguns:bullet 没进 minecraft:is_projectile 标签），\n"
                         + "所以 TLM 原本那条「挨弹射物自动举盾」在枪战里根本不会触发。\n"
@@ -262,7 +253,6 @@ public class SCG2TLMClothConfig {
                         + "注意：步枪/机枪/火箭筒这类双手武器按设计完全不举盾（左手要扶着枪），\n"
                         + "所以这条实际只对单手武器（手枪那类姿势的枪）生效。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.BULLET_RAISES_SHIELD.set(b)).build());
-        main.addEntry(shield.build());
 
         SubCategoryBuilder nativeAi = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.sc_ai"));
         nativeAi.setExpanded(false);
@@ -289,6 +279,8 @@ public class SCG2TLMClothConfig {
                 .setTooltip(Component.literal("传给 GunAttackGoal 的难度值（SC2 持枪怪用 3）。\n"
                         + "只进命中率公式：命中 = 性格基础值 × (1 + (难度 - 1) × 0.3)。"))
                 .setSaveConsumer(i -> SCG2TLMConfig.NATIVE_SCGUNS_AI_DIFFICULTY.set(i)).build());
+        main.addEntry(combat.build());
+
         main.addEntry(nativeAi.build());
     }
 }
