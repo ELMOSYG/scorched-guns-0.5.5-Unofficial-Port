@@ -258,6 +258,10 @@ public class SCG2TLMClothConfig {
                         + "注意：步枪/机枪/火箭筒这类双手武器按设计完全不举盾（左手要扶着枪），\n"
                         + "所以这条实际只对单手武器（手枪那类姿势的枪）生效。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.BULLET_RAISES_SHIELD.set(b)).build());
+        shield.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles"), SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.get())
+                .setDefaultValue(SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles.tooltip"))
+                .setSaveConsumer(b -> SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.set(b)).build());
         main.addEntry(shield.build());
 
         SubCategoryBuilder nativeAi = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.sc_ai"));

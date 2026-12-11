@@ -116,14 +116,15 @@ The reason this was not done in the 1.0.8 cycle: the four edits touch a network 
 constructor ordering (`super()` must be the first statement, so the normal has to be assigned after it). Getting it
 wrong does not fail loudly at runtime - it silently draws holes on the wrong plane - so it needs a client to look at.
 
-## Maid compat: the particle option is in the TOML but not on the in-game screen
+## Maid compat: the particle option is in the TOML but not on the in-game screen (RESOLVED 1.2.0.1)
 
 `hide_gun_hit_particles` (section `[shield]` of `config/scg2_maid_compat-common.toml`) exists and works, but it is
 not offered by the in-game Cloth Config screens, so a player can only change it by editing the file.
 
-To fix: add it next to the other entries in the maid compat's config screen (the one registered through
-`IConfigScreenFactory`, and, if it belongs there, the block `SCG2TLMClothConfigListener` writes into TLM's own screen).
-Reported 2026-11-20; not yet scheduled.
+Fixed by adding the toggle to the shield subcategory in `SCG2TLMClothConfig.addEntries`, which both screens
+(the `IConfigScreenFactory` screen and the block `SCG2TLMClothConfigListener` adds to TLM's screen) share, with
+English and Chinese labels and tooltips in the maid compat's lang files.
+Reported 2026-11-20; fixed in 1.2.0.1.
 
 ## Beams: first-person and third-person are two different drawings
 

@@ -117,5 +117,7 @@
   "scg2_maid_compat.config.speed": "Speed",
   "scg2_maid_compat.config.gunattackgoal_sc": "Movement speed multiplier passed to GunAttackGoal (SC2's gunner mobs use 1.0).",
   "scg2_maid_compat.config.difficulty": "Difficulty",
-  "task.scg2_maid_compat.gun_attack.condition.has_air": "Air canister has enough air (air guns only)"
+  "task.scg2_maid_compat.gun_attack.condition.has_air": "Air canister has enough air (air guns only)",
+  "scg2_maid_compat.config.hide_gun_hit_particles": "Hide Gun Hit Particles",
+  "scg2_maid_compat.config.hide_gun_hit_particles.tooltip": "When a maid is shot by one of this mod's guns, skip the red damage particles.\\nUseful because the particles are drawn at the bullet hit point and can hide the maid's model while she is under fire."
 }
