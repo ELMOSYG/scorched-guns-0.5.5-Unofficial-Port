@@ -86,6 +86,10 @@ public class SCG2TLMClothConfig {
                 .setMin(1.0).setMax(8.0)
                 .setTooltip(Component.translatable("scg2_maid_compat.config.text_28"))
                 .setSaveConsumer(i -> SCG2TLMConfig.FORMATION_SPACING.set(i)).build());
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles"), SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.get())
+                .setDefaultValue(SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles.tooltip"))
+                .setSaveConsumer(b -> SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.set(b)).build());
         main.addEntry(combat.build());
 
         SubCategoryBuilder reload = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.text_29"));
@@ -259,16 +263,6 @@ public class SCG2TLMClothConfig {
                         + "所以这条实际只对单手武器（手枪那类姿势的枪）生效。"))
                 .setSaveConsumer(b -> SCG2TLMConfig.BULLET_RAISES_SHIELD.set(b)).build());
         main.addEntry(shield.build());
-
-        // Hit feedback is not a shield option: it applies to every bullet hit, shield or not. It has its own
-        // category so the shield page keeps only the shield rules.
-        SubCategoryBuilder hitEffects = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.hit_effects"));
-        hitEffects.setExpanded(true);
-        hitEffects.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles"), SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.get())
-                .setDefaultValue(SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.getDefault())
-                .setTooltip(Component.translatable("scg2_maid_compat.config.hide_gun_hit_particles.tooltip"))
-                .setSaveConsumer(b -> SCG2TLMConfig.HIDE_GUN_HIT_PARTICLES.set(b)).build());
-        main.addEntry(hitEffects.build());
 
         SubCategoryBuilder nativeAi = entry.startSubCategory(Component.translatable("scg2_maid_compat.config.sc_ai"));
         nativeAi.setExpanded(false);
