@@ -11,11 +11,11 @@ Changed
 - Mobs placed by structures or commands keep their own equipment.
 - Gunners replace only an empty hand or a vanilla weapon by default; other mods' weapons are kept (three options).
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
-- Bayonet charge is a 35 degree cone with a 15 tick interval.
-- Charge interval is tracked per target.
-- Charge base damage is the full melee sum.
-- Charge damage scales with relative speed.
-- Fixed late loot from charge kills.
+- Bayonet charge: 35 degree cone, 15 tick damage interval by default.
+- Bayonet charge: damage interval is tracked per target.
+- Bayonet charge: base damage is the full melee sum.
+- Bayonet charge: damage scales with relative speed.
+- Bayonet charge: fixed late loot from kills.
 - Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for
   5 seconds (both values configurable).
 
