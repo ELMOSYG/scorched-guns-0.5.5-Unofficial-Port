@@ -356,7 +356,7 @@ public class MeleeAttackHandler {
          return;
       }
 
-      List<LivingEntity> targets = findTargetsInArea(player, (Double)charge().hitRadius.get());
+      List<LivingEntity> targets = findTargetsInCone(player, (Double)charge().hitRadius.get());
       if (targets.isEmpty()) {
          return;
       }
@@ -437,7 +437,7 @@ public class MeleeAttackHandler {
       LivingEntity closest = null;
       double closestDistance = Double.MAX_VALUE;
 
-      for (LivingEntity candidate : findTargetsInArea(player, (Double)charge().damageRadius.get())) {
+      for (LivingEntity candidate : findTargetsInCone(player, (Double)charge().damageRadius.get())) {
          if (!candidate.isAlive() || candidate.isSpectator()) {
             continue;
          }
@@ -865,6 +865,25 @@ public class MeleeAttackHandler {
       Vec3 position = player.position();
       AABB boundingBox = new AABB(position.subtract(radius, radius, radius), position.add(radius, radius, radius));
       return player.level().getEntitiesOfClass(LivingEntity.class, boundingBox, entity -> entity != player && entity.isAlive());
+   }
+
+   /**
+    * Targets inside a cone in front of the player's view: within {@code radius}, and within
+    * {@code bayonetCharge.hitAngleDegrees} split either side of the look direction.
+    */
+   private static List<LivingEntity> findTargetsInCone(Player player, double radius) {
+      Vec3 look = player.getLookAngle().normalize();
+      double halfAngle = Math.toRadians((Double) charge().hitAngleDegrees.get() * 0.5);
+      double minDot = Math.cos(halfAngle);
+      Vec3 eye = player.getEyePosition();
+      return findTargetsInArea(player, radius).stream().filter(target -> {
+         Vec3 towards = target.position().add(0.0, (double) target.getBbHeight() * 0.5, 0.0).subtract(eye);
+         if (towards.lengthSqr() < 1.0E-6) {
+            return true;
+         }
+
+         return towards.normalize().dot(look) >= minDot;
+      }).toList();
    }
 
    private static void damageGunAndAttachments(ItemStack stack, Player player) {

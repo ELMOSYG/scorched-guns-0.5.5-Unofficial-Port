@@ -884,6 +884,8 @@ public class Config {
       public final BooleanValue singleTargetStab;
       public final DoubleValue damageRadius;
       public final DoubleValue hitRadius;
+      /** Total cone angle in front of the player's view that the charge judges hits in. */
+      public final DoubleValue hitAngleDegrees;
       public final IntValue damageIntervalTicks;
       public final DoubleValue damageScalingLevel1;
       public final DoubleValue damageScalingLevel2;
@@ -919,8 +921,12 @@ public class Config {
             .defineInRange("damageRadius", 1.5, 0.0, 8.0);
          this.hitRadius = builder.comment("Radius, in blocks, in which a found target is actually damaged and knocked back")
             .defineInRange("hitRadius", 2.5, 0.0, 8.0);
+         this.hitAngleDegrees = builder.comment(
+               "Total width of the cone in front of the player's view that the charge hits in, in degrees.",
+               "75 means the charge only judges targets inside a 75 degree field ahead of where the player looks.")
+            .defineInRange("hitAngleDegrees", 75.0, 1.0, 180.0);
          this.damageIntervalTicks = builder.comment("Ticks between two damage passes of a running charge")
-            .defineInRange("damageIntervalTicks", 25, 1, 400);
+            .defineInRange("damageIntervalTicks", 15, 1, 400);
          this.singleTargetStab = builder.comment(
                new String[]{
                   "OFF (the default) keeps the original charge: every pass damages everything within hitRadius,",
