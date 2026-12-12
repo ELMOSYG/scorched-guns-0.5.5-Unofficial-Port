@@ -144,6 +144,6 @@ minecraft:chests/trial_chambers/supply
 
 **状态**：**已实现（1.2.1，数值对齐 Minecraft 26.4 铁矛）**。按下近战触发冲锋，按准备/发动/疲劳/脱离四阶段计时；
 伤害 = 攻击力 + floor(相对速度 × `spear_damage_multiplier`)（默认 0.95），相对速度 ≥ 4.6 m/s 起伤、攻击者 ≥ 5.1 m/s
-起击退、≥ 11 m/s 且未过发动阶段可击落；同一目标 10 tick 内只结算一次；冲锋期间前推 0.38 格/tick。旧冲刺范围伤害
-可用 `spear_mode = false` 切回。待打磨：四阶段动画与音效、与举盾/装填/开火的互斥。
+起击退、≥ 11 m/s 且未过发动阶段可击落；同一目标 10 tick 内只结算一次；冲锋期间不移动玩家（和原版长矛一致，forwardMovement 只用于动画偏移）。旧冲刺范围伤害
+可用 `spear_mode = false` 切回。待打磨：完整移植原版 `SpearAnimations.firstPersonUse` 的姿势、与举盾/装填/开火的互斥。
 

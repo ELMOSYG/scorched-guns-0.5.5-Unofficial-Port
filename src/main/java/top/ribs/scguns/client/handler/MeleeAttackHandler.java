@@ -648,14 +648,6 @@ public class MeleeAttackHandler {
             net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 0.8F);
       }
 
-      // Vanilla kinetic weapons carry the player forward for the whole charge.
-      double forward = (Double) charge().spearForwardMovement.get();
-      if (forward > 0.0) {
-         Vec3 look = player.getLookAngle();
-         player.setDeltaMovement(look.x * forward, player.getDeltaMovement().y, look.z * forward);
-         player.hurtMarked = true;
-      }
-
       if (elapsed % (Integer) charge().spearHitIntervalTicks.get() != 0) {
          return;
       }

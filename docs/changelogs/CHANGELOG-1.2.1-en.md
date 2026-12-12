@@ -16,8 +16,8 @@ Changed
 - The bayonet charge works like the vanilla spear now, with the numbers of Minecraft 26.4's iron spear: press melee
   to start it and it runs through four timed stages. Damage is attack damage + floor(relative speed * 0.95), damage
   starts at 4.6 m/s relative speed, knockback at 5.1 m/s attacker speed, and a rider is knocked off at 11 m/s while
-  still in the active stage. One charge can stab the same target once per 10 ticks. It also has the four-stage first-person animation (lowered, level, raised and
-  shaking, dropping away) and start/fatigue/hit sounds. Pressing melee again ends it, and the old sprint charge comes
+  still in the active stage. One charge can stab the same target once per 10 ticks. It also has a restrained first-person raise/sway cue and start/fatigue/hit sounds, and
+  the charge never moves the player. Pressing melee again ends it, and the old sprint charge comes
   back with a config switch.
 
 Notes

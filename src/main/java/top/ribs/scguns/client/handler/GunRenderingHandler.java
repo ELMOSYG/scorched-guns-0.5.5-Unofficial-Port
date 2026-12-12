@@ -345,42 +345,31 @@ public class GunRenderingHandler {
    }
 
    /**
-    * The four-stage spear charge pose, mirroring the vanilla spear's timeline: prepare lowers the weapon,
-    * active holds it level, fatigue turns it upright and makes it shake, detach lets it drop away.
-    * Durations come from the same bayonet_charge config the server judges hits with.
+    * First-person cue for the spear charge. Deliberately restrained: the vanilla spear's own gesture is mostly a
+    * raise to level, a small sway and a drop, and the old banzai-scale rotations looked like the sprint charge the
+    * spear mechanic replaced. Stage bookkeeping still comes from bayonet_charge so the cue matches the hit windows.
     */
    private void applySpearChargeTransforms(PoseStack poseStack, float elapsed) {
       Config.BayonetCharge cfg = Config.COMMON.bayonetCharge;
       int delay = (Integer) cfg.spearDelayTicks.get();
       int active = (Integer) cfg.spearActiveTicks.get();
       int fatigue = (Integer) cfg.spearFatigueTicks.get();
-      int detach = Math.max(1, (Integer) cfg.spearDetachTicks.get());
 
-      float prepare = Mth.clamp(elapsed / (float) Math.max(1, delay), 0.0F, 1.0F);
-      poseStack.translate(0.0, -0.05 * (double) prepare, 0.12 * (double) prepare);
-      poseStack.mulPose(Axis.XP.rotationDegrees(12.0F * prepare));
-      if (elapsed < (float) delay) {
-         return;
-      }
+      float raise = Mth.clamp(elapsed / (float) Math.max(1, delay), 0.0F, 1.0F);
+      float sway = Mth.sin(elapsed * 0.55F) * 0.004F;
+      poseStack.translate(0.0, (-0.02F + sway) * raise, 0.04F * raise);
+      poseStack.mulPose(Axis.XP.rotationDegrees(6.0F * raise));
 
       float afterDelay = elapsed - (float) delay;
-      if (afterDelay <= (float) active) {
-         return;   // stage 2: spear held level
-      }
-
-      float afterActive = afterDelay - (float) active;
-      if (afterActive <= (float) fatigue) {
-         // stage 3: turn upright and shake, the "arm is getting tired" beat
-         float f = Mth.clamp(afterActive / (float) Math.max(1, fatigue), 0.0F, 1.0F);
-         float shake = Mth.sin(elapsed * 1.7F) * 4.0F * f;
-         poseStack.mulPose(Axis.ZP.rotationDegrees(70.0F * f + shake));
+      if (afterDelay <= 0.0F) {
          return;
       }
 
-      // stage 4: the spear drops away before the charge ends
-      float d = Mth.clamp((afterActive - (float) fatigue) / (float) detach, 0.0F, 1.0F);
-      poseStack.mulPose(Axis.ZP.rotationDegrees(70.0F - 40.0F * d));
-      poseStack.mulPose(Axis.XP.rotationDegrees(25.0F * d));
+      if (afterDelay <= (float) (active + fatigue)) {
+         // Fatigue stage adds a small tremble; the sway above is already running for the whole charge.
+         float tremble = Mth.sin(elapsed * 1.6F) * 0.004F;
+         poseStack.translate(0.0, tremble, 0.0);
+      }
    }
 
    public void triggerBanzaiImpact() {

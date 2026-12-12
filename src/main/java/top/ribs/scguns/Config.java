@@ -901,7 +901,6 @@ public class Config {
       public final DoubleValue wallCheckSpreadDegrees;
       /** Spear-style charge (press melee to start, four timed stages); off brings back the old sprint area charge. */
       public final BooleanValue spearMode;
-      public final DoubleValue spearForwardMovement;
       public final IntValue spearDelayTicks;
       public final IntValue spearActiveTicks;
       public final IntValue spearFatigueTicks;
@@ -1010,8 +1009,6 @@ public class Config {
                }
             )
             .define("spear_mode", true);
-         this.spearForwardMovement = builder.comment("Blocks per tick the charge pushes the player forward")
-            .defineInRange("spear_forward_movement", 0.38, 0.0, 2.0);
          this.spearDelayTicks = builder.comment("Stage 1 (prepare): ticks before any hit is judged - vanilla delayTicks")
             .defineInRange("spear_delay_ticks", 12, 0, 200);
          this.spearActiveTicks = builder.comment(
