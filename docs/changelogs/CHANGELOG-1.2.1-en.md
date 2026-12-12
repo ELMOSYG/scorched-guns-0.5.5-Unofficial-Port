@@ -11,7 +11,7 @@ Changed
 - Mobs placed by structures or commands keep their own equipment.
 - Gunners replace only an empty hand or a vanilla weapon by default; other mods' weapons are kept (three options).
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
-- The bayonet charge now hits inside a 75 degree cone in front of the player's view (configurable), and its damage
+- The bayonet charge now hits inside a 35 degree cone in front of the player's view (configurable), and its damage
   interval default went from 25 to 15 ticks.
 - The charge's damage interval is now tracked per hit creature: one target can be judged once per
   `damageIntervalTicks` (15 by default), while a target that just entered the cone can be hit right away.

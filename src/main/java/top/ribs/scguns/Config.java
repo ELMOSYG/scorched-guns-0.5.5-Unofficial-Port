@@ -923,8 +923,8 @@ public class Config {
             .defineInRange("hitRadius", 2.5, 0.0, 8.0);
          this.hitAngleDegrees = builder.comment(
                "Total width of the cone in front of the player's view that the charge hits in, in degrees.",
-               "75 means the charge only judges targets inside a 75 degree field ahead of where the player looks.")
-            .defineInRange("hitAngleDegrees", 75.0, 1.0, 180.0);
+               "35 is the tuned default; the charge only judges targets inside that field ahead of the player.")
+            .defineInRange("hitAngleDegrees", 35.0, 1.0, 180.0);
          this.damageIntervalTicks = builder.comment("Ticks between two damage passes of a running charge")
             .defineInRange("damageIntervalTicks", 15, 1, 400);
          this.singleTargetStab = builder.comment(
