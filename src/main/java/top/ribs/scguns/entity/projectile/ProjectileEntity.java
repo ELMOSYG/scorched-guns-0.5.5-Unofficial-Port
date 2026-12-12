@@ -554,8 +554,12 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             // Only entities nearer than the wall stop the round; the rest are behind it. Filtered into a new
             // list rather than removeIf: the single-target path hands over Collections.singletonList, which is
             // immutable, and removing from it crashed the game (UnsupportedOperationException in tick).
+            // Sort by distance from the start of the segment: the pierce budget has to spend itself on the
+            // nearest targets first, the way an arrow travels. Without this the list kept the level's spatial
+            // hash order, so a level IV round hit the first four mobs and then, say, the ninth one and stopped.
             hitEntities = hitEntities.stream()
                .filter(hit -> startVec.distanceTo(hit.getHitPos()) <= blockDistance + 0.05)
+               .sorted((a, b) -> Double.compare(startVec.distanceToSqr(a.getHitPos()), startVec.distanceToSqr(b.getHitPos())))
                .toList();
          }
 

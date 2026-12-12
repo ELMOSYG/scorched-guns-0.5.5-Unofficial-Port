@@ -25,6 +25,8 @@ Changed
 - Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
   join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
   two systems filling the same hand made a guard visibly swap weapons right after spawning.
+- Collateral rounds now resolve their pierce targets nearest-first, which fixes a high-level case where the
+  first four targets were hit and the fifth one landed on a mob much further down the line.
 - Collateral (piercing) rounds now work like vanilla's Piercing enchantment, and the enchantment's maximum level
   went from I to IV: a round passes through at most 1 + level entities (two at I, five at IV), never hits the same entity twice, and is then spent. The old "pierce every entity for the whole
   flight" behaviour is kept behind a config option (off by default).
