@@ -83,21 +83,33 @@ public class C2SMessageMeleeAttack {
 
       final ScheduledFuture<?>[] self = new ScheduledFuture<?>[1];
       self[0] = scheduler.scheduleAtFixedRate(() -> {
-         // Ask whether THIS player is still charging; the static flag is global and cannot answer that.
-         if (!MeleeAttackHandler.isBanzaiCharging(player)) {
+         // Everything this ticker does - hurt(), loot drops, particles, sounds - has to run on the server thread.
+         // It used to run straight on this timer thread, and a bayonet kill made from off the server thread had
+         // its loot show up half a second to a second late (the entity list is only reconciled on the server tick).
+         net.minecraft.server.MinecraftServer server = player.getServer();
+         if (server == null) {
             banzaiTasks.remove(player.getUUID(), self[0]);
             self[0].cancel(false);
             return;
          }
 
-         if (player.isRemoved() || !player.isAlive()) {
-            MeleeAttackHandler.stopBanzai(player);
-            banzaiTasks.remove(player.getUUID(), self[0]);
-            self[0].cancel(false);
-            return;
-         }
+         server.execute(() -> {
+            // Ask whether THIS player is still charging; the static flag is global and cannot answer that.
+            if (!MeleeAttackHandler.isBanzaiCharging(player)) {
+               banzaiTasks.remove(player.getUUID(), self[0]);
+               self[0].cancel(false);
+               return;
+            }
 
-         MeleeAttackHandler.handleBanzaiMode(player);
+            if (player.isRemoved() || !player.isAlive()) {
+               MeleeAttackHandler.stopBanzai(player);
+               banzaiTasks.remove(player.getUUID(), self[0]);
+               self[0].cancel(false);
+               return;
+            }
+
+            MeleeAttackHandler.handleBanzaiMode(player);
+         });
       }, 0L, BANZAI_CHECK_INTERVAL_MS, TimeUnit.MILLISECONDS);
       banzaiTasks.put(player.getUUID(), self[0]);
    }
