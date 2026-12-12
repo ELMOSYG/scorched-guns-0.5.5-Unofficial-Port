@@ -1,0 +1,31 @@
+1.2.0 changes
+
+This release reworks the gun-holding behaviour of Guard Villagers, how beam weapons hurt mobs, and the looting
+bonus of Gibbs and Beowulf rounds.
+
+Changed
+
+- Guards keep moving while they reload: they back away from a target that is too close and close the distance
+  when it is out of range, instead of standing still until the magazine is full.
+- Single-item guns use their real magazine size in a guard's hands, so a 15 or 150 round gun no longer fires one
+  shot and starts reloading.
+- Mobs firing laser weapons now have their damage scaled by difficulty and the mob gun damage config; maids keep
+  the gun's listed damage.
+- Guard weapon pool adjusted: the Fencer carabine and the repeating musket were added, Winnie Millend became
+  Winnie, the longarm weight was lowered, and the Pax was removed.
+- Helmets from this mod are shifted up for villager-shaped guard heads, which stops the helmet clipping.
+- The Gibbs and Beowulf looting bonus now raises the actual looting level, so both normal and rare drops follow
+  the loot table's formulas. This also removes the extra drops and item duplication the old stack-growing
+  fallback could cause.
+- The maid compat's "hide gun hit particles" option is now on the config screens, both the mod's own screen and
+  the one Touhou Little Maid builds, with English and Chinese labels and tooltips.
+- The maid compat's config screen was regrouped: reload, target handling and shield entries were folded into the
+  Combat category and no longer get their own sections. Search radius, integrations and the native AI keep their
+  own categories.
+
+Notes
+
+- Targets Minecraft 1.21.1, NeoForge 21.1.x and Java 21.
+- The Spartan Shields compat performs no registry lookups when that mod is absent; material-based shield breaking
+  only applies when it is installed.
+- Requires GeckoLib, Framework and Curios.
