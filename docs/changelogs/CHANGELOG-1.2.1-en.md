@@ -13,6 +13,8 @@ Changed
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
 - The bayonet charge now hits inside a 75 degree cone in front of the player's view (configurable), and its damage
   interval default went from 25 to 15 ticks.
+- Charge damage now scales with the relative speed toward the target: charging into a mob that runs at the player hits
+  harder than one fleeing the same way. The three existing bayonet speed factors still apply.
 - Fixed loot from bayonet kills showing up half a second to a second late: the charge's per-tick pass now runs on the
   server thread instead of hurting entities from the background timer thread.
 - Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for

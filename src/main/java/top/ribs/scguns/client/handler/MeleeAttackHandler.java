@@ -362,8 +362,6 @@ public class MeleeAttackHandler {
       }
 
       playerData.putLong(BANZAI_DAMAGE_COOLDOWN_TAG, currentTime + (long)charge().damageIntervalTicks.get());
-      float attackDamage = meleeDamageOf(player, heldItem, gunItem, player) * getBanzaiDamageMultiplier(player, heldItem);
-      attackDamage = (float)((double)Math.round((double)attackDamage * 100.0) / 100.0);
       DamageSource damageSource = player.serverLevel().damageSources().playerAttack(player);
 
       for (LivingEntity target : targets) {
@@ -371,6 +369,10 @@ public class MeleeAttackHandler {
             continue;
          }
 
+         // Relative speed, not the player's own speed: charging into a mob that runs at the player hits harder
+         // than one fleeing in the same direction, which is what the old speed term meant to express.
+         float attackDamage = meleeDamageOf(player, heldItem, gunItem, target) * getBanzaiDamageMultiplier(player, heldItem, target);
+         attackDamage = (float)((double)Math.round((double)attackDamage * 100.0) / 100.0);
          if (target.hurt(damageSource, attackDamage)) {
             spawnSuccessfulHitParticles(player, target);
             player.level()
@@ -656,6 +658,25 @@ public class MeleeAttackHandler {
     * The player's speed along the horizontal direction they are looking, in blocks per tick. The look vector
     * is flattened first so that looking at the ground while charging does not shrink the projection.
     */
+   /**
+    * How fast the player is closing on the target along their view direction, in blocks per tick: the player's
+    * forward speed minus the target's speed along the same axis. A target running at the charge raises it, one
+    * running away lowers it.
+    */
+   private static double relativeForwardSpeed(ServerPlayer player, LivingEntity target) {
+      Vec3 look = player.getLookAngle();
+      Vec3 motion = player.getDeltaMovement();
+      Vec3 targetMotion = target.getDeltaMovement();
+      double horizontalLook = Math.sqrt(look.x * look.x + look.z * look.z);
+      if (horizontalLook < 1.0E-4) {
+         return Math.max(0.0, motion.length() - targetMotion.length());
+      }
+
+      double playerForward = (look.x * motion.x + look.z * motion.z) / horizontalLook;
+      double targetForward = (look.x * targetMotion.x + look.z * targetMotion.z) / horizontalLook;
+      return Math.max(0.0, playerForward - targetForward);
+   }
+
    private static double horizontalForwardSpeed(ServerPlayer player) {
       Vec3 look = player.getLookAngle();
       Vec3 motion = player.getDeltaMovement();
@@ -738,8 +759,8 @@ public class MeleeAttackHandler {
       }
    }
 
-   private static float getBanzaiDamageMultiplier(ServerPlayer player, ItemStack heldItem) {
-      double speed = player.getDeltaMovement().length();
+   private static float getBanzaiDamageMultiplier(ServerPlayer player, ItemStack heldItem, LivingEntity target) {
+      double speed = relativeForwardSpeed(player, target);
       int banzaiLevel = ((GunItem)heldItem.getItem()).getBayonetBanzaiLevel(heldItem);
       float scalingFactor = 0.0F;
       if (banzaiLevel > 0 && banzaiLevel <= 3) {
