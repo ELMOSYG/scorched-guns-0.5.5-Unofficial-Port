@@ -777,7 +777,9 @@ public class Config {
       public final DoubleValue eliteChance;
       public final DoubleValue mobGunMinDurability;
       public final DoubleValue mobGunMaxDurability;
-      /** Off by default: a gunner only takes the gun when its hand is empty. */
+      /** On by default: a gunner may replace a vanilla weapon (sword, axe, bow, crossbow) with its gun. */
+      public final BooleanValue replaceVanillaWeapons;
+      /** Off by default: a gunner may replace anything it holds, including other mods' weapons. */
       public final BooleanValue replaceExistingWeapons;
       /** Off by default: a gunner only gets armour in slots that are empty. */
       public final BooleanValue replaceExistingArmor;
@@ -812,13 +814,21 @@ public class Config {
             .defineInRange("mobGunMinDurability", 0.2, 0.0, 1.0);
          this.mobGunMaxDurability = builder.comment("The fraction a spawned gunner's gun has left, at maximum")
             .defineInRange("mobGunMaxDurability", 0.6, 0.0, 1.0);
+         this.replaceVanillaWeapons = builder.comment(
+               new String[]{
+                  "If true, a gunner may replace a vanilla weapon - a sword, axe, bow or crossbow - with its gun.",
+                  "This is what lets vindicators, pillagers, piglins and zombified piglins become gunners: they always",
+                  "spawn holding one of those, so an 'empty hand only' rule would leave them unarmed forever.",
+                  "Only items from the minecraft namespace are replaced; a weapon from another mod is left alone."
+               }
+            )
+            .define("replaceVanillaWeapons", true);
          this.replaceExistingWeapons = builder.comment(
                new String[]{
-                  "If false, a gunner only receives a gun when its main hand is empty.",
-                  "This is the default because the old behaviour handed a gun to every tagged mob regardless of what it",
-                  "was holding, so another mod's structure mob - a vindicator with a quest sword in a mage tower, for",
-                  "example - lost its own weapon to a gun. Leaving it false also keeps gunner counts, and the difficulty",
-                  "that comes with them, closer to vanilla.",
+                  "If true, a gunner replaces whatever it holds, including other mods' weapons, and the",
+                  "replaceVanillaWeapons rule is ignored. Off by default: the old behaviour handed a gun to every",
+                  "tagged mob regardless of what it was holding, so another mod's structure mob - a mage tower",
+                  "vindicator with a quest sword, for example - lost its own weapon to a gun.",
                   "Turn it on for the old 'every gunner gets a gun' behaviour."
                }
             )

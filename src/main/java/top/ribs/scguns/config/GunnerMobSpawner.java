@@ -121,10 +121,11 @@ public class GunnerMobSpawner {
             ItemStack heldItem = mob.getMainHandItem();
             if (GunMobValues.enabled) {
                if (mob.getTags().contains("MobGunner") && !(heldItem.getItem() instanceof GunItem)) {
-                  // By default only an empty hand receives a gun. The old rule ignored what the mob already held,
-                  // so another mod's structure mob (a mage tower vindicator with its own blade, for example) lost
-                  // that weapon to a gun. Keeping the default also keeps gunner counts close to vanilla.
-                  if (GunMobValues.replaceExistingWeapons || heldItem.isEmpty()) {
+                  // Empty hands always qualify. Vanilla weapons qualify too: a vindicator's axe, a
+                  // pillager's crossbow and a piglin's sword are what those mobs spawn with, so an
+                  // empty-hand-only rule would keep them from ever becoming gunners. Other mods' weapons
+                  // are left alone, which is what stopped a mage tower vindicator losing its own blade.
+                  if (canTakeGunOver(heldItem)) {
                      if (mob.getTags().contains("ThematicGunner")) {
                         equipThematicGun(mob);
                      } else if (mob.getTags().contains("ProgressionGunner")) {
@@ -132,13 +133,12 @@ public class GunnerMobSpawner {
                      }
                   }
                }
+               // Guards are no longer armed from code; a guard holding a gun (from Guard Villagers'
+               // equipment loot table, a player, or a command) only needs its gun AI, which is what
+               // this branch adds. The gun itself is never put back once it is gone.
 
-               // A guard is armed by the join hook, and by the equipment-change hook when Guard Villagers'
-               // own equipment lands on top of the gun - inside a spawn window that is measured against the
-               // gun roll's own saved game time (HANDOFF sections 82, 82.20). There is deliberately no
-               // "first ticks of the mob's life" path for guards any more: Entity.tickCount is not saved, so
-               // it restarts at zero on every chunk reload, and that path re-armed a guard every time it
-               // came back into view - replacing whatever it held, or filling an empty hand.
+
+
                if (mob.getMainHandItem().getItem() instanceof GunItem) {
                   reassessWeaponGoal(mob);
                }
@@ -147,6 +147,26 @@ public class GunnerMobSpawner {
       }
    }
 
+   /**
+    * Whether a gun may take the place of {@code heldItem}.
+    *
+    * <p>Empty hands always qualify. Vanilla weapons qualify while {@code replaceVanillaWeapons} is on: a
+    * vindicator's axe, a pillager's crossbow and a piglin's sword are what those mobs spawn with, so an
+    * empty-hand-only rule kept them from ever becoming gunners. Items from other mods stay untouched, which is
+    * what stopped a mage tower vindicator from losing its own quest blade. {@code replaceExistingWeapons}
+    * overrides both rules for packs that want the old behaviour.</p>
+    */
+   private static boolean canTakeGunOver(ItemStack heldItem) {
+      if (GunMobValues.replaceExistingWeapons || heldItem.isEmpty()) {
+         return true;
+      }
+
+      if (!GunMobValues.replaceVanillaWeapons) {
+         return false;
+      }
+
+      return heldItem.getItem().builtInRegistryHolder().key().location().getNamespace().equals("minecraft");
+   }
    private static void equipThematicGun(PathfinderMob mob) {
       GunnerMobConfig.MobGunnerData gunnerData = GunnerMobConfig.getGunnerData(mob.getType());
       if (gunnerData != null) {
@@ -202,7 +222,7 @@ public class GunnerMobSpawner {
          ItemStack modifiedGun = createModifiedGun(mob, gun);
          GunCurseUtil.applyCurseIfRoll(modifiedGun, mob.getRandom());
                   if (!(mob.getMainHandItem().getItem() instanceof GunItem)
-            && (GunMobValues.replaceExistingWeapons || mob.getMainHandItem().isEmpty())) {
+            && canTakeGunOver(mob.getMainHandItem())) {
             mob.setItemSlot(EquipmentSlot.MAINHAND, modifiedGun);
          }
          extendFollowRange(mob);
@@ -301,7 +321,7 @@ public class GunnerMobSpawner {
                ItemStack modifiedGun = createModifiedGun(mob, gun);
                GunCurseUtil.applyCurseIfRoll(modifiedGun, mob.getRandom());
                         if (!(mob.getMainHandItem().getItem() instanceof GunItem)
-            && (GunMobValues.replaceExistingWeapons || mob.getMainHandItem().isEmpty())) {
+            && canTakeGunOver(mob.getMainHandItem())) {
             mob.setItemSlot(EquipmentSlot.MAINHAND, modifiedGun);
          }
                extendFollowRange(mob);
