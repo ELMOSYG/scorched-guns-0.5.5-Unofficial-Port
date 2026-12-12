@@ -85,6 +85,8 @@ public class GunRenderingHandler {
    private int sprintCooldown;
    private float sprintIntensity;
    private float banzaiProgress;
+   /** Client-side ticks this spear charge has been held, for the four-stage charge pose. */
+   private int spearChargeTicks;
    private float banzaiImpactProgress;
    private float prevBanzaiImpactProgress;
    private float sprintToBanzaiProgress;
@@ -245,6 +247,13 @@ public class GunRenderingHandler {
       if (MeleeAttackHandler.isBanzaiCharging(Minecraft.getInstance().player)) {
          this.banzaiProgress = Mth.clamp(this.banzaiProgress + 0.3F, 0.0F, 1.0F);
          this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress + 0.2F, 0.0F, 1.0F);
+         if (MeleeAttackHandler.isSpearMode()) {
+            this.spearChargeTicks++;
+         }
+      } else if (this.spearChargeTicks != 0 || !MeleeAttackHandler.isSpearMode()) {
+         this.spearChargeTicks = 0;
+         this.banzaiProgress = Mth.clamp(this.banzaiProgress - 0.3F, 0.0F, 1.0F);
+         this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress - 0.2F, 0.0F, 1.0F);
       } else {
          this.banzaiProgress = Mth.clamp(this.banzaiProgress - 0.3F, 0.0F, 1.0F);
          this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress - 0.2F, 0.0F, 1.0F);
@@ -319,16 +328,59 @@ public class GunRenderingHandler {
    }
 
    private void applyBanzaiTransforms(PoseStack poseStack, float partialTicks) {
-      float sprintToBanzai = Mth.lerp(partialTicks, this.prevSprintToBanzaiProgress, this.sprintToBanzaiProgress);
-      if (sprintToBanzai > 0.0F) {
-         poseStack.translate(0.0, -0.1 * (double)sprintToBanzai, 0.2 * (double)sprintToBanzai);
-         poseStack.mulPose(Axis.XP.rotationDegrees(10.0F * sprintToBanzai));
+      if (MeleeAttackHandler.isSpearMode() && this.spearChargeTicks > 0) {
+         this.applySpearChargeTransforms(poseStack, (float) this.spearChargeTicks + partialTicks);
+      } else {
+         float sprintToBanzai = Mth.lerp(partialTicks, this.prevSprintToBanzaiProgress, this.sprintToBanzaiProgress);
+         if (sprintToBanzai > 0.0F) {
+            poseStack.translate(0.0, -0.1 * (double)sprintToBanzai, 0.2 * (double)sprintToBanzai);
+            poseStack.mulPose(Axis.XP.rotationDegrees(10.0F * sprintToBanzai));
+         }
       }
 
       float impactProgress = Mth.lerp(partialTicks, this.prevBanzaiImpactProgress, this.banzaiImpactProgress);
       if (impactProgress > 0.0F) {
          poseStack.translate(0.0, 0.0, 0.1 * (double)impactProgress);
       }
+   }
+
+   /**
+    * The four-stage spear charge pose, mirroring the vanilla spear's timeline: prepare lowers the weapon,
+    * active holds it level, fatigue turns it upright and makes it shake, detach lets it drop away.
+    * Durations come from the same bayonet_charge config the server judges hits with.
+    */
+   private void applySpearChargeTransforms(PoseStack poseStack, float elapsed) {
+      Config.BayonetCharge cfg = Config.COMMON.bayonetCharge;
+      int delay = (Integer) cfg.spearDelayTicks.get();
+      int active = (Integer) cfg.spearActiveTicks.get();
+      int fatigue = (Integer) cfg.spearFatigueTicks.get();
+      int detach = Math.max(1, (Integer) cfg.spearDetachTicks.get());
+
+      float prepare = Mth.clamp(elapsed / (float) Math.max(1, delay), 0.0F, 1.0F);
+      poseStack.translate(0.0, -0.05 * (double) prepare, 0.12 * (double) prepare);
+      poseStack.mulPose(Axis.XP.rotationDegrees(12.0F * prepare));
+      if (elapsed < (float) delay) {
+         return;
+      }
+
+      float afterDelay = elapsed - (float) delay;
+      if (afterDelay <= (float) active) {
+         return;   // stage 2: spear held level
+      }
+
+      float afterActive = afterDelay - (float) active;
+      if (afterActive <= (float) fatigue) {
+         // stage 3: turn upright and shake, the "arm is getting tired" beat
+         float f = Mth.clamp(afterActive / (float) Math.max(1, fatigue), 0.0F, 1.0F);
+         float shake = Mth.sin(elapsed * 1.7F) * 4.0F * f;
+         poseStack.mulPose(Axis.ZP.rotationDegrees(70.0F * f + shake));
+         return;
+      }
+
+      // stage 4: the spear drops away before the charge ends
+      float d = Mth.clamp((afterActive - (float) fatigue) / (float) detach, 0.0F, 1.0F);
+      poseStack.mulPose(Axis.ZP.rotationDegrees(70.0F - 40.0F * d));
+      poseStack.mulPose(Axis.XP.rotationDegrees(25.0F * d));
    }
 
    public void triggerBanzaiImpact() {

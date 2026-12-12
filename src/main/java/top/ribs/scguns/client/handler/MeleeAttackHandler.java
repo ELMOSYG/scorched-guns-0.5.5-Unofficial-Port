@@ -79,6 +79,8 @@ public class MeleeAttackHandler {
    private static final String BANZAI_DAMAGE_COOLDOWN_TAG = "BanzaiDamageCooldown";
    /** When the spear-style charge was started, so the release can check the charge length. */
    private static final String SPEAR_CHARGE_START_TAG = "ScgunsSpearChargeStart";
+   /** Set once the charge enters the fatigue stage, so its cue sound plays once. */
+   private static final String SPEAR_FATIGUE_CUE_TAG = "ScgunsSpearFatigueCue";
    private static boolean isBanzai = false;
    /**
     * The wall check's ray angles, derived from {@code bayonetCharge.wallCheckSpreadDegrees} (HANDOFF section
@@ -207,6 +209,9 @@ public class MeleeAttackHandler {
             player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
             if (isSpearMode()) {
                player.getPersistentData().putLong(SPEAR_CHARGE_START_TAG, player.level().getGameTime());
+               // Spear-style charge start cue (vanilla 1.21.1 has no spear sounds yet; the trident whoosh fits).
+               player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                  net.minecraft.sounds.SoundEvents.TRIDENT_THROW, net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.35F);
             }
             ModSyncedDataKeys.BANZAI.setValue(player, true);
          }
@@ -231,6 +236,7 @@ public class MeleeAttackHandler {
       if (player != null) {
          player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
          player.getPersistentData().remove(SPEAR_CHARGE_START_TAG);
+         player.getPersistentData().remove(SPEAR_FATIGUE_CUE_TAG);
          BANZAI_ACTIVE_ITEMS.remove(player.getUUID());
          SPEAR_STAB_TIMES.remove(player.getUUID());
          ModSyncedDataKeys.BANZAI.setValue(player, false);
@@ -634,6 +640,14 @@ public class MeleeAttackHandler {
          return;   // stage 1, prepare: no hit is judged yet
       }
 
+      // Stage 3 cue: the "arm getting tired" beat, played once when the dismount window closes.
+      int active = (Integer) charge().spearActiveTicks.get();
+      if (elapsed - delay >= active && !playerData.contains(SPEAR_FATIGUE_CUE_TAG)) {
+         playerData.putBoolean(SPEAR_FATIGUE_CUE_TAG, true);
+         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+            net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 0.8F);
+      }
+
       // Vanilla kinetic weapons carry the player forward for the whole charge.
       double forward = (Double) charge().spearForwardMovement.get();
       if (forward > 0.0) {
@@ -723,6 +737,8 @@ public class MeleeAttackHandler {
 
       if (hitAnything) {
          player.level().broadcastEntityEvent(player, (byte) 2);
+         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+            net.minecraft.sounds.SoundEvents.TRIDENT_HIT, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.1F);
          triggerBanzaiImpactIfNecessary(player, heldItem);
       }
    }
