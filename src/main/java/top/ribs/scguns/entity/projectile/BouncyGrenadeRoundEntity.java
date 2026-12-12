@@ -162,6 +162,9 @@ public class BouncyGrenadeRoundEntity extends ProjectileEntity {
             );
          this.spawnBounceParticles(hitVec);
       } else {
+         if (!this.level().isClientSide()) {
+            this.setPos(hitVec.x, hitVec.y, hitVec.z);
+         }
          this.createBouncyGrenadeExplosion(this, 2.0F);
          this.remove(RemovalReason.KILLED);
       }

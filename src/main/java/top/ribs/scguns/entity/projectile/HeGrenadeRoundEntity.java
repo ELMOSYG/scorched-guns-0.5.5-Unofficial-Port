@@ -84,6 +84,9 @@ public class HeGrenadeRoundEntity extends ProjectileEntity {
    @Override
    protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z) {
       float exactDamage = this.getDamage();
+      if (!this.level().isClientSide()) {
+         this.setPos(x, y, z);
+      }
       this.createHeGrenadeExplosion(this, 2.5F, exactDamage);
    }
 

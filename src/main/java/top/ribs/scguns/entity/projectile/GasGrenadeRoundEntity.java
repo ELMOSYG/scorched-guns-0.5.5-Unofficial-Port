@@ -75,6 +75,9 @@ public class GasGrenadeRoundEntity extends ProjectileEntity {
 
    @Override
    protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z) {
+      if (!this.level().isClientSide()) {
+         this.setPos(x, y, z);
+      }
       this.createGasGrenadeExplosion(this, 3.0F, 6.0F);
    }
 

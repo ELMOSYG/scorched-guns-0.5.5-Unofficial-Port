@@ -72,6 +72,9 @@ public class ThrowableBeaconGrenadeEntity extends ThrowableGrenadeEntity {
                this.bounce(blockResult.getDirection());
             }
 
+            if (!this.level().isClientSide) {
+               this.setPos(blockResult.getLocation().x, blockResult.getLocation().y, blockResult.getLocation().z);
+            }
             this.remove(RemovalReason.KILLED);
             this.onDeath();
             break;
@@ -88,6 +91,9 @@ public class ThrowableBeaconGrenadeEntity extends ThrowableGrenadeEntity {
                this.setDeltaMovement(this.getDeltaMovement().multiply(0.25, 1.0, 0.25));
             }
 
+            if (!this.level().isClientSide) {
+               this.setPos(entityResult.getLocation().x, entityResult.getLocation().y, entityResult.getLocation().z);
+            }
             this.remove(RemovalReason.KILLED);
             this.onDeath();
       }

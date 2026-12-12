@@ -96,6 +96,9 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
 
                this.bounce(blockResult.getDirection());
             } else {
+               if (!this.level().isClientSide) {
+                  this.setPos(result.getLocation().x, result.getLocation().y, result.getLocation().z);
+               }
                this.remove(RemovalReason.KILLED);
                this.onDeath();
             }
@@ -112,6 +115,9 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
                this.bounce(Direction.getNearest(this.getDeltaMovement().x(), this.getDeltaMovement().y(), this.getDeltaMovement().z()).getOpposite());
                this.setDeltaMovement(this.getDeltaMovement().multiply(0.25, 1.0, 0.25));
             } else {
+               if (!this.level().isClientSide) {
+                  this.setPos(result.getLocation().x, result.getLocation().y, result.getLocation().z);
+               }
                this.remove(RemovalReason.KILLED);
                this.onDeath();
             }

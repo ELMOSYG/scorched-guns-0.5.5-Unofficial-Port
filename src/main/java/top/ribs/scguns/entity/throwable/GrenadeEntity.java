@@ -28,11 +28,17 @@ public class GrenadeEntity extends ProjectileEntity {
 
    @Override
    protected void onHitEntity(Entity entity, Vec3 hitVec, Vec3 startVec, Vec3 endVec, boolean headshot) {
+      if (!this.level().isClientSide()) {
+         this.setPos(hitVec.x, hitVec.y, hitVec.z);
+      }
       createExplosion(this, this.getDamage() / 5.0F, false);
    }
 
    @Override
    protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z) {
+      if (!this.level().isClientSide()) {
+         this.setPos(x, y, z);
+      }
       createExplosion(this, this.getDamage() / 5.0F, false);
    }
 

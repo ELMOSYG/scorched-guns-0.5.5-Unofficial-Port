@@ -94,6 +94,8 @@ public class ScampRocketEntity extends Projectile {
    protected void onHit(@NotNull HitResult pResult) {
       super.onHit(pResult);
       if (!this.level().isClientSide && !(Boolean)this.entityData.get(HAS_EXPLODED)) {
+         // On a block hit the rocket is still at its previous tick position, which reads as exploding in the air.
+         this.setPos(pResult.getLocation().x, pResult.getLocation().y, pResult.getLocation().z);
          this.explode();
       }
    }

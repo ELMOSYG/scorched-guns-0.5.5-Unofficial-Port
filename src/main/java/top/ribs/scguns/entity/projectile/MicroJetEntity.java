@@ -213,6 +213,9 @@ public class MicroJetEntity extends ProjectileEntity {
    @Override
    protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z) {
       Vec3 hitPos = new Vec3(x, y, z);
+      if (!this.level().isClientSide()) {
+         this.setPos(x, y, z);
+      }
       this.applyAreaEffects(hitPos);
       createMiniExplosion(this, 1.0F);
    }

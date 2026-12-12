@@ -77,6 +77,11 @@ public class FireGrenadeRoundEntity extends ProjectileEntity {
 
    @Override
    protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z) {
+      // The projectile is not moved to the contact point on a block hit, so its own position is still a tick
+      // behind - exploding there looked like detonating in mid air, in front of the wall it actually hit.
+      if (!this.level().isClientSide()) {
+         this.setPos(x, y, z);
+      }
       this.createFireGrenadeExplosion(this, 3.5F);
    }
 
