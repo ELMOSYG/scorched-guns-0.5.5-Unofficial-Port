@@ -108,7 +108,7 @@
   "scg2_maid_compat.config.player_faction": "Player Faction",
   "scg2_maid_compat.config.scg_extra_player_scg_extra": "SCG Extra integration: puts players and maids into their own faction \"player\", which SCG Extra faction mobs will attack.",
   "scg2_maid_compat.config.prevent_friendly_fire": "Prevent Friendly Fire",
-  "scg2_maid_compat.config.scg_extra_n": "SCG Extra integration: when mobs of the same faction shoot each other, bullets pass through allies without friendly fire\\n(player and maid projectiles are unaffected).",
+  "scg2_maid_compat.config.scg_extra_n": "SCG Extra integration: when mobs of the same faction shoot each other, bullets pass through allies without friendly fire\n(player and maid projectiles are unaffected).",
   "scg2_maid_compat.config.text_63": "Shield",
   "scg2_maid_compat.config.bullet_raises_shield": "Bullet Raises Shield",
   "scg2_maid_compat.config.sc_ai": "SC2's native AI (experimental)",
@@ -119,8 +119,8 @@
   "scg2_maid_compat.config.difficulty": "Difficulty",
   "task.scg2_maid_compat.gun_attack.condition.has_air": "Air canister has enough air (air guns only)",
   "scg2_maid_compat.config.hide_gun_hit_particles": "Hide Gun Hit Particles",
-  "scg2_maid_compat.config.hide_gun_hit_particles.tooltip": "When a maid is shot by one of this mod's guns, skip the red damage particles.\\nUseful because the particles are drawn at the bullet hit point and can hide the maid's model while she is under fire.",
+  "scg2_maid_compat.config.hide_gun_hit_particles.tooltip": "When a maid is shot by one of this mod's guns, skip the red damage particles.\nUseful because the particles are drawn at the bullet hit point and can hide the maid's model while she is under fire.",
   "scg2_maid_compat.config.hurt_range_bonus": "Range Bonus When Hurt",
-  "scg2_maid_compat.config.hurt_range_bonus.tooltip": "Extra blocks of engagement range a gunner maid gets right after being hit.\\nThe bonus widens both the target search radius and the firing range.",
+  "scg2_maid_compat.config.hurt_range_bonus.tooltip": "Extra blocks of engagement range a gunner maid gets right after being hit.\nThe bonus widens both the target search radius and the firing range.",
   "scg2_maid_compat.config.hurt_range_bonus_ticks": "Range Bonus Duration"
 }
