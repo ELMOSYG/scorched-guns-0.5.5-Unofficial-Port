@@ -899,18 +899,6 @@ public class Config {
       public final IntValue wallImpactCooldownTicks;
       public final DoubleValue wallCheckDistance;
       public final DoubleValue wallCheckSpreadDegrees;
-      /** Spear-style charge (press melee to start, four timed stages); off brings back the old sprint area charge. */
-      public final BooleanValue spearMode;
-      public final IntValue spearDelayTicks;
-      public final IntValue spearActiveTicks;
-      public final IntValue spearFatigueTicks;
-      public final IntValue spearDetachTicks;
-      public final DoubleValue spearDismountSpeed;
-      public final DoubleValue spearKnockbackSpeed;
-      public final DoubleValue spearDamageSpeed;
-      public final DoubleValue spearDamageMultiplier;
-      public final IntValue spearContactCooldownTicks;
-      public final IntValue spearHitIntervalTicks;
 
       public BayonetCharge(Builder builder) {
          super();
@@ -1000,38 +988,6 @@ public class Config {
                "of this spread either side, so 30 reproduces the original 0, 10, 20, 30 degree rays."
             )
             .defineInRange("wallCheckSpreadDegrees", 30.0, 0.0, 90.0);
-         this.spearMode = builder.comment(
-               new String[]{
-                  "If true, the charge works like the vanilla spear's charged attack: press the melee key to start it,",
-                  "then it runs through four timed stages and judges hits continuously. Pressing melee again ends it.",
-                  "Defaults below are the vanilla iron spear's numbers (Minecraft 26.4). The old sprint area charge",
-                  "comes back by turning this off."
-               }
-            )
-            .define("spear_mode", true);
-         this.spearDelayTicks = builder.comment("Stage 1 (prepare): ticks before any hit is judged - vanilla delayTicks")
-            .defineInRange("spear_delay_ticks", 12, 0, 200);
-         this.spearActiveTicks = builder.comment(
-               "Stage 2 (active), measured from the end of the prepare stage: damage, knockback and dismount can all trigger")
-            .defineInRange("spear_active_ticks", 50, 0, 1200);
-         this.spearFatigueTicks = builder.comment(
-               "Stage 3 (fatigue): damage and knockback still trigger, dismount no longer does")
-            .defineInRange("spear_fatigue_ticks", 85, 0, 1200);
-         this.spearDetachTicks = builder.comment("Stage 4 (detach): only damage can trigger; the charge ends after this stage")
-            .defineInRange("spear_detach_ticks", 90, 0, 1200);
-         this.spearDismountSpeed = builder.comment("Attacker speed (m/s) needed to knock a rider off its mount - vanilla iron spear 11.0")
-            .defineInRange("spear_dismount_speed", 11.0, 0.0, 100.0);
-         this.spearKnockbackSpeed = builder.comment("Attacker speed (m/s) needed for knockback - vanilla 5.1")
-            .defineInRange("spear_knockback_speed", 5.1, 0.0, 100.0);
-         this.spearDamageSpeed = builder.comment("Relative speed (m/s) needed for damage - vanilla 4.6")
-            .defineInRange("spear_damage_speed", 4.6, 0.0, 100.0);
-         this.spearDamageMultiplier = builder.comment(
-               "Damage = attack damage + floor(relative speed * this) - vanilla iron spear 0.95, netherite 1.2")
-            .defineInRange("spear_damage_multiplier", 0.95, 0.0, 20.0);
-         this.spearContactCooldownTicks = builder.comment("Ticks before the same target can be stabbed again by the same charge - vanilla 10")
-            .defineInRange("spear_contact_cooldown_ticks", 10, 0, 200);
-         this.spearHitIntervalTicks = builder.comment("Ticks between two hit-judging passes of a running charge")
-            .defineInRange("spear_hit_interval_ticks", 2, 1, 20);
          builder.pop();
       }
    }

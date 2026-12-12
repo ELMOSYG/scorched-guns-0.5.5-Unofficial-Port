@@ -308,13 +308,8 @@ public class ClientHandler {
          Minecraft mc = Minecraft.getInstance();
          if (mc.player != null && mc.screen == null && KeyBinds.KEY_MELEE.consumeClick()) {
             ItemStack heldItem = mc.player.getMainHandItem();
-            if (heldItem.getItem() instanceof GunItem gunItem) {
-               // The spear-style charge is triggered by a press, not held down, and it may start while the melee
-               // attack is still cooling down - the charge has its own timeline and does not touch that cooldown.
-               boolean spearCharge = MeleeAttackHandler.isSpearMode() && gunItem.hasBayonet(heldItem);
-               if (spearCharge || !MeleeAttackHandler.isMeleeOnCooldown(mc.player, heldItem)) {
-                  PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
-               }
+            if (heldItem.getItem() instanceof GunItem && !MeleeAttackHandler.isMeleeOnCooldown(mc.player, heldItem)) {
+               PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
             }
          }
       }

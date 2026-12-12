@@ -85,8 +85,6 @@ public class GunRenderingHandler {
    private int sprintCooldown;
    private float sprintIntensity;
    private float banzaiProgress;
-   /** Client-side ticks this spear charge has been held, for the four-stage charge pose. */
-   private int spearChargeTicks;
    private float banzaiImpactProgress;
    private float prevBanzaiImpactProgress;
    private float sprintToBanzaiProgress;
@@ -247,13 +245,6 @@ public class GunRenderingHandler {
       if (MeleeAttackHandler.isBanzaiCharging(Minecraft.getInstance().player)) {
          this.banzaiProgress = Mth.clamp(this.banzaiProgress + 0.3F, 0.0F, 1.0F);
          this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress + 0.2F, 0.0F, 1.0F);
-         if (MeleeAttackHandler.isSpearMode()) {
-            this.spearChargeTicks++;
-         }
-      } else if (this.spearChargeTicks != 0 || !MeleeAttackHandler.isSpearMode()) {
-         this.spearChargeTicks = 0;
-         this.banzaiProgress = Mth.clamp(this.banzaiProgress - 0.3F, 0.0F, 1.0F);
-         this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress - 0.2F, 0.0F, 1.0F);
       } else {
          this.banzaiProgress = Mth.clamp(this.banzaiProgress - 0.3F, 0.0F, 1.0F);
          this.sprintToBanzaiProgress = Mth.clamp(this.sprintToBanzaiProgress - 0.2F, 0.0F, 1.0F);
@@ -328,47 +319,15 @@ public class GunRenderingHandler {
    }
 
    private void applyBanzaiTransforms(PoseStack poseStack, float partialTicks) {
-      if (MeleeAttackHandler.isSpearMode() && this.spearChargeTicks > 0) {
-         this.applySpearChargeTransforms(poseStack, (float) this.spearChargeTicks + partialTicks);
-      } else {
-         float sprintToBanzai = Mth.lerp(partialTicks, this.prevSprintToBanzaiProgress, this.sprintToBanzaiProgress);
-         if (sprintToBanzai > 0.0F) {
-            poseStack.translate(0.0, -0.1 * (double)sprintToBanzai, 0.2 * (double)sprintToBanzai);
-            poseStack.mulPose(Axis.XP.rotationDegrees(10.0F * sprintToBanzai));
-         }
+      float sprintToBanzai = Mth.lerp(partialTicks, this.prevSprintToBanzaiProgress, this.sprintToBanzaiProgress);
+      if (sprintToBanzai > 0.0F) {
+         poseStack.translate(0.0, -0.1 * (double)sprintToBanzai, 0.2 * (double)sprintToBanzai);
+         poseStack.mulPose(Axis.XP.rotationDegrees(10.0F * sprintToBanzai));
       }
 
       float impactProgress = Mth.lerp(partialTicks, this.prevBanzaiImpactProgress, this.banzaiImpactProgress);
       if (impactProgress > 0.0F) {
          poseStack.translate(0.0, 0.0, 0.1 * (double)impactProgress);
-      }
-   }
-
-   /**
-    * First-person cue for the spear charge. Deliberately restrained: the vanilla spear's own gesture is mostly a
-    * raise to level, a small sway and a drop, and the old banzai-scale rotations looked like the sprint charge the
-    * spear mechanic replaced. Stage bookkeeping still comes from bayonet_charge so the cue matches the hit windows.
-    */
-   private void applySpearChargeTransforms(PoseStack poseStack, float elapsed) {
-      Config.BayonetCharge cfg = Config.COMMON.bayonetCharge;
-      int delay = (Integer) cfg.spearDelayTicks.get();
-      int active = (Integer) cfg.spearActiveTicks.get();
-      int fatigue = (Integer) cfg.spearFatigueTicks.get();
-
-      float raise = Mth.clamp(elapsed / (float) Math.max(1, delay), 0.0F, 1.0F);
-      float sway = Mth.sin(elapsed * 0.55F) * 0.004F;
-      poseStack.translate(0.0, (-0.02F + sway) * raise, 0.04F * raise);
-      poseStack.mulPose(Axis.XP.rotationDegrees(6.0F * raise));
-
-      float afterDelay = elapsed - (float) delay;
-      if (afterDelay <= 0.0F) {
-         return;
-      }
-
-      if (afterDelay <= (float) (active + fatigue)) {
-         // Fatigue stage adds a small tremble; the sway above is already running for the whole charge.
-         float tremble = Mth.sin(elapsed * 1.6F) * 0.004F;
-         poseStack.translate(0.0, tremble, 0.0);
       }
    }
 

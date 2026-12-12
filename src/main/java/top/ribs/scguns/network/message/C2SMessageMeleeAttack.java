@@ -41,13 +41,12 @@ public class C2SMessageMeleeAttack {
          ServerPlayer player = context.getPlayer().map(p -> (ServerPlayer) p).orElse(null);
          if (player != null && !player.isSpectator()) {
             if (MeleeAttackHandler.isBanzaiCharging(player)) {
-               // Releasing the melee key ends a spear-style charge with a lunge; the old area charge is simply stopped.
-               MeleeAttackHandler.releaseBanzai(player);
+               MeleeAttackHandler.stopBanzai(player);
             } else if (!MeleeAttackHandler.isBanzaiEnabled()) {
                // The charge is switched off (HANDOFF section 82.32). A press with a bayonet fitted is then an
                // ordinary bayonet stab, not a dead key, and any charge still running is stopped above.
                this.handleNormalMeleeAttack(player);
-            } else if (MeleeAttackHandler.isSpearMode() || player.isSprinting() || !MeleeAttackHandler.isSprintRequiredToStart()) {
+            } else if (player.isSprinting() || !MeleeAttackHandler.isSprintRequiredToStart()) {
                ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
                if (!(heldItem.getItem() instanceof GunItem gunItem)) {
                   return;
