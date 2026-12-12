@@ -25,9 +25,10 @@ Changed
 - Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
   join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
   two systems filling the same hand made a guard visibly swap weapons right after spawning.
-- Explosive rounds no longer destroy dropped items on the ground: rockets, HE, fire, gas and bouncing grenade blasts
-  hurt living entities only, while items are merely pushed away. The custom explosion loops damaged every entity in
-  the box, item entities included.
+- Explosive rounds now only affect living entities: rockets, HE, fire, gas and bouncing grenade blasts no longer
+  destroy dropped items, experience orbs or non-living modded entities such as the maid mod's power points - those
+  are only pushed away. The custom explosion loops used to damage every entity in the box, and the shrapnel rays did
+  not filter their targets either.
 - Fixed explosive rounds detonating in mid air when they hit a block: rockets, HE, fire, gas, micro jets and
   grenades now go off at the contact point instead of short of the wall. The thrown explosives were moved to their
   contact point on hit as well. Only the entity hit path had been fixed before; the block hit path was missed.

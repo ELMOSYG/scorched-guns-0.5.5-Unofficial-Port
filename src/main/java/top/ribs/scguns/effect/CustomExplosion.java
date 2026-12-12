@@ -73,7 +73,9 @@ public abstract class CustomExplosion extends Explosion {
          Vec3 vec3 = new Vec3(this.x, this.y, this.z);
 
          for (Entity entity : list) {
-            if (!(entity instanceof ItemEntity) && !entity.ignoreExplosion(this)) {
+            // Vanilla explosions damage living entities only. The copy in 1.20.1 ran for every entity, which
+            // destroyed experience orbs and modded pickups (the maid mod's power points) that sat in the blast.
+            if (entity instanceof LivingEntity && !entity.ignoreExplosion(this)) {
                double d12 = Math.sqrt(entity.distanceToSqr(vec3)) / (double)f2;
                if (d12 <= 1.0) {
                   double d5 = entity.getX() - this.x;

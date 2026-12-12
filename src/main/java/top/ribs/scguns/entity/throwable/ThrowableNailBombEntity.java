@@ -169,7 +169,7 @@ public class ThrowableNailBombEntity extends ThrowableGrenadeEntity {
 
    private static List<Entity> findEntitiesAlongRay(Level world, Entity source, Vec3 start, Vec3 end) {
       AABB searchBox = new AABB(start, end).inflate(1.0);
-      return world.getEntities(source, searchBox, entity -> entity != null && entity.isPickable() && !entity.isSpectator() && isValidShrapnelTarget(entity, source));
+      return world.getEntities(source, searchBox, entity -> entity instanceof LivingEntity && entity.isPickable() && !entity.isSpectator() && isValidShrapnelTarget(entity, source));
    }
 
    private static boolean isValidShrapnelTarget(Entity entity, Entity source) {

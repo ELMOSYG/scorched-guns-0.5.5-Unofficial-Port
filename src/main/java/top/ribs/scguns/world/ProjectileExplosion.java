@@ -150,7 +150,7 @@ public abstract class ProjectileExplosion extends Explosion {
                // Vanilla explosions damage living entities only; dropped items get knocked around, never destroyed.
                // This loop copies the 1.20.1 body, where hurt() ran for every entity in the box - so an item lying
                // next to the impact vanished when the blaster was fired at the ground.
-               if (!(entity instanceof net.minecraft.world.entity.item.ItemEntity)) {
+               if (entity instanceof LivingEntity) {
                   entity.hurt(this.damageSource, (float)((int)((damage * damage + damage) / 2.0 * 7.0 * (double)radius + 1.0)));
                }
                double blastDamage = damage;

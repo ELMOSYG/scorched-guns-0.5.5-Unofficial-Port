@@ -210,7 +210,7 @@ public class ShatterRoundProjectileEntity extends ProjectileEntity {
       AABB searchBox = new AABB(start, end).inflate(1.0);
       return this.level()
          .getEntities(
-            this, searchBox, entity -> entity != null && entity.isPickable() && !entity.isSpectator() && entity != this.shooter && entity.getId() != this.shooterId
+            this, searchBox, entity -> entity instanceof LivingEntity && entity.isPickable() && !entity.isSpectator() && entity != this.shooter && entity.getId() != this.shooterId
          );
    }
 
