@@ -294,3 +294,27 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 需要旧行为（每个被标记的怪都发枪/换甲）的整合包可以在配置的持枪生物段打开“允许替换已有武器 / 允许替换已有护甲”。
 仍存在的缺口：如果某些怪出生时主手为空但确实带着别的 mod 的重要装备逻辑（例如靠 NBT 记录的武器），目前没有逐
 生物白名单，只能靠数据包把该生物移出 `gunner_mobs.json` 或继续用配置关掉替换。
+
+## 贯穿弹的穿透在飞行途中接近无限
+
+**机制**：`collateral`（⇒ 贯穿弹）等级大于 0 时，`ProjectileEntity.tick` 走 `findEntitiesOnPath`
+（⇒ `ProjectileEntity:534-541` ✓）收集这一 tick 线段上的**全部**实体并逐个调用 `onHit`；
+`onHit` 的删除条件（⇒ `ProjectileEntity:958-962` ✓）在贯穿等级 > 0 时不删除射弹，⇒ 射弹继续飞行，
+下一 tick 再扫一遍路径上的实体。⇒ 结果：只要没撞到方块，⇒ 射弹在整段飞行过程中对路径上的每个实体都生效，
+⇒ 等于“⇒ 飞行途中无限穿透” ✓
+
+- 每次命中还会把目标 `invulnerableTime` 置 0（⇒ `ProjectileEntity:964` ✓），⇒ 同一目标可在连续 tick 被多次命中 ✓
+- 部分特殊弹种另有自己的预算（⇒ `OsborneSlugProjectileEntity` 的 `remainingPenetrations = 3 + collateralLevel` ✓；
+  ⇒ `BlazeRodProjectileEntity` 的 `remainingPenetrations = 2` ✓），⇒ 但普通枪械的贯穿弹没有这个上限 ✓
+- 击退、⇒ 伤害均按原值结算，⇒ 没有按穿透次数衰减 ✓（⇒ 少数弹种自带 0.2~0.75 的穿透伤害系数 ✓）
+
+**影响**：⇒ 贯穿弹在怪群/⇒ 狭窄走廊里远强于其它弹种，⇒ 一枪可以清掉一条直线；⇒ 玩家反馈“⇒ 可能过于超模” ✓
+
+**可能的方向**（⇒ 未排期 ✓）：
+
+1. 给普通射弹加穿透预算：⇒ `1 + level` 次，⇒ 用完即删除；⇒ 与 `OsborneSlug` / `BlazeRod` 对齐 ✓
+2. 每穿透一个实体按比例衰减伤害（⇒ 例如 ×0.6 ✓），⇒ 保留“⇒ 打穿一排 ✓”的手感但削弱滚雪球 ✓
+3. 同一实体只命中一次（⇒ 记录已命中 UUID ✓），⇒ 避免连续 tick 重复结算 ✓
+4. 加配置开关（⇒ 次数 / → 衰减 / → 是否允许贯穿 ✓），⇒ 交给整合包调整 ✓
+
+**状态**：⇒ 2026-12-12 记录，⇒ 未实现；⇒ 需要先对照上游 0.5.5 确认这是移植行为还是本端口引入的差异 ✓
