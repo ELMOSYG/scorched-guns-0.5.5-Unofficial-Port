@@ -96,6 +96,9 @@ public class MeleeAttackHandler {
     * other player's item, decided the charge was over and cleared the wrong player's synced BANZAI key.</p>
     */
    private static final java.util.Map<java.util.UUID, ItemStack> BANZAI_ACTIVE_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
+   /** Per-charging-player, per-target time of the last charge hit: the damage interval is per creature. */
+   private static final java.util.Map<java.util.UUID, java.util.Map<Integer, Long>> CHARGE_REHIT_TIMES =
+      new java.util.concurrent.ConcurrentHashMap<>();
 
    /** The bayonet charge's own options - every number this mechanic uses lives in that section. */
    private static Config.BayonetCharge charge() {
@@ -218,6 +221,7 @@ public class MeleeAttackHandler {
       if (player != null) {
          player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
          BANZAI_ACTIVE_ITEMS.remove(player.getUUID());
+         CHARGE_REHIT_TIMES.remove(player.getUUID());
          ModSyncedDataKeys.BANZAI.setValue(player, false);
       }
       if (banzaiPlayer == player) {
@@ -361,11 +365,10 @@ public class MeleeAttackHandler {
          return;
       }
 
-      playerData.putLong(BANZAI_DAMAGE_COOLDOWN_TAG, currentTime + (long)charge().damageIntervalTicks.get());
       DamageSource damageSource = player.serverLevel().damageSources().playerAttack(player);
 
       for (LivingEntity target : targets) {
-         if (target == player || !target.isAlive()) {
+         if (target == player || !target.isAlive() || !canHitTarget(player, target, currentTime)) {
             continue;
          }
 
@@ -380,6 +383,7 @@ public class MeleeAttackHandler {
             applyKnockback(player, target, heldItem);
             applySpecialEnchantmentsFromBayonet(heldItem, target, player, gunItem);
             triggerBanzaiImpactIfNecessary(player, heldItem);
+            recordHit(player, target, currentTime);
          }
       }
    }
@@ -603,15 +607,15 @@ public class MeleeAttackHandler {
                playerData.putLong(KNOCKBACK_GRACE_TAG, currentTime + (long)charge().knockbackGraceTicks.get());
             } else if (!inGracePeriod && !keepCharging(player, playerData, currentTime)) {
                stopBanzai(player);
-            } else if (!playerData.contains(BANZAI_DAMAGE_COOLDOWN_TAG) || currentTime >= playerData.getLong(BANZAI_DAMAGE_COOLDOWN_TAG)) {
+            } else {
                // Two mechanics share this charge (HANDOFF sections 82.33 and 82.34). The original area sweep
                // is what ships, and it stays the default; singleTargetStab switches to the one target thrust,
                // which deals the gun's own melee damage, throws the player back and can execute a weakened
                // hostile mob.
                if (isSingleTargetStab()) {
                   LivingEntity target = findChargeTarget(player);
-                  if (target != null) {
-                     playerData.putLong(BANZAI_DAMAGE_COOLDOWN_TAG, currentTime + (long)charge().damageIntervalTicks.get());
+                  if (target != null && canHitTarget(player, target, currentTime)) {
+                     recordHit(player, target, currentTime);
                      stabWithBayonet(player, target);
                   }
                } else {
@@ -892,6 +896,24 @@ public class MeleeAttackHandler {
     * Targets inside a cone in front of the player's view: within {@code radius}, and within
     * {@code bayonetCharge.hitAngleDegrees} split either side of the look direction.
     */
+   /** Whether this target is off its own damage-interval cooldown for this charging player. */
+   private static boolean canHitTarget(ServerPlayer player, LivingEntity target, long currentTime) {
+      java.util.Map<Integer, Long> hits = CHARGE_REHIT_TIMES.get(player.getUUID());
+      if (hits == null) {
+         return true;
+      }
+
+      Long last = hits.get(target.getId());
+      return last == null || currentTime - last >= (long) (Integer) charge().damageIntervalTicks.get();
+   }
+
+   /** Starts this target's own damage-interval cooldown. */
+   private static void recordHit(ServerPlayer player, LivingEntity target, long currentTime) {
+      CHARGE_REHIT_TIMES
+         .computeIfAbsent(player.getUUID(), key -> new java.util.concurrent.ConcurrentHashMap<>())
+         .put(target.getId(), currentTime);
+   }
+
    private static List<LivingEntity> findTargetsInCone(Player player, double radius) {
       Vec3 look = player.getLookAngle().normalize();
       double halfAngle = Math.toRadians((Double) charge().hitAngleDegrees.get() * 0.5);

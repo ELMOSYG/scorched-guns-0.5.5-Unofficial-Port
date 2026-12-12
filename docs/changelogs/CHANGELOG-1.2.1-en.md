@@ -13,6 +13,8 @@ Changed
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
 - The bayonet charge now hits inside a 75 degree cone in front of the player's view (configurable), and its damage
   interval default went from 25 to 15 ticks.
+- The charge's damage interval is now tracked per hit creature: one target can be judged once per
+  `damageIntervalTicks` (15 by default), while a target that just entered the cone can be hit right away.
 - Charge damage now scales with the relative speed toward the target: charging into a mob that runs at the player hits
   harder than one fleeing the same way. The three existing bayonet speed factors still apply.
 - Fixed loot from bayonet kills showing up half a second to a second late: the charge's per-tick pass now runs on the
