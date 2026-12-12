@@ -372,11 +372,11 @@ public class MeleeAttackHandler {
             continue;
          }
 
-         // Base damage is the ordinary melee sum (player attack + gun melee + bayonet enchantment + additional)
-         // with a flat 2 shaved off, so the charge is not a straight upgrade of a normal stab. The speed term then
-         // multiplies that base: relative speed means a mob running into the charge eats more than one fleeing.
-         float chargeBase = meleeDamageOf(player, heldItem, gunItem, target) - 2.0F;
-         float attackDamage = Math.max(0.0F, chargeBase) * getBanzaiDamageMultiplier(player, heldItem, target);
+         // Base damage is the ordinary melee sum (player attack + gun melee + bayonet enchantment + additional).
+         // The speed term then multiplies that base: relative speed means a mob running into the charge eats more
+         // than one fleeing the same way.
+         float attackDamage = meleeDamageOf(player, heldItem, gunItem, target)
+            * getBanzaiDamageMultiplier(player, heldItem, target);
          attackDamage = (float)((double)Math.round((double)attackDamage * 100.0) / 100.0);
          if (target.hurt(damageSource, attackDamage)) {
             spawnSuccessfulHitParticles(player, target);
