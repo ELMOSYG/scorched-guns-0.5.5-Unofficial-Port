@@ -13,9 +13,11 @@ Changed
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
 - Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for
   5 seconds (both values configurable).
-- The bayonet charge works like the vanilla spear now: press melee to start it, then it runs through four timed
-  stages (prepare, active, fatigue, detach) judging damage, knockback and dismounts by relative speed. Pressing
-  melee again ends it, and the old sprint charge comes back with a config switch.
+- The bayonet charge works like the vanilla spear now, with the numbers of Minecraft 26.4's iron spear: press melee
+  to start it and it runs through four timed stages. Damage is attack damage + floor(relative speed * 0.95), damage
+  starts at 4.6 m/s relative speed, knockback at 5.1 m/s attacker speed, and a rider is knocked off at 11 m/s while
+  still in the active stage. One charge can stab the same target once per 10 ticks. Pressing melee again ends it, and
+  the old sprint charge comes back with a config switch.
 
 Notes
 

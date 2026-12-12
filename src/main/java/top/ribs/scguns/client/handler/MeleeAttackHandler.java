@@ -98,8 +98,8 @@ public class MeleeAttackHandler {
     * other player's item, decided the charge was over and cleared the wrong player's synced BANZAI key.</p>
     */
    private static final java.util.Map<java.util.UUID, ItemStack> BANZAI_ACTIVE_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
-   /** Targets a charging player has already hit; they must leave the reach once before being hit again. */
-   private static final java.util.Map<java.util.UUID, java.util.Set<Integer>> SPEAR_HIT_WAITING =
+   /** Per-target time of the last charge stab, so one charge cannot stab the same target more often than the vanilla 10 ticks. */
+   private static final java.util.Map<java.util.UUID, java.util.Map<Integer, Long>> SPEAR_STAB_TIMES =
       new java.util.concurrent.ConcurrentHashMap<>();
 
    /** The bayonet charge's own options - every number this mechanic uses lives in that section. */
@@ -232,7 +232,7 @@ public class MeleeAttackHandler {
          player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
          player.getPersistentData().remove(SPEAR_CHARGE_START_TAG);
          BANZAI_ACTIVE_ITEMS.remove(player.getUUID());
-         SPEAR_HIT_WAITING.remove(player.getUUID());
+         SPEAR_STAB_TIMES.remove(player.getUUID());
          ModSyncedDataKeys.BANZAI.setValue(player, false);
       }
       if (banzaiPlayer == player) {
@@ -602,7 +602,14 @@ public class MeleeAttackHandler {
       }
    }
 
-   /** Per-tick work of a spear charge: wall impact, stage clock, and the periodic hit pass. */
+   /** Speed of an entity as the vanilla spear reads it: blocks per tick, times 20, from the root vehicle if riding. */
+   private static Vec3 spearMotion(net.minecraft.world.entity.Entity entity) {
+      net.minecraft.world.entity.Entity source = !(entity instanceof Player) && entity.isPassenger()
+         ? entity.getRootVehicle() : entity;
+      return source.getDeltaMovement().scale(20.0);
+   }
+
+   /** Per-tick work of a spear charge: wall impact, forward push, stage clock, and the periodic hit pass. */
    private static void handleSpearChargeTick(ServerPlayer player, CompoundTag playerData, long currentTime, ItemStack heldItem) {
       if (isWallImpactEnabled() && checkForWallCollision(player)) {
          knockPlayerBack(player);
@@ -614,37 +621,44 @@ public class MeleeAttackHandler {
 
       long startedAt = playerData.getLong(SPEAR_CHARGE_START_TAG);
       int elapsed = (int) (currentTime - startedAt);
-      int prepare = (Integer) charge().spearPrepareTicks.get();
-      int active = (Integer) charge().spearActiveTicks.get();
-      int fatigue = (Integer) charge().spearFatigueTicks.get();
-      int detach = (Integer) charge().spearDetachTicks.get();
-      int total = prepare + active + fatigue + detach;
-      if (elapsed >= total) {
+      int delay = (Integer) charge().spearDelayTicks.get();
+      if (elapsed >= delay
+         && elapsed - delay >= (Integer) charge().spearActiveTicks.get()
+            + (Integer) charge().spearFatigueTicks.get()
+            + (Integer) charge().spearDetachTicks.get()) {
          stopBanzai(player);
          return;
       }
 
-      if (elapsed < prepare) {
+      if (elapsed < delay) {
          return;   // stage 1, prepare: no hit is judged yet
       }
 
-      int stage = elapsed < prepare + active ? 1 : elapsed < prepare + active + fatigue ? 2 : 3;
+      // Vanilla kinetic weapons carry the player forward for the whole charge.
+      double forward = (Double) charge().spearForwardMovement.get();
+      if (forward > 0.0) {
+         Vec3 look = player.getLookAngle();
+         player.setDeltaMovement(look.x * forward, player.getDeltaMovement().y, look.z * forward);
+         player.hurtMarked = true;
+      }
+
       if (elapsed % (Integer) charge().spearHitIntervalTicks.get() != 0) {
          return;
       }
 
-      performSpearHitPass(player, heldItem, stage);
+      performSpearHitPass(player, heldItem, elapsed - delay);
    }
 
    /**
-    * One hit-judging pass of a spear charge (stages 2 to 4).
+    * One hit-judging pass of a spear charge, following the vanilla kinetic weapon's shape.
     *
-    * <p>Speed is the component of the relative velocity along the player's view direction, in metres per second:
-    * {@code (attackerMotion - targetMotion) . look * 20}. Stage 2 can damage, knock back and dismount; stage 3
-    * (fatigue) only damages and knocks back; stage 4 (detach) only damages. A target already hit keeps its
-    * immunity until it leaves the reach once, so one charge cannot tick the same mob to death.</p>
+    * <p>Speed is measured along the player's view direction in metres per second. Damage needs a relative speed of
+    * {@code spear_damage_speed}; knockback needs an attacker speed of {@code spear_knockback_speed} inside the
+    * active + fatigue window; dismount needs {@code spear_dismount_speed} inside the active window only. Damage is
+    * {@code attack damage + floor(throughSpeed * spear_damage_multiplier)}, and a target cannot be re-stabbed by
+    * the same charge until {@code spear_contact_cooldown_ticks} have passed.</p>
     */
-   private static void performSpearHitPass(ServerPlayer player, ItemStack heldItem, int stage) {
+   private static void performSpearHitPass(ServerPlayer player, ItemStack heldItem, int sinceDelay) {
       if (!(heldItem.getItem() instanceof GunItem)) {
          return;
       }
@@ -652,58 +666,63 @@ public class MeleeAttackHandler {
       Vec3 look = player.getLookAngle().normalize();
       Vec3 eye = player.getEyePosition();
       double reach = (Double) charge().hitRadius.get();
-      double attackerSpeed = player.getDeltaMovement().length() * 20.0;
-      double damageThreshold = (Double) charge().spearDamageThreshold.get();
-      double knockbackThreshold = (Double) charge().spearKnockbackThreshold.get();
-      double dismountThreshold = (Double) charge().spearDismountThreshold.get();
-      double damageMultiplier = (Double) charge().spearDamageMultiplier.get();
-      float knockback = charge().spearKnockbackStrength.get().floatValue();
+      Vec3 attackerMotion = spearMotion(player);
+      double viewSpeed = look.dot(attackerMotion);
+      int active = (Integer) charge().spearActiveTicks.get();
+      int fatigue = (Integer) charge().spearFatigueTicks.get();
+      boolean canDismountStage = sinceDelay <= active;
+      boolean canKnockbackStage = sinceDelay <= active + fatigue;
+      double dismountSpeed = (Double) charge().spearDismountSpeed.get();
+      double knockbackSpeed = (Double) charge().spearKnockbackSpeed.get();
+      double damageSpeed = (Double) charge().spearDamageSpeed.get();
+      double multiplier = (Double) charge().spearDamageMultiplier.get();
+      int contactCooldown = (Integer) charge().spearContactCooldownTicks.get();
+      long now = player.level().getGameTime();
+      float baseAttack = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
       DamageSource damageSource = player.serverLevel().damageSources().playerAttack(player);
-      java.util.Set<Integer> waiting =
-         SPEAR_HIT_WAITING.computeIfAbsent(player.getUUID(), key -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+      java.util.Map<Integer, Long> stabTimes =
+         SPEAR_STAB_TIMES.computeIfAbsent(player.getUUID(), key -> new java.util.concurrent.ConcurrentHashMap<>());
 
       boolean hitAnything = false;
       for (LivingEntity target : findTargetsInArea(player, reach)) {
          Vec3 towards = target.position().add(0.0, (double) target.getBbHeight() * 0.5, 0.0).subtract(eye);
-         boolean inFront = towards.dot(look) > 0.0
-            && towards.length() <= reach + (double) target.getBbWidth() * 0.5;
-         int targetId = target.getId();
-
-         if (!inFront) {
-            waiting.remove(targetId);   // left the reach, so a later pass may hit it again
+         if (towards.dot(look) <= 0.0 || towards.length() > reach + (double) target.getBbWidth() * 0.5) {
             continue;
          }
 
-         if (waiting.contains(targetId)) {
+         Long lastStab = stabTimes.get(target.getId());
+         if (lastStab != null && now - lastStab < (long) contactCooldown) {
             continue;
          }
 
-         boolean success = false;
-         double relativeSpeed = player.getDeltaMovement().subtract(target.getDeltaMovement()).dot(look) * 20.0;
-         if (relativeSpeed > damageThreshold) {
-            float damage = (float) (relativeSpeed * damageMultiplier);
-            if (target.hurt(damageSource, damage)) {
-               success = true;
-            }
+         Vec3 hitMotion = spearMotion(target).scale(1.0);
+         double throughSpeed = Math.max(0.0, viewSpeed - hitMotion.dot(look));
+         boolean canDamage = throughSpeed >= damageSpeed;
+         boolean canKnockback = canKnockbackStage && viewSpeed >= knockbackSpeed;
+         boolean canDismount = canDismountStage && viewSpeed >= dismountSpeed && target.getVehicle() != null;
+         if (!canDamage && !canKnockback && !canDismount) {
+            continue;
          }
 
-         if (stage <= 2 && attackerSpeed > knockbackThreshold) {
-            target.knockback((double) knockback, -look.x, -look.z);
-            success = true;
+         if (canDamage) {
+            float damage = baseAttack + (float) Math.floor(throughSpeed * multiplier);
+            target.hurt(damageSource, damage);
          }
 
-         if (stage <= 1 && attackerSpeed > dismountThreshold && target.getVehicle() != null) {
+         if (canKnockback) {
+            target.knockback(0.7, -look.x, -look.z);
+         }
+
+         if (canDismount) {
             target.stopRiding();
-            success = true;
          }
 
-         if (success) {
-            waiting.add(targetId);
-            hitAnything = true;
-         }
+         stabTimes.put(target.getId(), now);
+         hitAnything = true;
       }
 
       if (hitAnything) {
+         player.level().broadcastEntityEvent(player, (byte) 2);
          triggerBanzaiImpactIfNecessary(player, heldItem);
       }
    }
