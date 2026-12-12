@@ -1050,7 +1050,7 @@ public class Config {
                   "appearing on the ground rather than spattering off the target."
                }
             )
-            .defineInRange("bloodParticleCount", 6, 1, 64);
+            .defineInRange("bloodParticleCount", 12, 1, 64);
             this.bloodParticleMax = builder.comment(
                   new String[]{
                      "Upper limit on blood droplets from a single hit when damage-scaled blood is active.",
@@ -1058,15 +1058,16 @@ public class Config {
                      "so this caps what one big hit can throw and keeps it from turning into a lag spike."
                   }
                )
-               .defineInRange("bloodParticleMax", 32, 1, 256);
+               .defineInRange("bloodParticleMax", 50, 1, 256);
          this.bloodParticleBudgetPerTick = builder.comment(
                new String[]{
                   "How many blood droplets the client may spawn in a single tick, counting every hit of that tick.",
                   "A piercing round that hits five mobs at once used to throw five full bursts in one tick, which",
-                  "is what showed up as a particle-engine stall. A single hit is unaffected; 0 removes the cap."
+                  "is what showed up as a particle-engine stall. The per-hit count and cap are unchanged; this only",
+                  "limits the sum. 0 removes the cap."
                }
             )
-            .defineInRange("bloodParticleBudgetPerTick", 24, 0, 256);
+            .defineInRange("bloodParticleBudgetPerTick", 250, 0, 1024);
          this.bloodParticleSpread = builder.comment("Radius in blocks the droplets are scattered over when they spawn")
             .defineInRange("bloodParticleSpread", 0.15, 0.0, 1.0);
          this.bloodParticleSpeed = builder.comment(
