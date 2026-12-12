@@ -802,6 +802,10 @@ public class Config {
       public final DoubleValue eliteChance;
       public final DoubleValue mobGunMinDurability;
       public final DoubleValue mobGunMaxDurability;
+      /** Off by default: a gunner only takes the gun when its hand is empty. */
+      public final BooleanValue replaceExistingWeapons;
+      /** Off by default: a gunner only gets armour in slots that are empty. */
+      public final BooleanValue replaceExistingArmor;
 
       public GunnerMobs(Builder builder) {
          super();
@@ -833,6 +837,24 @@ public class Config {
             .defineInRange("mobGunMinDurability", 0.2, 0.0, 1.0);
          this.mobGunMaxDurability = builder.comment("The fraction a spawned gunner's gun has left, at maximum")
             .defineInRange("mobGunMaxDurability", 0.6, 0.0, 1.0);
+         this.replaceExistingWeapons = builder.comment(
+               new String[]{
+                  "If false, a gunner only receives a gun when its main hand is empty.",
+                  "This is the default because the old behaviour handed a gun to every tagged mob regardless of what it",
+                  "was holding, so another mod's structure mob - a vindicator with a quest sword in a mage tower, for",
+                  "example - lost its own weapon to a gun. Leaving it false also keeps gunner counts, and the difficulty",
+                  "that comes with them, closer to vanilla.",
+                  "Turn it on for the old 'every gunner gets a gun' behaviour."
+               }
+            )
+            .define("replaceExistingWeapons", false);
+         this.replaceExistingArmor = builder.comment(
+               new String[]{
+                  "If false, a gunner only receives armour in slots that are empty, so it never overwrites the armour",
+                  "another mod gave the mob. Turn it on to let gunner armour replace existing pieces."
+               }
+            )
+            .define("replaceExistingArmor", false);
          builder.pop();
       }
    }

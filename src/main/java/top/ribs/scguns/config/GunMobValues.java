@@ -9,6 +9,10 @@ public class GunMobValues {
    public static boolean scaleToDifficulty = true;
    public static boolean elitesEnabled = true;
    public static double eliteChance = 0.15;
+   /** When false (default) a gunner only takes a gun if its main hand is empty. */
+   public static boolean replaceExistingWeapons = false;
+   /** When false (default) a gunner only fills empty armour slots. */
+   public static boolean replaceExistingArmor = false;
 
    public GunMobValues() {
       super();
@@ -20,6 +24,8 @@ public class GunMobValues {
       scaleToDifficulty = (Boolean)Config.COMMON.gunnerMobs.scaleToDifficulty.get();
       elitesEnabled = (Boolean)Config.COMMON.gunnerMobs.eliteSpawning.get();
       eliteChance = (Double)Config.COMMON.gunnerMobs.eliteChance.get();
+      replaceExistingWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceExistingWeapons.get();
+      replaceExistingArmor = (Boolean)Config.COMMON.gunnerMobs.replaceExistingArmor.get();
    }
 
    public static double getGunnerSpawnChance(Difficulty difficulty) {

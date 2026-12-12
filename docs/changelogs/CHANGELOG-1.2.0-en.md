@@ -22,6 +22,10 @@ Changed
 - The maid compat's config screen was regrouped: reload, target handling and shield entries were folded into the
   Combat category and no longer get their own sections. Search radius, integrations and the native AI keep their
   own categories.
+- Gunners now only receive a gun when their main hand is empty, and only fill empty armour slots. Two new options
+  ("allow replacing existing weapons" and "allow replacing existing armour") restore the old behaviour. This stops
+  another mod's structure mob from losing its own weapon to a gun, for example a mage tower vindicator that should
+  keep its own blade.
 
 Notes
 

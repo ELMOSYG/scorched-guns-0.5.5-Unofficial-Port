@@ -132,10 +132,15 @@ public class GunnerMobSpawner {
             ItemStack heldItem = mob.getMainHandItem();
             if (GunMobValues.enabled) {
                if (mob.getTags().contains("MobGunner") && !(heldItem.getItem() instanceof GunItem)) {
-                  if (mob.getTags().contains("ThematicGunner")) {
-                     equipThematicGun(mob);
-                  } else if (mob.getTags().contains("ProgressionGunner")) {
-                     equipProgressionGun(mob);
+                  // By default only an empty hand receives a gun. The old rule ignored what the mob already held,
+                  // so another mod's structure mob (a mage tower vindicator with its own blade, for example) lost
+                  // that weapon to a gun. Keeping the default also keeps gunner counts close to vanilla.
+                  if (GunMobValues.replaceExistingWeapons || heldItem.isEmpty()) {
+                     if (mob.getTags().contains("ThematicGunner")) {
+                        equipThematicGun(mob);
+                     } else if (mob.getTags().contains("ProgressionGunner")) {
+                        equipProgressionGun(mob);
+                     }
                   }
                }
 
@@ -185,7 +190,7 @@ public class GunnerMobSpawner {
                   case "feet" -> EquipmentSlot.FEET;
                   default -> null;
                };
-               if (slot != null) {
+               if (slot != null && (GunMobValues.replaceExistingArmor || mob.getItemBySlot(slot).isEmpty())) {
                   mob.setItemSlot(slot, new ItemStack(armorPiece.item()));
                }
             }
@@ -207,7 +212,8 @@ public class GunnerMobSpawner {
 
          ItemStack modifiedGun = createModifiedGun(mob, gun);
          GunCurseUtil.applyCurseIfRoll(modifiedGun, mob.getRandom());
-                  if (!(mob.getMainHandItem().getItem() instanceof GunItem)) {
+                  if (!(mob.getMainHandItem().getItem() instanceof GunItem)
+            && (GunMobValues.replaceExistingWeapons || mob.getMainHandItem().isEmpty())) {
             mob.setItemSlot(EquipmentSlot.MAINHAND, modifiedGun);
          }
          extendFollowRange(mob);
@@ -283,7 +289,7 @@ public class GunnerMobSpawner {
                            case "feet" -> EquipmentSlot.FEET;
                            default -> null;
                         };
-                        if (slot != null) {
+                        if (slot != null && (GunMobValues.replaceExistingArmor || mob.getItemBySlot(slot).isEmpty())) {
                            mob.setItemSlot(slot, new ItemStack(armorPiece.item()));
                         }
                      }
@@ -305,7 +311,8 @@ public class GunnerMobSpawner {
 
                ItemStack modifiedGun = createModifiedGun(mob, gun);
                GunCurseUtil.applyCurseIfRoll(modifiedGun, mob.getRandom());
-                        if (!(mob.getMainHandItem().getItem() instanceof GunItem)) {
+                        if (!(mob.getMainHandItem().getItem() instanceof GunItem)
+            && (GunMobValues.replaceExistingWeapons || mob.getMainHandItem().isEmpty())) {
             mob.setItemSlot(EquipmentSlot.MAINHAND, modifiedGun);
          }
                extendFollowRange(mob);
