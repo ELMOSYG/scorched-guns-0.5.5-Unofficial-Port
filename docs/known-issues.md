@@ -268,3 +268,27 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 ## 待做提案
 
 警卫换弹时后撤、试炼大厅战利品注入这两条还没实现，方案与注意事项记在 `docs/proposals.md`。
+
+## 持枪生物换装会覆盖生物原本持有的武器
+
+**机制**：`config/GunnerMobSpawner` 在 `FinalizeSpawnEvent` 里给命中 `data/scguns/entity/gunner_mobs.json` 的生物
+（或没配数据的怪物，走等级随玩家进度的分支）打上 `MobGunner`/`ThematicGunner`（或 `ProgressionGunner`）标签；
+实体 tick 前两刻，只要主手拿的不是本模组的枪，就调用 `equipThematicGun` / `equipProgressionGun`，直接
+`mob.setItemSlot(MAINHAND, gun)`。
+
+- 只判断“主手是不是枪”，不判断“手里原本的东西值不值得保留”；
+- 也不走 `Mob#canReplaceCurrentItem`，所以任何 mod 给结构怪/特殊怪配的近战武器、法器、任务物品都可能被枪顶掉；
+- 守卫村民那条路有 `compat.guard_guns_replace_existing_weapons`（默认关闭，只在空手时给枪），但普通持枪生物没有
+  对应开关。
+
+**已知例子**：铁魔法（Iron's Spells 'n Spellbooks）唤魔者法师塔里，持有狩魔者之剑的卫道士被替换成考威尔霰弹枪，
+玩家看到的是原本守卫塔的卫道士变成了持枪掠夺者，且原武器直接消失。
+
+**可能的方向**（未排期）：
+
+1. 换装前先问 `mob.canReplaceCurrentItem(gunStack, heldItem)`，并给“结构出生”的生物加白名单/黑名单标签；
+2. 只替换原版武器（剑、斧、弓、弩）或 `#c:tools` 里明确可替换的物品，其它 mod 的武器保留；
+3. 加一个通用配置（类似守卫那条），默认“只给空手或原版武器的生物发枪”；
+4. 结构生成器（如 Iron's Spells 的 spawner）可以在自己的怪上打标签，让本模组跳过。
+
+在修好之前，整合包作者可以用数据包把对应生物从 `gunner_mobs.json` 里移除，或调低 `gun_mobs` 的生成概率。
