@@ -151,7 +151,9 @@ public class RocketExplosion extends ProjectileExplosion {
                }
 
                if (damage > 0.0F) {
-                  entity.hurt(this.explosionDamageSource, damage);
+                  if (!(entity instanceof net.minecraft.world.entity.item.ItemEntity)) {
+                     entity.hurt(this.explosionDamageSource, damage);
+                  }
                   double deltaX = entity.getX() - this.x;
                   double deltaY = entity.getEyeY() - this.y;
                   double deltaZ = entity.getZ() - this.z;

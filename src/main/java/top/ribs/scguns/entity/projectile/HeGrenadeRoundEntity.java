@@ -276,7 +276,9 @@ public class HeGrenadeRoundEntity extends ProjectileEntity {
                }
 
                if (damage > 0.0F) {
-                  entity.hurt(damageSource, damage);
+                  if (!(entity instanceof net.minecraft.world.entity.item.ItemEntity)) {
+                     entity.hurt(damageSource, damage);
+                  }
                   double deltaX = entity.getX() - explosionPos.x;
                   double deltaY = entity.getEyeY() - explosionPos.y;
                   double deltaZ = entity.getZ() - explosionPos.z;
