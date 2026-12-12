@@ -77,8 +77,6 @@ public class MeleeAttackHandler {
    /** When the sprint flag was first seen missing, so the tolerance can be measured in the player's saved data. */
    private static final String BANZAI_SPRINT_LOST_TAG = "BanzaiSprintLostAt";
    private static final String BANZAI_DAMAGE_COOLDOWN_TAG = "BanzaiDamageCooldown";
-   /** When the spear-style charge was started, so the release can check the charge length. */
-   private static final String SPEAR_CHARGE_START_TAG = "ScgunsSpearChargeStart";
    private static boolean isBanzai = false;
    /**
     * The wall check's ray angles, derived from {@code bayonetCharge.wallCheckSpreadDegrees} (HANDOFF section
@@ -135,11 +133,6 @@ public class MeleeAttackHandler {
    /** Whether the charge is switched on at all. */
    public static boolean isBanzaiEnabled() {
       return (Boolean)charge().enabled.get();
-   }
-
-   /** Whether the charge uses the spear-style hold-and-release mechanic instead of the old sprint area charge. */
-   public static boolean isSpearMode() {
-      return (Boolean)charge().spearMode.get();
    }
 
    /** Whether a charge requires a sprint to start. */
@@ -202,9 +195,6 @@ public class MeleeAttackHandler {
       BANZAI_ACTIVE_ITEMS.put(player.getUUID(), heldItem.copy());
             banzaiPlayer = player;
             player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
-            if (isSpearMode()) {
-               player.getPersistentData().putLong(SPEAR_CHARGE_START_TAG, player.level().getGameTime());
-            }
             ModSyncedDataKeys.BANZAI.setValue(player, true);
          }
       }
@@ -227,7 +217,6 @@ public class MeleeAttackHandler {
    public static void stopBanzai(ServerPlayer player) {
       if (player != null) {
          player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
-         player.getPersistentData().remove(SPEAR_CHARGE_START_TAG);
          BANZAI_ACTIVE_ITEMS.remove(player.getUUID());
          ModSyncedDataKeys.BANZAI.setValue(player, false);
       }
@@ -588,113 +577,10 @@ public class MeleeAttackHandler {
       performMeleeAttack(player);
    }
 
-   /**
-    * Ends a spear-style charge: a short hold is just a normal stab, a long enough hold lunges.
-    *
-    * <p>Called from the melee packet when the player releases the key; forced ends (wall, item swap, death)
-    * go through {@link #stopBanzai(ServerPlayer)} and must not lunge.</p>
-    */
-   public static void releaseBanzai(ServerPlayer player) {
-      if (!isBanzaiCharging(player)) {
-         return;
-      }
-
-      ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
-      long startedAt = player.getPersistentData().getLong(SPEAR_CHARGE_START_TAG);
-      int heldTicks = (int) (player.level().getGameTime() - startedAt);
-      stopBanzai(player);
-
-      if (!isSpearMode() || !(heldItem.getItem() instanceof GunItem)) {
-         return;
-      }
-
-      if (heldTicks < (Integer) charge().chargeMinTicks.get()) {
-         performMeleeAttack(player);
-         return;
-      }
-
-      performSpearLunge(player, heldItem);
-   }
-
-   /** Per-tick work of a held spear charge: wall impact and the maximum hold time. */
-   private static void handleSpearChargeTick(ServerPlayer player, CompoundTag playerData, long currentTime, ItemStack heldItem) {
-      if (isWallImpactEnabled() && checkForWallCollision(player)) {
-         knockPlayerBack(player);
-         sendWallImpactParticles(player);
-         triggerBanzaiImpactIfNecessary(player, heldItem);
-         stopBanzai(player);
-         return;
-      }
-
-      long startedAt = playerData.getLong(SPEAR_CHARGE_START_TAG);
-      if (currentTime - startedAt >= (long) charge().chargeMaxTicks.get()) {
-         releaseBanzai(player);
-      }
-   }
-
-   /**
-    * The release lunge: a forward dash plus one heavy hit on everything in front of the player.
-    *
-    * <p>Damage is the gun's own melee damage multiplied by spear_damage_multiplier and by a speed term, the same
-    * shape the spear uses (faster swing, harder hit). The gun's melee cooldown is set afterwards so the lunge
-    * cannot be spammed.</p>
-    */
-   private static void performSpearLunge(ServerPlayer player, ItemStack heldItem) {
-      if (!(heldItem.getItem() instanceof GunItem gunItem)) {
-         return;
-      }
-
-      Vec3 look = player.getLookAngle();
-      double power = (Double) charge().lungePower.get();
-      player.setDeltaMovement(look.x * power, Math.max(0.0, look.y * power * 0.5 + 0.15), look.z * power);
-      player.hurtMarked = true;
-
-      double speed = horizontalForwardSpeed(player);
-      double speedFactor = 1.0 + speed * (Double) charge().spearSpeedDamageFactor.get();
-      double reach = Math.max((Double) charge().hitRadius.get(),
-         gunItem.getModifiedGun(heldItem).getGeneral().getMeleeReach() + 1.0);
-      double multiplier = (Double) charge().spearDamageMultiplier.get() * speedFactor;
-      float knockback = charge().spearKnockback.get().floatValue();
-      DamageSource damageSource = player.serverLevel().damageSources().playerAttack(player);
-      Vec3 eye = player.getEyePosition();
-
-      boolean hitAnything = false;
-      for (LivingEntity target : findTargetsInArea(player, reach)) {
-         Vec3 towards = target.position().add(0.0, (double) target.getBbHeight() * 0.5, 0.0).subtract(eye);
-         if (towards.dot(look) <= 0.0 || towards.length() > reach + (double) target.getBbWidth() * 0.5) {
-            continue;
-         }
-
-         float damage = meleeDamageOf(player, heldItem, gunItem, target) * (float) multiplier;
-         if (target.hurt(damageSource, damage)) {
-            spawnSuccessfulHitParticles(player, target);
-            applySpecialEnchantmentsFromBayonet(heldItem, target, player, gunItem);
-            target.knockback((double) knockback, -look.x, -look.z);
-            hitAnything = true;
-         }
-      }
-
-      if (hitAnything) {
-         triggerBanzaiImpactIfNecessary(player, heldItem);
-      }
-
-      setMeleeCooldown(player, heldItem, gunItem);
-   }
-
    public static void handleBanzaiMode(ServerPlayer player) {
       // The synced key is the per-player source of truth. The static isBanzai flag is global, so on a server
       // this ticker used to run for whichever player happened to own it, and cleared the wrong player's key.
       ItemStack startedWith = BANZAI_ACTIVE_ITEMS.get(player.getUUID());
-      if (startedWith != null && isBanzaiCharging(player) && isSpearMode()) {
-         ItemStack currentHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
-         if (!ItemStack.matches(currentHeldItem, startedWith)) {
-            stopBanzai(player);
-         } else {
-            handleSpearChargeTick(player, player.getPersistentData(), player.level().getGameTime(), currentHeldItem);
-         }
-         return;
-      }
-
       if (startedWith != null && isBanzaiCharging(player)) {
          ItemStack currentHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
          if (!ItemStack.matches(currentHeldItem, startedWith)) {

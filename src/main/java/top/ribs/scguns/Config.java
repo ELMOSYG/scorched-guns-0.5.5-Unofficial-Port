@@ -899,14 +899,6 @@ public class Config {
       public final IntValue wallImpactCooldownTicks;
       public final DoubleValue wallCheckDistance;
       public final DoubleValue wallCheckSpreadDegrees;
-      /** Spear-style charge (hold melee, release to lunge); off brings back the old sprint area charge. */
-      public final BooleanValue spearMode;
-      public final IntValue chargeMinTicks;
-      public final IntValue chargeMaxTicks;
-      public final DoubleValue lungePower;
-      public final DoubleValue spearDamageMultiplier;
-      public final DoubleValue spearSpeedDamageFactor;
-      public final DoubleValue spearKnockback;
 
       public BayonetCharge(Builder builder) {
          super();
@@ -996,26 +988,6 @@ public class Config {
                "of this spread either side, so 30 reproduces the original 0, 10, 20, 30 degree rays."
             )
             .defineInRange("wallCheckSpreadDegrees", 30.0, 0.0, 90.0);
-         this.spearMode = builder.comment(
-               new String[]{
-                  "If true, the charge works like the vanilla spear's charged attack: hold the melee key to charge,",
-                  "release to lunge forward and hit what is in front of the player once, hard.",
-                  "The old sprint area charge comes back by turning this off."
-               }
-            )
-            .define("spear_mode", true);
-         this.chargeMinTicks = builder.comment("Minimum ticks the melee key has to be held for the release to become a charged lunge")
-            .defineInRange("charge_min_ticks", 6, 1, 200);
-         this.chargeMaxTicks = builder.comment("Ticks after which a held charge releases itself with a lunge")
-            .defineInRange("charge_max_ticks", 60, 5, 400);
-         this.lungePower = builder.comment("Forward speed, in blocks per tick, of the release lunge")
-            .defineInRange("lunge_power", 1.1, 0.0, 3.0);
-         this.spearDamageMultiplier = builder.comment("Damage multiplier of the release lunge's hit")
-            .defineInRange("spear_damage_multiplier", 2.5, 1.0, 20.0);
-         this.spearSpeedDamageFactor = builder.comment("How much the player's speed adds to the lunge damage, per block/tick")
-            .defineInRange("spear_speed_damage_factor", 0.5, 0.0, 5.0);
-         this.spearKnockback = builder.comment("Knockback strength the lunge applies to what it hits")
-            .defineInRange("spear_knockback", 0.7, 0.0, 3.0);
          builder.pop();
       }
    }
