@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -52,6 +53,14 @@ public class GunnerMobSpawner {
    @SubscribeEvent
    public static void onSpecialSpawn(FinalizeSpawnEvent event) {
       if (GunMobValues.enabled) {
+         // A mob a structure (or a command) placed is not fair game: those spawns carry hand-picked gear, and
+         // replacing it takes the author's intent away even when the item is vanilla. Natural spawns, spawners,
+         // raids and patrols still get gunners as before.
+         if (!GunMobValues.armStructureSpawns
+            && (event.getSpawnType() == MobSpawnType.STRUCTURE || event.getSpawnType() == MobSpawnType.COMMAND)) {
+            return;
+         }
+
          LivingEntity entity = event.getEntity();
          if (entity instanceof PathfinderMob mob) {
             if (entity.getType().is(ModTags.Entities.GUNNER)) {

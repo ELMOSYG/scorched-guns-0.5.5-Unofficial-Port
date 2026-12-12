@@ -9,6 +9,8 @@ public class GunMobValues {
    public static boolean scaleToDifficulty = true;
    public static boolean elitesEnabled = true;
    public static double eliteChance = 0.15;
+   /** When true a mob placed by a structure may also become a gunner. Off by default. */
+   public static boolean armStructureSpawns = false;
    /** When true (default) a gunner may replace a vanilla weapon with its gun. */
    public static boolean replaceVanillaWeapons = true;
    /** When true a gunner replaces anything, including other mods' weapons. Off by default. */
@@ -26,6 +28,7 @@ public class GunMobValues {
       scaleToDifficulty = (Boolean)Config.COMMON.gunnerMobs.scaleToDifficulty.get();
       elitesEnabled = (Boolean)Config.COMMON.gunnerMobs.eliteSpawning.get();
       eliteChance = (Double)Config.COMMON.gunnerMobs.eliteChance.get();
+      armStructureSpawns = (Boolean)Config.COMMON.gunnerMobs.armStructureSpawns.get();
       replaceVanillaWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceVanillaWeapons.get();
       replaceExistingWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceExistingWeapons.get();
       replaceExistingArmor = (Boolean)Config.COMMON.gunnerMobs.replaceExistingArmor.get();

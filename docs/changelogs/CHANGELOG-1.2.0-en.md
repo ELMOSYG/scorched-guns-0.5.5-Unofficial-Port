@@ -25,6 +25,9 @@ Changed
 - Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
   join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
   two systems filling the same hand made a guard visibly swap weapons right after spawning.
+- Mobs placed by a structure or a command are no longer turned into gunners, so the gear those structures were
+  built with stays intact (natural spawns, spawners, raids and patrols are unaffected). A config option in the gunner
+  mob section re-enables it.
 - Gunners now only replace an empty hand or a vanilla weapon (sword, axe, bow, crossbow): vindicators, pillagers,
   piglins and zombified piglins still become gunners, while another mod's weapon is never taken away - a mage tower
   vindicator keeps its own blade. Three options are offered: allow replacing vanilla weapons, allow replacing

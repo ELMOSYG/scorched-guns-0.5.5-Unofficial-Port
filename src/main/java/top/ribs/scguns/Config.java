@@ -777,6 +777,8 @@ public class Config {
       public final DoubleValue eliteChance;
       public final DoubleValue mobGunMinDurability;
       public final DoubleValue mobGunMaxDurability;
+      /** Off by default: mobs a structure placed keep the equipment that structure gave them. */
+      public final BooleanValue armStructureSpawns;
       /** On by default: a gunner may replace a vanilla weapon (sword, axe, bow, crossbow) with its gun. */
       public final BooleanValue replaceVanillaWeapons;
       /** Off by default: a gunner may replace anything it holds, including other mods' weapons. */
@@ -814,6 +816,15 @@ public class Config {
             .defineInRange("mobGunMinDurability", 0.2, 0.0, 1.0);
          this.mobGunMaxDurability = builder.comment("The fraction a spawned gunner's gun has left, at maximum")
             .defineInRange("mobGunMaxDurability", 0.6, 0.0, 1.0);
+         this.armStructureSpawns = builder.comment(
+               new String[]{
+                  "If false, a mob that a structure placed with its own equipment is never turned into a gunner.",
+                  "Structure mods fill chests, patrols, mages' towers and so on with hand-picked gear; handing such a",
+                  "mob a gun replaces what the author put there, even when the item itself comes from vanilla.",
+                  "Natural spawns, spawners, raids and patrols are unaffected."
+               }
+            )
+            .define("armStructureSpawns", false);
          this.replaceVanillaWeapons = builder.comment(
                new String[]{
                   "If true, a gunner may replace a vanilla weapon - a sword, axe, bow or crossbow - with its gun.",
