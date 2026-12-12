@@ -25,6 +25,9 @@ Changed
 - Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
   join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
   two systems filling the same hand made a guard visibly swap weapons right after spawning.
+- Collateral (piercing) rounds now work like vanilla's Piercing enchantment: a round passes through at most
+  1 + level entities, never hits the same entity twice, and is then spent. The old "pierce every entity for the whole
+  flight" behaviour is kept behind a config option (off by default).
 - Explosive rounds now only affect living entities: rockets, HE, fire, gas and bouncing grenade blasts no longer
   destroy dropped items, experience orbs or non-living modded entities such as the maid mod's power points - those
   are only pushed away. The custom explosion loops used to damage every entity in the box, and the shrapnel rays did

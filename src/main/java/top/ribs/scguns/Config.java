@@ -605,6 +605,8 @@ public class Config {
       public final BooleanValue ignoreLeaves;
       public final DoubleValue knockbackStrength;
       public final BooleanValue improvedHitboxes;
+      /** When true, collateral rounds keep piercing every entity on the whole flight (0.5.5 behaviour). */
+      public final BooleanValue legacyCollateralPiercing;
       public final DoubleValue enemyBulletDamage;
       public final DoubleValue ammoBoxCapacityMultiplier;
       public final IntValue energyProductionRate;
@@ -678,6 +680,13 @@ public class Config {
                "Sets the strength of knockback when shot by a bullet projectile. Knockback must be enabled for this to take effect. If value is equal to zero, knockback will use default minecraft value"
             )
             .defineInRange("knockbackStrength", 0.15, 0.0, 1.0);
+         this.legacyCollateralPiercing = builder.comment(
+               "If false, the collateral (\"piercing round\") enchantment behaves like vanilla's Piercing enchantment:",
+               "the round passes through at most 1 + level entities and is then spent, and an entity is never hit twice.",
+               "If true, the old behaviour stays: the round keeps flying and hits every entity on its path until it",
+               "reaches a block or leaves the world. Turn it on for packs that rely on the old line-clearing shot."
+            )
+            .define("legacyCollateralPiercing", false);
          this.improvedHitboxes = builder.comment(
                "If true, improves the accuracy of weapons by considering the ping of the player. This has no affect on singleplayer. This will add a little overhead if enabled."
             )

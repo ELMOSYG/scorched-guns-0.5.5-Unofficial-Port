@@ -128,6 +128,8 @@ import top.ribs.scguns.util.math.ExtendedEntityRayTraceResult;
 import top.ribs.scguns.world.ProjectileExplosion;
 
 public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn {
+   /** Entity ids this round has already pierced, mirroring vanilla arrow Piercing. */
+   private final it.unimi.dsi.fastutil.ints.IntOpenHashSet piercedEntityIds = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
    static final Predicate<Entity> PROJECTILE_TARGETS = input -> input != null && input.isPickable() && !input.isSpectator();
    public static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null
          && (Boolean)Config.COMMON.gameplay.ignoreLeaves.get()
@@ -532,13 +534,20 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
          List<ProjectileEntity.EntityResult> hitEntities = null;
          int level = ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL);
+         boolean legacyPiercing = (Boolean)Config.COMMON.gameplay.legacyCollateralPiercing.get();
          if (level == 0) {
             ProjectileEntity.EntityResult entityResult = this.findEntityOnPath(startVec, segmentEnd);
             if (entityResult != null) {
                hitEntities = Collections.singletonList(entityResult);
             }
-         } else {
+         } else if (legacyPiercing) {
             hitEntities = this.findEntitiesOnPath(startVec, segmentEnd);
+         } else {
+            // Vanilla arrow Piercing: one entity per hit, never the same one twice, at most 1 + level entities.
+            hitEntities = this.findEntitiesOnPath(startVec, segmentEnd)
+               .stream()
+               .filter(hit -> !this.piercedEntityIds.contains(hit.getEntity().getId()))
+               .toList();
          }
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
@@ -552,6 +561,11 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
             for (ProjectileEntity.EntityResult entityResult : hitEntities) {
+               if (level > 0 && !legacyPiercing && this.piercedEntityIds.size() >= level + 1) {
+                  this.remove(RemovalReason.KILLED);
+                  break;
+               }
+
                ExtendedEntityRayTraceResult var19 = new ExtendedEntityRayTraceResult(entityResult);
                if (var19.getEntity() instanceof Player player && this.shooter instanceof Player && !((Player)this.shooter).canHarmPlayer(player)) {
                   var19 = null;
@@ -559,6 +573,9 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
                if (var19 != null) {
                   this.onHit(var19, startVec, endVec);
+                  if (level > 0 && !legacyPiercing) {
+                     this.piercedEntityIds.add(entityResult.getEntity().getId());
+                  }
                }
             }
          } else {
@@ -957,8 +974,13 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                this.onHitEntity(entity, result.getLocation(), startVec, endVec, entityHitResult.isHeadshot());
                int collateralLevel = ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL);
                ResourceLocation advantage = this.getProjectile().getAdvantage();
-               if (!entity.getType().is(ModTags.Entities.GHOST) || !advantage.equals(ModTags.Entities.UNDEAD.location()) || collateralLevel == 0) {
-                  this.remove(RemovalReason.KILLED);
+               boolean legacyPiercing = (Boolean)Config.COMMON.gameplay.legacyCollateralPiercing.get();
+               // With the vanilla-style budget the tick loop removes the round once it is spent; only the old
+               // behaviour (and the no-collateral case) decides removal here.
+               if (collateralLevel == 0 || legacyPiercing) {
+                  if (!entity.getType().is(ModTags.Entities.GHOST) || !advantage.equals(ModTags.Entities.UNDEAD.location()) || collateralLevel == 0) {
+                     this.remove(RemovalReason.KILLED);
+                  }
                }
 
                entity.invulnerableTime = 0;
