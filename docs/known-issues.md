@@ -317,6 +317,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 3. 同一实体只命中一次（⇒ 记录已命中 UUID ✓），⇒ 避免连续 tick 重复结算 ✓
 4. 加配置开关（⇒ 次数 / → 衰减 / → 是否允许贯穿 ✓），⇒ 交给整合包调整 ✓
 
-**状态**：⇒ 2026-12-12 已实现原版式穿透：⇒ 默认穿透上限 1 + 等级、⇒ 同一实体只结算一次（⇒ 记录实体 id ✓）；
+**状态**：⇒ 2026-12-12 已实现原版式穿透：⇒ 附魔最高等级由 1 提升到 4（⇒ `collateral.json` ✓），⇒ 穿透上限 1 + 等级
+（⇒ I 级穿 2 个、⇒ IV 级穿 5 个 ✓）、⇒ 同一实体只结算一次（⇒ 记录实体 id ✓）；
 ⇒ 旧行为保留在 `compat` 段之外的 `gameplay.legacyCollateralPiercing`（⇒ 默认 false ✓），⇒ 打开即回到旧系统 ✓。
 ⇒ 特殊弹种（⇒ `OsborneSlugProjectileEntity`、⇒ `BlazeRodProjectileEntity` ✓）本来就有自己的预算，⇒ 不走这条开关 ✓

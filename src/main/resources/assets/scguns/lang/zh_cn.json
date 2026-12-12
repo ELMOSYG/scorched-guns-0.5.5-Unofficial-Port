@@ -271,7 +271,7 @@
   "enchantment.scguns.banzai": "万岁",
   "enchantment.scguns.banzai.desc": "根据冲锋速度增加伤害倍率",
   "enchantment.scguns.collateral": "贯穿弹",
-  "enchantment.scguns.collateral.desc": "使发射的子弹穿过多个实体",
+  "enchantment.scguns.collateral.desc": "使发射的子弹穿过多个实体，每级可多穿过 1 个实体。",
   "enchantment.scguns.corroded": "腐蚀",
   "enchantment.scguns.corroded.desc": "对自动机敌人增加伤害，对非自动机敌人可能造成中毒",
   "enchantment.scguns.elemental_pop": "元素爆破",

@@ -271,7 +271,7 @@
   "enchantment.scguns.banzai": "Banzai",
   "enchantment.scguns.banzai.desc": "Increases damage multiplier based off speed during Banzai.",
   "enchantment.scguns.collateral": "Perforator",
-  "enchantment.scguns.collateral.desc": "Makes fired bullets travel through multiple entities",
+  "enchantment.scguns.collateral.desc": "Allows fired bullets to pass through multiple entities. Each level lets a round pass through one more entity.",
   "enchantment.scguns.corroded": "Corroded",
   "enchantment.scguns.corroded.desc": "Increases damage against Automaton enemies, can cause poison for non-automaton enemies",
   "enchantment.scguns.elemental_pop": "Elemental Pop",
