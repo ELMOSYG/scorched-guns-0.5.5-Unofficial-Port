@@ -13,6 +13,9 @@ Changed
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
 - Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for
   5 seconds (both values configurable).
+- The bayonet charge works like the vanilla spear now: press melee to start it, then it runs through four timed
+  stages (prepare, active, fatigue, detach) judging damage, knockback and dismounts by relative speed. Pressing
+  melee again ends it, and the old sprint charge comes back with a config switch.
 
 Notes
 

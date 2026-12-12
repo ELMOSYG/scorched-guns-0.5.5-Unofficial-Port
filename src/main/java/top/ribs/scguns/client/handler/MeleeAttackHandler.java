@@ -77,6 +77,8 @@ public class MeleeAttackHandler {
    /** When the sprint flag was first seen missing, so the tolerance can be measured in the player's saved data. */
    private static final String BANZAI_SPRINT_LOST_TAG = "BanzaiSprintLostAt";
    private static final String BANZAI_DAMAGE_COOLDOWN_TAG = "BanzaiDamageCooldown";
+   /** When the spear-style charge was started, so the release can check the charge length. */
+   private static final String SPEAR_CHARGE_START_TAG = "ScgunsSpearChargeStart";
    private static boolean isBanzai = false;
    /**
     * The wall check's ray angles, derived from {@code bayonetCharge.wallCheckSpreadDegrees} (HANDOFF section
@@ -96,6 +98,9 @@ public class MeleeAttackHandler {
     * other player's item, decided the charge was over and cleared the wrong player's synced BANZAI key.</p>
     */
    private static final java.util.Map<java.util.UUID, ItemStack> BANZAI_ACTIVE_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
+   /** Targets a charging player has already hit; they must leave the reach once before being hit again. */
+   private static final java.util.Map<java.util.UUID, java.util.Set<Integer>> SPEAR_HIT_WAITING =
+      new java.util.concurrent.ConcurrentHashMap<>();
 
    /** The bayonet charge's own options - every number this mechanic uses lives in that section. */
    private static Config.BayonetCharge charge() {
@@ -133,6 +138,11 @@ public class MeleeAttackHandler {
    /** Whether the charge is switched on at all. */
    public static boolean isBanzaiEnabled() {
       return (Boolean)charge().enabled.get();
+   }
+
+   /** Whether the charge uses the spear-style hold-and-release mechanic instead of the old sprint area charge. */
+   public static boolean isSpearMode() {
+      return (Boolean)charge().spearMode.get();
    }
 
    /** Whether a charge requires a sprint to start. */
@@ -195,6 +205,9 @@ public class MeleeAttackHandler {
       BANZAI_ACTIVE_ITEMS.put(player.getUUID(), heldItem.copy());
             banzaiPlayer = player;
             player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
+            if (isSpearMode()) {
+               player.getPersistentData().putLong(SPEAR_CHARGE_START_TAG, player.level().getGameTime());
+            }
             ModSyncedDataKeys.BANZAI.setValue(player, true);
          }
       }
@@ -217,7 +230,9 @@ public class MeleeAttackHandler {
    public static void stopBanzai(ServerPlayer player) {
       if (player != null) {
          player.getPersistentData().remove(BANZAI_SPRINT_LOST_TAG);
+         player.getPersistentData().remove(SPEAR_CHARGE_START_TAG);
          BANZAI_ACTIVE_ITEMS.remove(player.getUUID());
+         SPEAR_HIT_WAITING.remove(player.getUUID());
          ModSyncedDataKeys.BANZAI.setValue(player, false);
       }
       if (banzaiPlayer == player) {
@@ -577,10 +592,136 @@ public class MeleeAttackHandler {
       performMeleeAttack(player);
    }
 
+   /**
+    * Ends a spear-style charge (pressing melee again, or the end of the last stage). No lunge: the vanilla spear's
+    * charge is a timed attack that ends on its own, and it deliberately does not touch the gun's melee cooldown.
+    */
+   public static void releaseBanzai(ServerPlayer player) {
+      if (player != null && isBanzaiCharging(player)) {
+         stopBanzai(player);
+      }
+   }
+
+   /** Per-tick work of a spear charge: wall impact, stage clock, and the periodic hit pass. */
+   private static void handleSpearChargeTick(ServerPlayer player, CompoundTag playerData, long currentTime, ItemStack heldItem) {
+      if (isWallImpactEnabled() && checkForWallCollision(player)) {
+         knockPlayerBack(player);
+         sendWallImpactParticles(player);
+         triggerBanzaiImpactIfNecessary(player, heldItem);
+         stopBanzai(player);
+         return;
+      }
+
+      long startedAt = playerData.getLong(SPEAR_CHARGE_START_TAG);
+      int elapsed = (int) (currentTime - startedAt);
+      int prepare = (Integer) charge().spearPrepareTicks.get();
+      int active = (Integer) charge().spearActiveTicks.get();
+      int fatigue = (Integer) charge().spearFatigueTicks.get();
+      int detach = (Integer) charge().spearDetachTicks.get();
+      int total = prepare + active + fatigue + detach;
+      if (elapsed >= total) {
+         stopBanzai(player);
+         return;
+      }
+
+      if (elapsed < prepare) {
+         return;   // stage 1, prepare: no hit is judged yet
+      }
+
+      int stage = elapsed < prepare + active ? 1 : elapsed < prepare + active + fatigue ? 2 : 3;
+      if (elapsed % (Integer) charge().spearHitIntervalTicks.get() != 0) {
+         return;
+      }
+
+      performSpearHitPass(player, heldItem, stage);
+   }
+
+   /**
+    * One hit-judging pass of a spear charge (stages 2 to 4).
+    *
+    * <p>Speed is the component of the relative velocity along the player's view direction, in metres per second:
+    * {@code (attackerMotion - targetMotion) . look * 20}. Stage 2 can damage, knock back and dismount; stage 3
+    * (fatigue) only damages and knocks back; stage 4 (detach) only damages. A target already hit keeps its
+    * immunity until it leaves the reach once, so one charge cannot tick the same mob to death.</p>
+    */
+   private static void performSpearHitPass(ServerPlayer player, ItemStack heldItem, int stage) {
+      if (!(heldItem.getItem() instanceof GunItem)) {
+         return;
+      }
+
+      Vec3 look = player.getLookAngle().normalize();
+      Vec3 eye = player.getEyePosition();
+      double reach = (Double) charge().hitRadius.get();
+      double attackerSpeed = player.getDeltaMovement().length() * 20.0;
+      double damageThreshold = (Double) charge().spearDamageThreshold.get();
+      double knockbackThreshold = (Double) charge().spearKnockbackThreshold.get();
+      double dismountThreshold = (Double) charge().spearDismountThreshold.get();
+      double damageMultiplier = (Double) charge().spearDamageMultiplier.get();
+      float knockback = charge().spearKnockbackStrength.get().floatValue();
+      DamageSource damageSource = player.serverLevel().damageSources().playerAttack(player);
+      java.util.Set<Integer> waiting =
+         SPEAR_HIT_WAITING.computeIfAbsent(player.getUUID(), key -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+
+      boolean hitAnything = false;
+      for (LivingEntity target : findTargetsInArea(player, reach)) {
+         Vec3 towards = target.position().add(0.0, (double) target.getBbHeight() * 0.5, 0.0).subtract(eye);
+         boolean inFront = towards.dot(look) > 0.0
+            && towards.length() <= reach + (double) target.getBbWidth() * 0.5;
+         int targetId = target.getId();
+
+         if (!inFront) {
+            waiting.remove(targetId);   // left the reach, so a later pass may hit it again
+            continue;
+         }
+
+         if (waiting.contains(targetId)) {
+            continue;
+         }
+
+         boolean success = false;
+         double relativeSpeed = player.getDeltaMovement().subtract(target.getDeltaMovement()).dot(look) * 20.0;
+         if (relativeSpeed > damageThreshold) {
+            float damage = (float) (relativeSpeed * damageMultiplier);
+            if (target.hurt(damageSource, damage)) {
+               success = true;
+            }
+         }
+
+         if (stage <= 2 && attackerSpeed > knockbackThreshold) {
+            target.knockback((double) knockback, -look.x, -look.z);
+            success = true;
+         }
+
+         if (stage <= 1 && attackerSpeed > dismountThreshold && target.getVehicle() != null) {
+            target.stopRiding();
+            success = true;
+         }
+
+         if (success) {
+            waiting.add(targetId);
+            hitAnything = true;
+         }
+      }
+
+      if (hitAnything) {
+         triggerBanzaiImpactIfNecessary(player, heldItem);
+      }
+   }
+
    public static void handleBanzaiMode(ServerPlayer player) {
       // The synced key is the per-player source of truth. The static isBanzai flag is global, so on a server
       // this ticker used to run for whichever player happened to own it, and cleared the wrong player's key.
       ItemStack startedWith = BANZAI_ACTIVE_ITEMS.get(player.getUUID());
+      if (startedWith != null && isBanzaiCharging(player) && isSpearMode()) {
+         ItemStack currentHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
+         if (!ItemStack.matches(currentHeldItem, startedWith)) {
+            stopBanzai(player);
+         } else {
+            handleSpearChargeTick(player, player.getPersistentData(), player.level().getGameTime(), currentHeldItem);
+         }
+         return;
+      }
+
       if (startedWith != null && isBanzaiCharging(player)) {
          ItemStack currentHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
          if (!ItemStack.matches(currentHeldItem, startedWith)) {

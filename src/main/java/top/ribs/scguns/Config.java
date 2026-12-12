@@ -899,6 +899,18 @@ public class Config {
       public final IntValue wallImpactCooldownTicks;
       public final DoubleValue wallCheckDistance;
       public final DoubleValue wallCheckSpreadDegrees;
+      /** Spear-style charge (press melee to start, four timed stages); off brings back the old sprint area charge. */
+      public final BooleanValue spearMode;
+      public final IntValue spearPrepareTicks;
+      public final IntValue spearActiveTicks;
+      public final IntValue spearFatigueTicks;
+      public final IntValue spearDetachTicks;
+      public final DoubleValue spearDamageThreshold;
+      public final DoubleValue spearKnockbackThreshold;
+      public final DoubleValue spearDismountThreshold;
+      public final DoubleValue spearDamageMultiplier;
+      public final DoubleValue spearKnockbackStrength;
+      public final IntValue spearHitIntervalTicks;
 
       public BayonetCharge(Builder builder) {
          super();
@@ -988,6 +1000,34 @@ public class Config {
                "of this spread either side, so 30 reproduces the original 0, 10, 20, 30 degree rays."
             )
             .defineInRange("wallCheckSpreadDegrees", 30.0, 0.0, 90.0);
+         this.spearMode = builder.comment(
+               new String[]{
+                  "If true, the charge works like the vanilla spear's charged attack: press the melee key to start it,",
+                  "then it runs through four timed stages and judges hits continuously. Pressing melee again ends it.",
+                  "The old sprint area charge comes back by turning this off."
+               }
+            )
+            .define("spear_mode", true);
+         this.spearPrepareTicks = builder.comment("Stage 1 (prepare): ticks before any hit is judged")
+            .defineInRange("spear_prepare_ticks", 5, 0, 100);
+         this.spearActiveTicks = builder.comment("Stage 2 (active): ticks in which damage, knockback and dismount can trigger")
+            .defineInRange("spear_active_ticks", 10, 1, 200);
+         this.spearFatigueTicks = builder.comment("Stage 3 (fatigue): ticks that still damage and knock back, but no longer dismount")
+            .defineInRange("spear_fatigue_ticks", 10, 0, 200);
+         this.spearDetachTicks = builder.comment("Stage 4 (detach): ticks that only damage; the charge ends after this stage")
+            .defineInRange("spear_detach_ticks", 10, 0, 200);
+         this.spearDamageThreshold = builder.comment("Relative speed, in metres per second, needed before the charge damages a target")
+            .defineInRange("spear_damage_threshold", 4.6, 0.0, 50.0);
+         this.spearKnockbackThreshold = builder.comment("Attacker speed, in metres per second, needed before the charge knocks a target back")
+            .defineInRange("spear_knockback_threshold", 5.1, 0.0, 50.0);
+         this.spearDismountThreshold = builder.comment("Attacker speed, in metres per second, needed to knock a rider off its mount")
+            .defineInRange("spear_dismount_threshold", 7.0, 0.0, 50.0);
+         this.spearDamageMultiplier = builder.comment("Damage = relative speed (m/s) times this multiplier")
+            .defineInRange("spear_damage_multiplier", 1.0, 0.1, 20.0);
+         this.spearKnockbackStrength = builder.comment("Knockback strength the charge applies to a hit target")
+            .defineInRange("spear_knockback_strength", 0.7, 0.0, 3.0);
+         this.spearHitIntervalTicks = builder.comment("Ticks between two hit-judging passes of a running charge")
+            .defineInRange("spear_hit_interval_ticks", 2, 1, 20);
          builder.pop();
       }
    }
