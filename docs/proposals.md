@@ -115,4 +115,32 @@ minecraft:chests/trial_chambers/supply
 
 **当前实现建议顺序**：先做“按住近战 → 自动冲刺 → 命中一次 → 撞墙结束”的最小闭环，配置齐全后再调手感与动画。
 
+
+**参考实现（2026-12-12 核对，IronsLib / Iron's Artifice）**：
+
+- 已读 `irons_lib-1.21.1-2.4.0.jar` 与 `irons_artifice-1.21.1-1.2.0.jar`，刺刀/长矛机制就是**把高版本的
+  kinetic weapon（长矛冲锋）向下移植**，而不是自己写的一套：
+  - `io.redspace.ironslib.kinetic_weapon.KineticWeapon`：挂在物品上的数据组件，字段有
+    `contactCooldownTicks`、`delayTicks`、`dismountConditions`、`knockbackConditions`、`damageConditions`、
+    `forwardMovement`、`damageMultiplier`、`sound`、`hitSound`、`animation`，并有 `get/set/has(ItemStack)`。
+  - `io.redspace.ironslib.kinetic_weapon.KineticWeaponHandler`：监听
+    `LivingEntityUseItemEvent.Tick/Stop/Finish`，`tickCharge` / `endCharge`；用 `entitiesAlongReach` 找路径上目标、
+    `RECENT_STABBED` 做接触冷却、`stabAttack` 结算伤害与额外击退；速度取自 `getMotion`。
+  - `AttackRange`（min/max reach、hitboxMargin、mobFactor）、`UseEffects`（canSprint、speedMultiplier）。
+  - 客户端 `client/SpearAnimations`、`client/KineticHitFeedback`；网络 `ClientboundKineticHitPacket`。
+  - Iron's Artifice 侧：`BayonetAttachmentModifier` 通过 `createVanillaSpear(...)` 给带刺刀的枪打上
+    `KineticWeapon` 组件，`BayonetAnimations` 提供第一人称动画；也就是说刺刀 = 原版长矛数据 + 枪械外观。
+- 结论：如果接受“**按住右键（使用键）**”的长矛式操作，最省事的路径是**软兼容**：检测到 IronsLib 时，给带刺刀的枪
+  套用同款 `KineticWeapon` 组件（不复制其代码，只调用其公开 API 或反射），动画直接用 `SpearAnimations`。
+- 但本方案定的是“**按住近战键**”的战地式操作，这与长矛的“使用键”不同：原版近战没有持续按住状态，因此仍需要
+  自己的客户端按键轮询 + 自定义包（类似现有 `BANZAI` 同步键），不能直接套用 IronsLib 的 use-tick 事件。
+
+**两条可选实现路线**：
+
+| 路线 | 操作 | 成本 | 依赖 |
+|---|---|---|---|
+| A. 长矛式软兼容 | 按住使用键（右键） | 低；复用 IronsLib 数据/动画/结算 | 需要安装 IronsLib，未安装时回退 |
+| B. 战地式按住近战 | 按住近战键 | 中；需客户端输入通道 + 自己实现冲刺/命中/打断 | 无硬依赖，最贴合本方案 |
+
 **状态**：仅记录，未实现；方向已定，排在 1.2.x 稳定之后。
+
