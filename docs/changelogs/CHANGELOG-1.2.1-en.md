@@ -1,4 +1,4 @@
-1.2.0 changes
+1.2.1 changes
 
 This release reworks the gun-holding behaviour of Guard Villagers, how beam weapons hurt mobs, and the looting
 bonus of Gibbs and Beowulf rounds.

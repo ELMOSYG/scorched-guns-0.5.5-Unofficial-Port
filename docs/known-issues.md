@@ -116,7 +116,7 @@ The reason this was not done in the 1.0.8 cycle: the four edits touch a network 
 constructor ordering (`super()` must be the first statement, so the normal has to be assigned after it). Getting it
 wrong does not fail loudly at runtime - it silently draws holes on the wrong plane - so it needs a client to look at.
 
-## Maid compat: the particle option is in the TOML but not on the in-game screen (RESOLVED 1.2.0)
+## Maid compat: the particle option is in the TOML but not on the in-game screen (RESOLVED 1.2.1)
 
 `hide_gun_hit_particles` (section `[shield]` of `config/scg2_maid_compat-common.toml`) exists and works, but it is
 not offered by the in-game Cloth Config screens, so a player can only change it by editing the file.
@@ -125,7 +125,7 @@ Fixed by adding the toggle to the Combat subcategory in `SCG2TLMClothConfig.addE
 bullet hit, so it does not belong under Shield), which both screens (the `IConfigScreenFactory` screen and the
 block `SCG2TLMClothConfigListener` adds to TLM's screen) share, with English and Chinese labels and tooltips in
 the maid compat's lang files.
-Reported 2026-11-20; fixed in 1.2.0.
+Reported 2026-11-20; fixed in 1.2.1.
 
 ## Beams: first-person and third-person are two different drawings
 
@@ -278,7 +278,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 - 只判断“主手是不是枪”，不判断“手里原本的东西值不值得保留”；
 - 也不走 `Mob#canReplaceCurrentItem`，所以任何 mod 给结构怪/特殊怪配的近战武器、法器、任务物品都可能被枪顶掉；
-- 守卫村民的代码换装路径已在 1.2.0 整条删除：枪械只来自 Guard Villagers 的装备战利品表，不再有从代码发枪或换枪的开关。
+- 守卫村民的代码换装路径已在 1.2.1 整条删除：枪械只来自 Guard Villagers 的装备战利品表，不再有从代码发枪或换枪的开关。
 
 **已知例子**：铁魔法（Iron's Spells 'n Spellbooks）唤魔者法师塔里，持有狩魔者之剑的卫道士被替换成考威尔霰弹枪，
 玩家看到的是原本守卫塔的卫道士变成了持枪掠夺者，且原武器直接消失。
@@ -290,7 +290,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 3. 加一个通用配置（类似守卫那条），默认“只给空手或原版武器的生物发枪”；
 4. 结构生成器（如 Iron's Spells 的 spawner）可以在自己的怪上打标签，让本模组跳过。
 
-**现状（1.2.0 起缓解）**：结构或命令摆放的生物直接跳过，不再被标记为持枪生物；自然生成的怪默认只替换空手或原版武器、只在空槽放护甲。守卫村民的代码换装路径已删除，枪械只由战利品表提供。
+**现状（1.2.1 起缓解）**：结构或命令摆放的生物直接跳过，不再被标记为持枪生物；自然生成的怪默认只替换空手或原版武器、只在空槽放护甲。守卫村民的代码换装路径已删除，枪械只由战利品表提供。
 需要旧行为（每个被标记的怪都发枪/换甲）的整合包可以在配置的持枪生物段打开“允许替换已有武器 / 允许替换已有护甲”。
 仍存在的缺口：如果某些怪出生时主手为空但确实带着别的 mod 的重要装备逻辑（例如靠 NBT 记录的武器），目前没有逐
 生物白名单，只能靠数据包把该生物移出 `gunner_mobs.json` 或继续用配置关掉替换。

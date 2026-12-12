@@ -2497,7 +2497,7 @@ git checkout reload-experiments-20261115
 
 **这是一次只读调查，没有改动任何配方或代码。**
 
-## Guard Villagers: code arming removed (1.2.0)
+## Guard Villagers: code arming removed (1.2.1)
 
 The guard gun path used to arm a fresh guard from `data/scguns/entity/gunner_mobs.json` on join and put the gun
 back through `rearmReplacedGuardGun` when Guard Villagers overwrote it. Both are gone: guards take their gun from
