@@ -2,20 +2,22 @@
 
 Changed
 
-- Guards now get guns from the loot table only.
-- Collateral rounds pierce like vanilla, up to level IV; old behaviour is opt-in.
-- Collateral hits resolve nearest first.
-- Explosions hurt only creatures, not items, orbs or power points.
-- Explosions fire at the block contact point.
-- Structure and command mobs keep their own gear.
-- Gunners replace only empty hands or vanilla weapons.
-- Blood particles are capped at 250 per tick.
+- Guards now get their gun solely from the equipment loot table; the code paths that armed and re-armed them are gone.
+- Collateral rounds work like the vanilla Piercing enchantment: up to 1 + level targets, each hit once, max level IV.
+  The old behaviour stays behind a config option.
+- Collateral hits are resolved nearest first, fixing the wrong hit order at high levels.
+- Explosions only affect living entities: dropped items, experience orbs and the maid mod's power points survive.
+- Explosive rounds detonate at the block contact point instead of in mid air.
+- Mobs placed by structures or commands keep their own equipment.
+- Gunners replace only an empty hand or a vanilla weapon by default; other mods' weapons are kept (three options).
+- Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
 - Bayonet charge is a 35 degree cone with a 15 tick interval.
 - Charge interval is tracked per target.
 - Charge base damage is the full melee sum.
 - Charge damage scales with relative speed.
 - Fixed late loot from charge kills.
-- Maid gunners gain +16 blocks of range for 5 seconds when hurt.
+- Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for
+  5 seconds (both values configurable).
 
 Notes
 
