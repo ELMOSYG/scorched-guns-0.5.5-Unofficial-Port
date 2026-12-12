@@ -278,6 +278,8 @@ import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 public class ClientHandler {
    private static long lastAmmoSwapTime = 0L;
    private static final long SWAP_COOLDOWN_MS = 1000L;
+   /** Whether the melee key was down last client tick, for the spear-style hold charge. */
+   private static boolean lastMeleeDown;
 
    public ClientHandler() {
       super();
@@ -306,10 +308,29 @@ public class ClientHandler {
          // Hit feedback is queued so it lands after the muzzle blast instead of under it (HANDOFF 82.28).
          ClientPlayHandler.tickHitSounds();
          Minecraft mc = Minecraft.getInstance();
-         if (mc.player != null && mc.screen == null && KeyBinds.KEY_MELEE.consumeClick()) {
+         if (mc.player != null && mc.screen == null) {
             ItemStack heldItem = mc.player.getMainHandItem();
-            if (heldItem.getItem() instanceof GunItem && !MeleeAttackHandler.isMeleeOnCooldown(mc.player, heldItem)) {
-               PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
+            // Spear-style charge: the melee key is held, not clicked. The start and the release are the same
+            // packet - the server toggles between starting a charge and lunging out of one.
+            boolean spearHold = heldItem.getItem() instanceof GunItem gunItem
+               && gunItem.hasBayonet(heldItem) && MeleeAttackHandler.isSpearMode();
+            boolean down = KeyBinds.KEY_MELEE.isDown();
+            if (spearHold) {
+               boolean charging = MeleeAttackHandler.isBanzaiCharging(mc.player);
+               if (down && !lastMeleeDown && !MeleeAttackHandler.isMeleeOnCooldown(mc.player, heldItem)) {
+                  PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
+               } else if (!down && lastMeleeDown && charging) {
+                  PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
+               }
+
+               lastMeleeDown = down;
+            } else {
+               lastMeleeDown = down;
+               if (KeyBinds.KEY_MELEE.consumeClick()) {
+                  if (heldItem.getItem() instanceof GunItem && !MeleeAttackHandler.isMeleeOnCooldown(mc.player, heldItem)) {
+                     PacketHandler.getPlayChannel().sendToServer(new C2SMessageMeleeAttack());
+                  }
+               }
             }
          }
       }
