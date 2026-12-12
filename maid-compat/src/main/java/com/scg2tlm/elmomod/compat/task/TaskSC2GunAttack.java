@@ -220,12 +220,13 @@ public class TaskSC2GunAttack implements IRangedAttackTask {
     @Override
     public float searchRadius(EntityMaid maid) {
         ItemStack gun = maid.getMainHandItem();
+        float bonus = (float) SC2GunCompat.getHurtRangeBonus(maid);
         if (SC2GunCompat.needsReload(gun) && !SC2GunCompat.hasAmmoInInventory(maid, gun)) {
-            return 8.0f;
+            return 8.0f + bonus;
         }
         // 分类统一在 SC2GunCompat.getClassRangeBudget 里（先特判枪、再看 WeaponType）。
         // 原来这里自己维护了一份，而且「霰弹枪 / 喷火器 / 电击」直接写死 16 —— 没有配置项。
-        return (float) SC2GunCompat.getClassRangeBudget(gun);
+        return (float) SC2GunCompat.getClassRangeBudget(gun) + bonus;
     }
 
     /**

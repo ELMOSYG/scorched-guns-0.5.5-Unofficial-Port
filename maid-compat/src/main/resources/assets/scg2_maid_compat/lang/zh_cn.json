@@ -119,5 +119,8 @@
   "scg2_maid_compat.config.difficulty": "难度系数",
   "task.scg2_maid_compat.gun_attack.condition.has_air": "气瓶里有足够的空气（仅气枪适用）",
   "scg2_maid_compat.config.hide_gun_hit_particles": "隐藏枪械命中粒子",
-  "scg2_maid_compat.config.hide_gun_hit_particles.tooltip": "女仆被本模组的枪械命中时，不再显示红色受伤粒子。\\n这些粒子会画在子弹命中点上，交火时会挡住女仆的模型，所以默认开启。"
+  "scg2_maid_compat.config.hide_gun_hit_particles.tooltip": "女仆被本模组的枪械命中时，不再显示红色受伤粒子。\\n这些粒子会画在子弹命中点上，交火时会挡住女仆的模型，所以默认开启。",
+  "scg2_maid_compat.config.hurt_range_bonus": "受击射程加成",
+  "scg2_maid_compat.config.hurt_range_bonus.tooltip": "枪手女仆被攻击后临时获得的射程加成（格）。\\n同时扩大索敌半径与开火距离。",
+  "scg2_maid_compat.config.hurt_range_bonus_ticks": "受击射程持续时间"
 }

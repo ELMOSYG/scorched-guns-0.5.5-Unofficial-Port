@@ -16,6 +16,10 @@ public class SCG2TLMConfig {
 
     public static final ModConfigSpec.DoubleValue GUN_ACCURACY;
     public static final ModConfigSpec.DoubleValue GUN_RANGE;
+    /** Extra blocks of range while the maid has been hurt recently. */
+    public static final ModConfigSpec.DoubleValue HURT_RANGE_BONUS;
+    /** How long that bonus lasts after the hit, in ticks. */
+    public static final ModConfigSpec.IntValue HURT_RANGE_BONUS_TICKS;
 
     public static final ModConfigSpec.DoubleValue GRENADE_RADIUS;
     public static final ModConfigSpec.IntValue GRENADE_COOLDOWN;
@@ -74,6 +78,15 @@ public class SCG2TLMConfig {
 
         BUILDER.comment("Default gun engagement range in blocks");
         GUN_RANGE = BUILDER.defineInRange("gun_range", 64.0, 8.0, 256.0);
+
+        BUILDER.comment(
+                "Extra engagement range, in blocks, a gunner maid gets while it has been hurt recently.",
+                "Being attacked temporarily widens both the target search radius and the firing range, so the maid",
+                "answers an attacker that hit her from outside her normal range instead of walking into it.");
+        HURT_RANGE_BONUS = BUILDER.defineInRange("hurt_range_bonus", 16.0, 0.0, 64.0);
+
+        BUILDER.comment("How long the hurt range bonus lasts after the last hit, in ticks (20 = 1 second).");
+        HURT_RANGE_BONUS_TICKS = BUILDER.defineInRange("hurt_range_bonus_ticks", 100, 0, 1200);
 
         BUILDER.comment("Grenade engagement radius in blocks");
         GRENADE_RADIUS = BUILDER.defineInRange("grenade_radius", 24.0, 4.0, 128.0);

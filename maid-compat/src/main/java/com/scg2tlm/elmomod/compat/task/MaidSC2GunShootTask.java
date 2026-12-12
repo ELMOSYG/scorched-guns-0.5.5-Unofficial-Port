@@ -825,7 +825,7 @@ public class MaidSC2GunShootTask extends Behavior<EntityMaid> {
         }
         // 按武器类别来：min(全局 gun_range, 该类索敌半径)。
         // 原来这里用的是写死 64 的 getGunRange()，所以霰弹枪/喷火器也会在 64 格外开火。
-        double range = SC2GunCompat.getMaxFireRange(gun);
+        double range = SC2GunCompat.getMaxFireRange(gun, maid);
         return range * range;
     }
 

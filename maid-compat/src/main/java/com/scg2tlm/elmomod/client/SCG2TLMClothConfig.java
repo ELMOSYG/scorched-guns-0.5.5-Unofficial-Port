@@ -38,6 +38,15 @@ public class SCG2TLMClothConfig {
                 .setMin(8.0).setMax(256.0)
                 .setTooltip(Component.translatable("scg2_maid_compat.config.text_6"))
                 .setSaveConsumer(i -> SCG2TLMConfig.GUN_RANGE.set(i)).build());
+        combat.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.hurt_range_bonus"), SCG2TLMConfig.HURT_RANGE_BONUS.get())
+                .setDefaultValue(SCG2TLMConfig.HURT_RANGE_BONUS.getDefault())
+                .setMin(0.0).setMax(64.0)
+                .setTooltip(Component.translatable("scg2_maid_compat.config.hurt_range_bonus.tooltip"))
+                .setSaveConsumer(i -> SCG2TLMConfig.HURT_RANGE_BONUS.set(i)).build());
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.hurt_range_bonus_ticks"), SCG2TLMConfig.HURT_RANGE_BONUS_TICKS.get(), 0, 1200)
+                .setDefaultValue(SCG2TLMConfig.HURT_RANGE_BONUS_TICKS.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.tick"))
+                .setSaveConsumer(i -> SCG2TLMConfig.HURT_RANGE_BONUS_TICKS.set(i)).build());
         combat.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.grenade_radius"), SCG2TLMConfig.GRENADE_RADIUS.get())
                 .setDefaultValue(SCG2TLMConfig.GRENADE_RADIUS.getDefault())
                 .setMin(4.0).setMax(128.0)

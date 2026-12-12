@@ -1366,6 +1366,39 @@ public final class SC2GunCompat {
         return Math.max(2.0, Math.min(SCG2TLMConfig.GUN_RANGE.get(), getClassRangeBudget(stack)));
     }
 
+    /** Persistent-data key holding the game time until which a hurt maid keeps its range bonus. */
+    public static final String HURT_RANGE_UNTIL = "Scg2HurtRangeUntil";
+
+    /** Extra blocks of range the maid currently has because it was recently hurt (0 when the window closed). */
+    public static double getHurtRangeBonus(EntityMaid maid) {
+        if (maid == null) {
+            return 0.0;
+        }
+
+        double bonus = SCG2TLMConfig.HURT_RANGE_BONUS.get();
+        if (bonus <= 0.0) {
+            return 0.0;
+        }
+
+        long until = maid.getPersistentData().getLong(HURT_RANGE_UNTIL);
+        return maid.level().getGameTime() < until ? bonus : 0.0;
+    }
+
+    /**
+     * Firing range including the temporary hurt bonus.
+     *
+     * <p>Both the class budget and the gun_range cap move up by the bonus, so a sniper that normally fires at 48
+     * blocks answers an attacker from 64 while the window is open; the bonus never lowers the normal range.</p>
+     */
+    public static double getMaxFireRange(ItemStack stack, EntityMaid maid) {
+        double bonus = getHurtRangeBonus(maid);
+        if (bonus <= 0.0) {
+            return getMaxFireRange(stack);
+        }
+
+        return Math.max(2.0, Math.min(SCG2TLMConfig.GUN_RANGE.get() + bonus, getClassRangeBudget(stack) + bonus));
+    }
+
     public static WeaponType getWeaponType(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof GunItem gunItem)) return null;
         return getGeneral(stack, gunItem).getWeaponType();

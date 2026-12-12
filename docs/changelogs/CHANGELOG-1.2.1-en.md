@@ -11,6 +11,8 @@ Changed
 - Mobs placed by structures or commands keep their own equipment.
 - Gunners replace only an empty hand or a vanilla weapon by default; other mods' weapons are kept (three options).
 - Blood particles are capped at 250 per tick on the client, reducing stutter during dense hits.
+- Maid gunner mode gains a hurt bonus: after being attacked the maid temporarily gets 16 extra blocks of range for
+  5 seconds (both values configurable).
 
 Notes
 

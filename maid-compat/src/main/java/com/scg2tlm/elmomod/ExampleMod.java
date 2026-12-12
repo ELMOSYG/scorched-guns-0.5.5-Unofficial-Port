@@ -8,6 +8,7 @@ import com.scg2tlm.elmomod.client.SCG2TLMClothConfig;
 import com.scg2tlm.elmomod.client.SCG2TLMClothConfigListener;
 import com.scg2tlm.elmomod.compat.BetterCombatHandler;
 import com.scg2tlm.elmomod.compat.MaidProjectileHandler;
+import com.scg2tlm.elmomod.compat.MaidHurtRangeBonusHandler;
 import com.scg2tlm.elmomod.compat.MedkitInteractHandler;
 import com.scg2tlm.elmomod.compat.SC2GunCompat;
 import net.minecraft.world.entity.Entity;
@@ -77,6 +78,7 @@ public class ExampleMod {
         // would load these classes (and therefore TLM) even when TLM is absent.
         NeoForge.EVENT_BUS.addListener(MaidProjectileHandler::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(MaidProjectileHandler::onLivingHurt);
+        NeoForge.EVENT_BUS.addListener(MaidHurtRangeBonusHandler::onLivingDamage);
         NeoForge.EVENT_BUS.addListener(MaidProjectileHandler::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(MedkitInteractHandler::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(MaidGunParticleSuppressor::onIncomingDamage);
