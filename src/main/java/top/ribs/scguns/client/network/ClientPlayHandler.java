@@ -79,6 +79,9 @@ import top.ribs.scguns.network.message.S2CMessageUpdateGuns;
 import top.ribs.scguns.particles.BulletHoleData;
 
 public class ClientPlayHandler {
+   /** Per-tick blood budget: a piercing burst can hit several targets in one tick. */
+   private static long bloodBudgetTick = -1L;
+   private static int bloodBudgetRemaining;
    /**
     * Hit sounds waiting for their delay to elapse, drained once per client tick in {@link #tickHitSounds()}.
     * Bounded, so a stalled client tick cannot grow it without limit (HANDOFF section 82.28).
@@ -669,6 +672,22 @@ public class ClientPlayHandler {
             // Scattered around the hit point (PORTING_STATUS section 82.35): every droplet used to spawn on the
             // exact same coordinate, so the burst left as one clump and read as blood appearing on the ground
             // rather than spattering off the target.
+            int budget = (Integer)Config.CLIENT.particle.bloodParticleBudgetPerTick.get();
+            if (budget > 0) {
+               long tick = world.getGameTime();
+               if (tick != bloodBudgetTick) {
+                  bloodBudgetTick = tick;
+                  bloodBudgetRemaining = budget;
+               }
+
+               count = Math.min(count, bloodBudgetRemaining);
+               bloodBudgetRemaining -= count;
+            }
+
+            if (count <= 0) {
+               return;
+            }
+
             for (int i = 0; i < count; i++) {
                Particle particle = Minecraft.getInstance()
                   .particleEngine

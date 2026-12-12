@@ -25,6 +25,9 @@ Changed
 - Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
   join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
   two systems filling the same hand made a guard visibly swap weapons right after spawning.
+- Blood particles are cheaper: the client spawns at most 24 droplets per tick across all hits (new option, 0
+  removes the cap), and the per-hit default dropped from 12 to 6 with the per-hit ceiling from 50 to 32. A piercing
+  round that hits several mobs in one tick no longer throws several full bursts at once.
 - Collateral rounds now resolve their pierce targets nearest-first, which fixes a high-level case where the
   first four targets were hit and the fifth one landed on a mob much further down the line.
 - Collateral (piercing) rounds now work like vanilla's Piercing enchantment, and the enchantment's maximum level
