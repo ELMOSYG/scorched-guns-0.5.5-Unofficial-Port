@@ -2496,3 +2496,12 @@ git checkout reload-experiments-20261115
 5. 传闻的可能来源：把**档位门票**（尤其毕业档信物）摊进了单枪成本，或只比较了高消费弹药场景。
 
 **这是一次只读调查，没有改动任何配方或代码。**
+
+## Guard Villagers: code arming removed (1.2.0)
+
+The guard gun path used to arm a fresh guard from `data/scguns/entity/gunner_mobs.json` on join and put the gun
+back through `rearmReplacedGuardGun` when Guard Villagers overwrote it. Both are gone: guards take their gun from
+Guard Villagers' own equipment loot table (`data/guardvillagers/loot_table/entities/guard_armor.json`, which this
+mod overrides), and `compat.guard_guns_from_config` / `compat.guard_guns_replace_existing_weapons` no longer exist.
+`GuardVillagersCompat` keeps only the type check, `accuracy()` and the friendly-fire rules; `reassessWeaponGoal`
+still gives a guard its gun AI when it is holding one.

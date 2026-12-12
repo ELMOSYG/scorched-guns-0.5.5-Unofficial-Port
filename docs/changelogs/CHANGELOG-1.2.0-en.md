@@ -22,6 +22,9 @@ Changed
 - The maid compat's config screen was regrouped: reload, target handling and shield entries were folded into the
   Combat category and no longer get their own sections. Search radius, integrations and the native AI keep their
   own categories.
+- Guards now get their gun solely from Guard Villagers' equipment loot table. The code paths that armed a guard on
+  join and put the gun back after Guard Villagers overwrote it were removed, along with their two config options;
+  two systems filling the same hand made a guard visibly swap weapons right after spawning.
 - Gunners now only receive a gun when their main hand is empty, and only fill empty armour slots. Two new options
   ("allow replacing existing weapons" and "allow replacing existing armour") restore the old behaviour. This stops
   another mod's structure mob from losing its own weapon to a gun, for example a mage tower vindicator that should

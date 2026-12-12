@@ -197,14 +197,12 @@ public class Config {
     */
    public static class Compat {
       public final DoubleValue guardGunAccuracy;
-      public final BooleanValue guardGunsReplaceExistingWeapons;
       /** Whether a gunshot can disable a shield held by a non-player mob. */
       public final BooleanValue gunsBreakMobShields;
       /** Whether Spartan Shields of stronger materials resist being shot out of a hand. */
       public final BooleanValue spartanShieldMaterialBreakChance;
       public final DoubleValue guardGunMoveSpeed;
       public final DoubleValue guardGunMaxRange;
-      public final BooleanValue guardGunsFromConfig;
       public final BooleanValue guardFriendlyFire;
       public final DoubleValue guardFriendlyFireCheckValue;
       public final BooleanValue guardGunCrouchWhenShooting;
@@ -220,18 +218,6 @@ public class Config {
                }
             )
             .defineInRange("guard_gun_accuracy", 3.5, 0.1, 10.0);
-            // A guard may already be holding a weapon because a player handed it one - that is how Guard
-            // Villagers turns a villager into a guard. Swapping that weapon for a gun takes the player's item
-            // away, so the default only fills an empty hand.
-            this.guardGunsReplaceExistingWeapons = builder.comment(
-                new String[]{
-                   "If true, a Guard Villagers guard has whatever it holds replaced by a gun from the",
-                   "guardvillagers:guard entry, which is what this compat did originally.",
-                   "Leaving it false only arms guards whose hands are empty, so a weapon a player gave a",
-                   "villager - the way Guard Villagers turns one into a guard - is never taken away."
-                }
-            )
-            .define("guard_guns_replace_existing_weapons", false);
          // HANDOFF section 82.19. Guard Villagers' own goals walk a guard at 0.6 of its movement speed
          // attribute (Guard$GuardMeleeGoal's constants are 0.6 and 0.65), while the guard gun AI this compat
          // ports asked for 1.0 - the mob's full attribute speed - so an armed guard crossed the village at
@@ -273,17 +259,6 @@ public class Config {
                 }
             )
             .defineInRange("guard_gun_max_range", 20.0, 4.0, 64.0);
-            // Armour now comes from data (this mod overrides guardvillagers:entities/guard_armor and puts a gun
-            // in the mainhand pool). Also arming from code meant two systems filled the same slot and the guard
-            // visibly swapped weapons right after spawning, so the code path is off by default.
-            this.guardGunsFromConfig = builder.comment(
-                new String[]{
-                   "If true, guards are also armed from the guardvillagers:guard entry in the mob config,",
-                   "in addition to the gun that this mod places in Guard Villagers' equipment loot table.",
-                   "Leave it false: two systems filling the same hand makes a guard swap weapons on spawn."
-                }
-            )
-            .define("guard_guns_from_config", false);
             // Guard Villagers gates the same behaviour with two config values (FriendlyFire and
             // friendlyFireCheckValue). Mirror both so a pack can tune a guard exactly like the reference.
             this.guardFriendlyFire = builder.comment(

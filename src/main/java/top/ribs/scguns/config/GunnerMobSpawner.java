@@ -93,17 +93,6 @@ public class GunnerMobSpawner {
          ItemStack heldItem = mob.getMainHandItem();
          if (heldItem.getItem() instanceof GunItem) {
             reassessWeaponGoal(mob);
-         } else if (event.getSlot() == EquipmentSlot.MAINHAND) {
-            // Guard Villagers arms a fresh guard *after* it joins the level, so the gun this compat gave it
-            // can be overwritten a few ticks later - that is the one case worth putting a gun back, and it
-            // is what "the replacement is not empty" describes (HANDOFF section 82).
-            //
-            // An empty main hand means the gun was taken: by a player, a hopper, an item frame. Re-arming
-            // there turned a disarmed guard into a gun dispenser, which is what the player reported
-            // (HANDOFF section 82.16) - take the weapon away and a new one appears.
-            if (!event.getTo().isEmpty()) {
-               GuardVillagersCompat.rearmReplacedGuardGun(mob);
-            }
          }
       }
    }
@@ -329,18 +318,10 @@ public class GunnerMobSpawner {
             ItemStack heldItem = mob.getMainHandItem();
             if (heldItem.getItem() instanceof GunItem) {
                reassessWeaponGoal(mob);
-            } else if (event.loadedFromDisk()) {
-               // A guard that comes back with its chunk keeps whatever it was carrying (HANDOFF section
-               // 82.16). Arming here would make "unload the chunk and come back" a way to conjure a new gun
-               // for a guard whose gun was taken - the goal-bearing branch above is the one a reload really
-               // needs, because goals are not saved with the entity. It keeps its own follow range either
-               // way.
-               resetFollowRange(mob);
-            } else if (!((Boolean)top.ribs.scguns.Config.COMMON.compat.guardGunsFromConfig.get()).booleanValue()
-               || !GuardVillagersCompat.equipGuardGun(mob)) {
-               // Guard Villagers compat (HANDOFF section 82): a guard spawns holding a sword or a
-               // crossbow like any other guard, and is equipped from this config's
-               // "guardvillagers:guard" entry instead. Every other mob falls through to the reset.
+            } else {
+               // Nothing is armed from code any more: guards get their gun from Guard Villagers' equipment
+               // loot table (data/guardvillagers/loot_table/entities/guard_armor.json), so there is no second
+               // system filling the same hand.
                resetFollowRange(mob);
             }
          }
@@ -358,55 +339,6 @@ public class GunnerMobSpawner {
       });
    }
 
-   /**
-    * Equips a Guard Villagers guard from this config's {@code guardvillagers:guard} entry, with the
-    * guard's own gun AI (HANDOFF section 82). The caller decides <i>whether</i> to arm the guard (see
-    * {@code GuardVillagersCompat.equipGuardGun}, which owns the spawn-chance roll); this method just does
-    * it, and is also the re-arm path for a guard whose slot Guard Villagers has refilled with a sword.
-    */
-   public static boolean equipGuardGun(PathfinderMob mob, float accuracy) {
-      if (!GuardVillagersCompat.isGuard(mob)) {
-         return false;
-      }
-
-      GunnerMobConfig.MobGunnerData gunnerData = GunnerMobConfig.getGunnerData(mob.getType());
-      if (gunnerData == null) {
-         return false;
-      }
-
-      // A guard can already be holding something because a player handed it that weapon - that is how Guard
-      // Villagers turns a villager into a guard in the first place. Replacing it makes the player watch their own
-      // sword turn into a gun, so by default only an empty hand is filled.
-      if (!((Boolean)top.ribs.scguns.Config.COMMON.compat.guardGunsReplaceExistingWeapons.get()).booleanValue()
-         && !mob.getMainHandItem().isEmpty()) {
-         return false;
-      }
-
-      Item gun = gunnerData.getRandomWeapon(mob.getRandom());
-      if (gun == null) {
-         return false;
-      }
-
-      ItemStack modifiedGun = createModifiedGun(mob, gun);
-      GunCurseUtil.applyCurseIfRoll(modifiedGun, mob.getRandom());
-               if (!(mob.getMainHandItem().getItem() instanceof GunItem)) {
-            mob.setItemSlot(EquipmentSlot.MAINHAND, modifiedGun);
-         }
-      mob.setDropChance(EquipmentSlot.MAINHAND, gunnerData.weaponDropChance());
-      if (!hasGunAttackGoal(mob)) {
-         // The mod's own gunner AI, not a guard-specific one (HANDOFF section 82.9): guards fight at the
-         // gun's ideal range like every other gunner, and this AI reserves no goal flags, so Guard
-         // Villagers' patrol, return-to-village, door and stroll goals keep running while it does.
-         mob.goalSelector.addGoal(2, new GuardGunAttackGoal(mob, modifiedGun, gunnerData.aiDifficulty(), accuracy));
-      }
-
-      mob.addTag("GunAttackAssigned");
-      // A guard keeps its own follow range. Giving it the raider's 64 blocks (what the thematic gunners
-      // get) sent armed guards chasing across the countryside and away from the village they exist to
-      // defend; resetFollowRange also undoes the modifier a previous version left on an armed guard.
-      resetFollowRange(mob);
-      return true;
-   }
 
    /**
     * Gives a mob its gun AI if it does not have it yet.
