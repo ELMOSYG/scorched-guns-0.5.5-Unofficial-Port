@@ -372,12 +372,11 @@ public class MeleeAttackHandler {
             continue;
          }
 
-         // Base damage follows the vanilla spear (chargeBaseDamage), not the gun's melee damage; the speed term
-         // then scales that base. Relative speed is used: a mob running into the charge is hit harder than one
-         // fleeing in the same direction.
-         float attackDamage = (Double) charge().chargeBaseDamage.get() > 0.0F
-            ? charge().chargeBaseDamage.get().floatValue() * getBanzaiDamageMultiplier(player, heldItem, target)
-            : 0.0F;
+         // Base damage is the ordinary melee sum (player attack + gun melee + bayonet enchantment + additional)
+         // with a flat 2 shaved off, so the charge is not a straight upgrade of a normal stab. The speed term then
+         // multiplies that base: relative speed means a mob running into the charge eats more than one fleeing.
+         float chargeBase = meleeDamageOf(player, heldItem, gunItem, target) - 2.0F;
+         float attackDamage = Math.max(0.0F, chargeBase) * getBanzaiDamageMultiplier(player, heldItem, target);
          attackDamage = (float)((double)Math.round((double)attackDamage * 100.0) / 100.0);
          if (target.hurt(damageSource, attackDamage)) {
             spawnSuccessfulHitParticles(player, target);

@@ -887,8 +887,6 @@ public class Config {
       /** Total cone angle in front of the player's view that the charge judges hits in. */
       public final DoubleValue hitAngleDegrees;
       public final IntValue damageIntervalTicks;
-      /** Base damage of one charge hit, referencing the vanilla spear (iron spear is about 3). */
-      public final DoubleValue chargeBaseDamage;
       public final DoubleValue damageScalingLevel1;
       public final DoubleValue damageScalingLevel2;
       public final DoubleValue damageScalingLevel3;
@@ -939,12 +937,6 @@ public class Config {
                }
             )
             .define("singleTargetStab", false);
-         this.chargeBaseDamage = builder.comment(
-               "Base damage of one bayonet charge hit, before the speed term.",
-               "This follows the vanilla spear instead of the gun's melee damage: a vanilla iron spear hits for about 3",
-               "(player base 1 plus the iron material bonus 2), diamond about 4 and netherite about 5. 3 is iron."
-            )
-            .defineInRange("chargeBaseDamage", 3.0, 0.0, 100.0);
          this.damageScalingLevel1 = builder.comment(
                new String[]{
                   "Speed damage scaling per bayonet banzai level (1, 2, 3), used by the original area charge:",

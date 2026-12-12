@@ -15,9 +15,8 @@ Changed
   interval default went from 25 to 15 ticks.
 - The charge's damage interval is now tracked per hit creature: one target can be judged once per
   `damageIntervalTicks` (15 by default), while a target that just entered the cone can be hit right away.
-- The charge's base damage now follows the vanilla spear instead of the gun's melee damage: 3.0 by default (roughly
-  an iron spear: player base 1 plus the iron bonus 2); the `chargeBaseDamage` option covers diamond (about 4) and
-  netherite (about 5).
+- The charge's base damage is now player attack + gun melee - 2 + bayonet enchantment + additional damage, and the
+  relative-speed term multiplies that base, so the speed bonus is a bigger absolute gain than before.
 - Charge damage now scales with the relative speed toward the target: charging into a mob that runs at the player hits
   harder than one fleeing the same way. The three existing bayonet speed factors still apply.
 - Fixed loot from bayonet kills showing up half a second to a second late: the charge's per-tick pass now runs on the
