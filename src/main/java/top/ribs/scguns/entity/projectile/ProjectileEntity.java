@@ -1317,10 +1317,11 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
    public void updateHeading() {
       double horizontalDistance = this.getDeltaMovement().horizontalDistance();
+      // Do NOT copy the new heading into yRotO/xRotO: those hold the previous tick's heading and are what the
+      // renderers interpolate from. Overwriting them made fast, gravity-affected rounds render as if they snapped
+      // to a new direction every tick.
       this.setYRot((float)(Mth.atan2(this.getDeltaMovement().x(), this.getDeltaMovement().z()) * (180.0 / Math.PI)));
       this.setXRot((float)(Mth.atan2(this.getDeltaMovement().y(), horizontalDistance) * (180.0 / Math.PI)));
-      this.yRotO = this.getYRot();
-      this.xRotO = this.getXRot();
    }
 
    public Gun.Projectile getProjectile() {

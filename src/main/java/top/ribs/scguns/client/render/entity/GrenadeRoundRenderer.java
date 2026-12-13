@@ -26,7 +26,7 @@ public class GrenadeRoundRenderer extends EntityRenderer<ProjectileEntity> {
          poseStack.pushPose();
          poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
          poseStack.mulPose(Axis.YP.rotationDegrees(entityYaw));
-         poseStack.mulPose(Axis.XP.rotationDegrees(entity.getXRot() - 90.0F));
+         poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entity.xRotO, entity.getXRot()) - 90.0F));
          float spin = ((float)entity.tickCount + partialTicks) * 12.0F;
          poseStack.mulPose(Axis.YP.rotationDegrees(spin));
          Minecraft.getInstance()

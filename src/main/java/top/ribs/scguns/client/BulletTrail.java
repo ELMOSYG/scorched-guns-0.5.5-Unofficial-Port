@@ -17,6 +17,9 @@ public class BulletTrail {
    private Vec3 motion;
    private float yaw;
    private float pitch;
+   /** Previous tick's heading, so the renderer can interpolate instead of snapping. */
+   private float yawO;
+   private float pitchO;
    private boolean dead;
    private final ItemStack item;
    private final int trailColor;
@@ -72,6 +75,8 @@ public class BulletTrail {
 
    public void tick() {
       this.age++;
+      this.yawO = this.yaw;
+      this.pitchO = this.pitch;
       this.position = this.position.add(this.motion);
       if (this.gravity != 0.0) {
          this.motion = this.motion.add(0.0, this.gravity, 0.0);
@@ -110,8 +115,16 @@ public class BulletTrail {
       return this.yaw;
    }
 
+   public float getYawO() {
+      return this.yawO;
+   }
+
    public float getPitch() {
       return this.pitch;
+   }
+
+   public float getPitchO() {
+      return this.pitchO;
    }
 
    public boolean isDead() {
