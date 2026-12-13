@@ -378,3 +378,20 @@ Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已
 
 因此：双手武器（步枪、霰弹枪、机枪、火箭筒等）隐藏盾牌是**有意为之**——双手都占用了，右手右键用于瞄准，本来也举不起盾。
 **状态**：⇒ 按设计保留；单手枪显示盾牌正常，无需修改。
+
+## F1 隐藏 GUI 时不隐藏本模组 HUD（原作同样存在）
+
+`HUDRenderHandler`（弹药条、准星、伤害数字等）和 `CrosshairHandler` 在绘制前**没有检查 `Minecraft.options.hideGui`**；
+全工程只有 `SulfurHeartsEventHandler` 检查了它。0.5.5 原版同样如此，所以按 F1 截图时弹药条和准星仍然显示。
+
+**状态**：⇒ 已记录，继承自原作；要修的话在 HUD 渲染入口加 `if (mc.options.hideGui) return;` 即可（未改）。
+
+## 单手枪第一人称不显示盾牌（未确认，疑似外部模组）
+
+- 双手武器隐藏副手盾牌是**设计行为**（`TwoHandedPose` 不实现 `canRenderOffhandItem()`）。
+- 单手武器（`OneHandedPose.canRenderOffhandItem()` 返回 true）本应正常显示盾牌；本地无法复现“单手枪时盾牌不可见”。
+- 报告者环境可能装了接管第一人称手部渲染的模组（First Person Model / Better Combat / Epic Fight 等）。
+
+**需要的取证**：模组列表、`latest.log`、是否只在举盾时不可见、单机/服务器、只装 scguns + 前置时是否复现。
+
+**状态**：⇒ 已记录，等待报告者信息；暂不改代码。
