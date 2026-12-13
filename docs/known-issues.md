@@ -351,8 +351,9 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 三个玩家报告（本地无法复现），初步判断多数属于客户端渲染/优化模组冲突，先记录取证要求：
 
 1. **Rocket 抖动、朝向不对**：`RocketRenderer` 与 0.5.5 字节码一致，同样直接用 `getXRot()` 旋转，未做 pitch 插值；
-   1.20.1 原版也不是插值版本。**2026-12-13 已确认是真实问题（很轻微）并修复**：弹道拖尾的朝向与长度改为 tick 间插值（yaw 用 rotLerp），
-   Rocket/Grenade 实体的俯仰也补了插值，且 `updateHeading` 不再覆盖上一 tick 角度；
+   1.20.1 原版也不是插值版本。**2026-12-13 已确认真实存在、0.5.5 原作同样有**：所有会渲染 3D 射弹模型的实体都会出现，
+   原因是客户端对射弹做了本地位置预测、与服务器同步包互相拉扯（`/tick rate 5` 可放大成碰撞箱抖动）。已修复：射弹只由服务器推进，
+   客户端跟随同步；同时拖尾朝向/长度改为 tick 间插值，Rocket/Grenade 实体俯仰也补了插值；
    仍需报告者提供模组列表（重点 Sodium/Embeddium/Iris、ImmediatelyFast、
    Entity Culling、First Person Model 类）与是否开光影，以及在只装 scguns + 前置时是否复现。
 2. **Truant 同时出现榴弹与子弹曳光**：不是双发。Truant 的四种榴弹弹种 `visible = true`、
