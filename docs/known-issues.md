@@ -367,3 +367,14 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 **需要的取证信息**：完整模组列表、`latest.log`、是否光影、单机/服务器、只装 scguns（+GeckoLib、Framework、
 Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已定位并修复：客户端预测与服务器同步互相拉扯（/tick rate 5 可放大成碰撞箱抖动），
 射弹客户端预测默认关闭；第 2、3 条等待报告者信息。
+
+## 双手枪隐藏副手盾牌是设计行为（不是 bug）
+
+玩家报告“手枪时左手盾牌看不见”。核对后：
+
+- `IHeldAnimation.canRenderOffhandItem()` 默认 false；`TwoHandedPose` 不覆盖它 → 双手武器隐藏副手。
+- `OneHandedPose` 覆盖为 true → 单手枪（手枪/左轮等）正常显示副手盾牌。
+- 第一人称 `GunRenderingHandler.onRenderOverlay` 对 `OFF_HAND` 有同样的判断：`gripType != ONE_HANDED && !canRenderOffhandItem()` 时直接 `return`，不渲染副手。
+
+因此：双手武器（步枪、霰弹枪、机枪、火箭筒等）隐藏盾牌是**有意为之**——双手都占用了，右手右键用于瞄准，本来也举不起盾。
+**状态**：⇒ 按设计保留；单手枪显示盾牌正常，无需修改。
