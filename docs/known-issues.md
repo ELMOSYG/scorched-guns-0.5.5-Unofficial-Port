@@ -345,3 +345,21 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 4. 把附魔最高等级退回 I（配合 1 + 等级仍然是 2 个）。
 
 **状态**：⇒ 2026-12-12 记录，⇒ 按玩家要求**暂不修改**；⇒ 如果后续觉得超模，再从上面前三个方案里挑一个实现。
+
+## 未确认的客户端视觉问题（2026-12-13 玩家反馈）
+
+三个玩家报告（本地无法复现），初步判断多数属于客户端渲染/优化模组冲突，先记录取证要求：
+
+1. **Rocket 抖动、朝向不对**：`RocketRenderer` 与 0.5.5 字节码一致，同样直接用 `getXRot()` 旋转，未做 pitch 插值；
+   1.20.1 原版也不是插值版本。需要报告者提供模组列表（重点 Sodium/Embeddium/Iris、ImmediatelyFast、
+   Entity Culling、First Person Model 类）与是否开光影，以及在只装 scguns + 前置时是否复现。
+2. **Truant 同时出现榴弹与子弹曳光**：不是双发。Truant 的四种榴弹弹种 `visible = true`、
+   `trailLengthMultiplier = 2.0`，与 0.5.5 原文件一致；曳光是 `S2CMessageBulletTrail` 打的视觉拖尾，
+   不是第二颗子弹。嫌碍眼可以调低客户端 `bulletTrailLengthMultiplier`（0.1 最小）或把该枪弹种改成
+   `visible: false`（会关掉拖尾消息）。
+3. **手枪左手盾牌不显示**：第一人称里手枪走 `ONE_HANDED`，本模组不取消副手渲染，只在举盾时平移枪身；
+   需要报告者确认是否装了 First Person Model / Better Combat / Epic Fight 等改手部渲染的模组，
+   以及是否是“只按右键举盾时看不到”还是“平时也看不到”。
+
+**需要的取证信息**：完整模组列表、`latest.log`、是否光影、单机/服务器、只装 scguns（+GeckoLib、Framework、
+Curios）时是否复现、相关视频或截图。**状态**：⇒ 等待报告者信息，暂不改代码。
