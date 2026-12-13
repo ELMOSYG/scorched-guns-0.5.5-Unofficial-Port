@@ -361,8 +361,6 @@ public class Config {
       public final IntValue selectorOffsetY;
       public final DoubleValue bulletTrailLifeMultiplier;
       public final DoubleValue bulletTrailLengthMultiplier;
-      /** Client-side projectile prediction. Off makes projectiles follow server sync only. */
-      public final BooleanValue projectileClientPrediction;
       public final BooleanValue puritySeals;
       public final DoubleValue dynamicCrosshairBaseSpread;
       public final DoubleValue dynamicCrosshairSpreadMultiplier;
@@ -446,13 +444,6 @@ public class Config {
                "The length of a drawn bullet trail, as a multiple of its natural length. Lower it if long tracers get in the way."
             )
             .defineInRange("bulletTrailLengthMultiplier", 1.0, 0.1, 4.0);
-         this.projectileClientPrediction = builder.comment(
-               "Client-side projectile prediction. It is OFF by default: predicting the movement locally made fast",
-               "projectiles (especially rockets) fight the server's position packets, so the model and its hitbox",
-               "slid sideways and snapped back. With it off, the client follows the server's position/rotation",
-               "packets. Turn it on only if you prefer the old prediction and can tolerate that jitter."
-            )
-            .define("projectileClientPrediction", false);
          this.puritySeals = builder.comment("If enabled, enables purity seals on weapons").define("puritySeals", true);
          this.dynamicCrosshairBaseSpread = builder.comment("The resting size of the Dynamic Crosshair when spread is zero.")
             .defineInRange("dynamicCrosshairBaseSpread", 1.0, 0.0, 5.0);

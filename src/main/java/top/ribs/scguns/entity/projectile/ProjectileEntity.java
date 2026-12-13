@@ -587,12 +587,12 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
       }
 
-      // On the client, movement can either be predicted locally or left to the server's sync packets. The
-      // default keeps 0.5.5's local prediction; setting projectileClientPrediction=false is the diagnostic
-      // switch for projectiles that appear to slide sideways and snap back.
-      boolean simulateHere = !this.level().isClientSide
-         || (Boolean) Config.CLIENT.display.projectileClientPrediction.get();
-      if (simulateHere) {
+      // Only the server moves projectiles. The client used to predict the movement locally as well, which made
+      // fast rounds (rockets especially) race ahead of the server and get yanked back by every position packet:
+      // the model and its hitbox slid sideways and snapped back. Following the server's sync keeps the reported
+      // position and the rendered one identical. (At the artificial /tick rate values below 20 the motion is
+      // then stepwise, exactly like other server-driven entities; at 20 tps it is smooth.)
+      if (!this.level().isClientSide) {
          double nextPosX = this.getX() + this.getDeltaMovement().x();
          double nextPosY = this.getY() + this.getDeltaMovement().y();
          double nextPosZ = this.getZ() + this.getDeltaMovement().z();
