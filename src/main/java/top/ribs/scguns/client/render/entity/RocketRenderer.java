@@ -29,8 +29,11 @@ public class RocketRenderer extends EntityRenderer<RocketEntity> {
          poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
          poseStack.mulPose(Axis.YP.rotationDegrees(entityYaw));
          poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entity.xRotO, entity.getXRot()) - 90.0F));
-         float spin = ((float)entity.tickCount + partialTicks) * 12.0F;
-         poseStack.mulPose(Axis.YP.rotationDegrees(spin));
+         // No roll. The rocket model's long axis is its local Y, so this YP rotation was a fast roll
+         // (12 degrees per tick, 240 degrees per second) around the flight axis. The rocket's fins made that
+         // read as a sideways flicker/twitch; the grenade rounds use the same rotation but their body is
+         // radially symmetric, which is why only rocket guns showed it.
+         // (If a slow roll is wanted later, keep it under ~2 degrees per tick.)
          Minecraft.getInstance()
             .getItemRenderer()
             .renderStatic(entity.getItem(), ItemDisplayContext.NONE, 15728880, OverlayTexture.NO_OVERLAY, poseStack, renderTypeBuffer, entity.level(), 0);
