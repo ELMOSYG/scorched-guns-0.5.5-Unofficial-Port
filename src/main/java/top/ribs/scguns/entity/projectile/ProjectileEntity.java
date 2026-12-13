@@ -587,12 +587,19 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
       }
 
-      double nextPosX = this.getX() + this.getDeltaMovement().x();
-      double nextPosY = this.getY() + this.getDeltaMovement().y();
-      double nextPosZ = this.getZ() + this.getDeltaMovement().z();
-      this.setPos(nextPosX, nextPosY, nextPosZ);
-      if (this.projectile.isGravity()) {
-         this.setDeltaMovement(this.getDeltaMovement().add(0.0, this.modifiedGravity, 0.0));
+      // On the client, movement can either be predicted locally or left to the server's sync packets. The
+      // default keeps 0.5.5's local prediction; setting projectileClientPrediction=false is the diagnostic
+      // switch for projectiles that appear to slide sideways and snap back.
+      boolean simulateHere = !this.level().isClientSide
+         || (Boolean) Config.CLIENT.display.projectileClientPrediction.get();
+      if (simulateHere) {
+         double nextPosX = this.getX() + this.getDeltaMovement().x();
+         double nextPosY = this.getY() + this.getDeltaMovement().y();
+         double nextPosZ = this.getZ() + this.getDeltaMovement().z();
+         this.setPos(nextPosX, nextPosY, nextPosZ);
+         if (this.projectile.isGravity()) {
+            this.setDeltaMovement(this.getDeltaMovement().add(0.0, this.modifiedGravity, 0.0));
+         }
       }
 
       if (this.tickCount >= this.life) {
