@@ -447,11 +447,12 @@ public class Config {
             )
             .defineInRange("bulletTrailLengthMultiplier", 1.0, 0.1, 4.0);
          this.projectileClientPrediction = builder.comment(
-               "Client-side projectile prediction. If projectiles (especially fast rockets) slide sideways and then",
-               "snap back, set this to false: the client then stops moving them itself and follows the server's",
-               "position/rotation packets instead."
+               "Client-side projectile prediction. It is OFF by default: predicting the movement locally made fast",
+               "projectiles (especially rockets) fight the server's position packets, so the model and its hitbox",
+               "slid sideways and snapped back. With it off, the client follows the server's position/rotation",
+               "packets. Turn it on only if you prefer the old prediction and can tolerate that jitter."
             )
-            .define("projectileClientPrediction", true);
+            .define("projectileClientPrediction", false);
          this.puritySeals = builder.comment("If enabled, enables purity seals on weapons").define("puritySeals", true);
          this.dynamicCrosshairBaseSpread = builder.comment("The resting size of the Dynamic Crosshair when spread is zero.")
             .defineInRange("dynamicCrosshairBaseSpread", 1.0, 0.0, 5.0);

@@ -364,4 +364,5 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
    以及是否是“只按右键举盾时看不到”还是“平时也看不到”。
 
 **需要的取证信息**：完整模组列表、`latest.log`、是否光影、单机/服务器、只装 scguns（+GeckoLib、Framework、
-Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条的插值问题已修（1.2.1）；第 2、3 条等待报告者信息。
+Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已定位并修复：客户端预测与服务器同步互相拉扯（/tick rate 5 可放大成碰撞箱抖动），
+射弹客户端预测默认关闭；第 2、3 条等待报告者信息。
