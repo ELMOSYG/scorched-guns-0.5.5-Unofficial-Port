@@ -3,9 +3,13 @@
 这份文件记录**已知但尚未修**的问题，以及每个问题评估过的方案与取舍。
 修掉一条就删一条，别让它变成第二个 HANDOFF。
 
+**来源标记**：每条标题前的方括号说明问题从哪来——
+`[原作]` 上游 0.5.5 就有的行为；`[移植]` 1.21.1/NeoForge 迁移或本移植引入；
+`[兼容]` 第三方模组联动；`[未确认]` 玩家报告、本地未复现、等待信息；`[提案]` 未排期的设计提案。
+
 ---
 
-## 1. 枪械在铁砧修复会越修越贵，而砂轮虽然能重置却会洗掉附魔
+## [原作] 1. 枪械在铁砧修复会越修越贵，而砂轮虽然能重置却会洗掉附魔
 
 **影响**：高。这是"装备会一步步失去维护能力"的问题，而且原版那个解法有代价。
 
@@ -45,7 +49,7 @@ ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, 
 
 ---
 
-## 2. 机瞄相机骨骼会有固定偏移
+## [移植] 2. 机瞄相机骨骼会有固定偏移
 
 **影响**：中（只影响用了相机骨骼的枪；原版 141 把不受影响）。
 
@@ -58,7 +62,7 @@ ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, 
 
 ---
 
-## 3. Create 动力合成与枪械工作台的材料不一致
+## [移植] 3. Create 动力合成与枪械工作台的材料不一致
 
 **影响**：中（有 Create 的整合包里能绕过蓝图与部分材料）。
 
@@ -70,13 +74,13 @@ ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, 
 
 ---
 
-## 4. 1.20.1 优化 mod 未收尾
+## [移植] 4. 1.20.1 优化 mod 未收尾
 
 `E:\mod\scguns-optimizer`，5 个 mixin 全部生效（实测约 10% 提升），
 但还留着反射打印日志，没有 README。
 
 
-## Bullet holes on a rotated physics structure face the wrong way
+## [兼容] Bullet holes on a rotated physics structure face the wrong way
 
 A hole fired at a **Sable** sub-level that is tilted or rotated lands on the wrong plane. On an ordinary block it is
 correct, which is why this only shows up with physics mods installed.
@@ -116,7 +120,7 @@ The reason this was not done in the 1.0.8 cycle: the four edits touch a network 
 constructor ordering (`super()` must be the first statement, so the normal has to be assigned after it). Getting it
 wrong does not fail loudly at runtime - it silently draws holes on the wrong plane - so it needs a client to look at.
 
-## Maid compat: the particle option is in the TOML but not on the in-game screen (RESOLVED 1.2.1)
+## [兼容] Maid compat: the particle option is in the TOML but not on the in-game screen (RESOLVED 1.2.1)
 
 `hide_gun_hit_particles` (section `[shield]` of `config/scg2_maid_compat-common.toml`) exists and works, but it is
 not offered by the in-game Cloth Config screens, so a player can only change it by editing the file.
@@ -127,7 +131,7 @@ block `SCG2TLMClothConfigListener` adds to TLM's screen) share, with English and
 the maid compat's lang files.
 Reported 2026-11-20; fixed in 1.2.1.
 
-## Beams: first-person and third-person are two different drawings
+## [移植] Beams: first-person and third-person are two different drawings
 
 The client beam code has two entry points and they are not interchangeable:
 
@@ -150,7 +154,7 @@ packet, so the first version left every beam permanently active - one endless li
 which read as the mining laser on guns that were semi-automatic beams. The server now schedules
 `S2CMessageStopBeam` two ticks after each shot.
 
-## IronsLib 长矛移植：`canSprint = true` 会让所有物品的右键打断疾跑
+## [兼容] IronsLib 长矛移植：`canSprint = true` 会让所有物品的右键打断疾跑
 
 有玩家报告的「vanilla backport」长矛 mod 存在这个问题：它给长矛加了 `canSprint = true`，结果右键使用任意物品
 都会打断疾跑。按 IronsLib 2.4.0 的实现（`UseEffects`）：
@@ -179,7 +183,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 完整机制与移植笔记见 [`spear-and-kinetic-weapons.md`](spear-and-kinetic-weapons.md)。
 
-## 射弹命中判定比看到的碰撞箱宽 0.3 格
+## [原作] 射弹命中判定比看到的碰撞箱宽 0.3 格
 
 现象：子弹明显擦着实体边缘飞过也算命中，实测大约多出 0.3 格。
 
@@ -196,11 +200,11 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 `projectile size` 对碰撞箱做一次膨胀（`getBbWidth() * 0.5`），这是「大子弹更容易打中」的刻意设计，不是这次的
 0.3 格来源；如果还觉得偏宽，下一步可以把这一项也做成配置或按尺寸缩放。
 
-## Modular Golems（傀儡装配）
+## [兼容] Modular Golems（傀儡装配）
 
 人形傀儡可以持枪射击，但节奏按它自己的远程攻击走（自动武器打几发会停一下）。当前状态可用，优先级低，细节见 `docs/modular-golems.md`。
 
-## 吉布斯弹 / 贝奥武夫弹的抢夺奖励：待重新设计
+## [移植] 吉布斯弹 / 贝奥武夫弹的抢夺奖励：待重新设计
 
 **原版 0.5.5**：这两种弹丸（以及炮塔火力）在击杀时通过 Forge 的 `LootingLevelEvent` 临时提高抢夺等级——贝奥武夫 +3、
 吉布斯 +4，再由战利品表自己的 `enchanted_count_increase` 决定多掉多少。枪和盾不会变多，因为它们的表没挂这个函数。
@@ -265,11 +269,11 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 `cog_minion` 的晶碳粒是 `0~1 + round(3 × U(1..4))` = **3~13 个**，吉布斯（+4 级）= **4~17 个**；空手只有 0~1。
 换句话说这不是额外刷出来的，而是这张表本来就按抢夺等级设计，原版拿抢夺 III 的剑也一样（+3 级）。
 
-## 待做提案
+## [提案] 待做提案
 
 警卫换弹时后撤、试炼大厅战利品注入这两条还没实现，方案与注意事项记在 `docs/proposals.md`。
 
-## 持枪生物换装会覆盖生物原本持有的武器
+## [原作] 持枪生物换装会覆盖生物原本持有的武器
 
 **机制**：`config/GunnerMobSpawner` 在 `FinalizeSpawnEvent` 里给命中 `data/scguns/entity/gunner_mobs.json` 的生物
 （或没配数据的怪物，走等级随玩家进度的分支）打上 `MobGunner`/`ThematicGunner`（或 `ProgressionGunner`）标签；
@@ -295,7 +299,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 仍存在的缺口：如果某些怪出生时主手为空但确实带着别的 mod 的重要装备逻辑（例如靠 NBT 记录的武器），目前没有逐
 生物白名单，只能靠数据包把该生物移出 `gunner_mobs.json` 或继续用配置关掉替换。
 
-## 贯穿弹的穿透在飞行途中接近无限
+## [原作] 贯穿弹的穿透在飞行途中接近无限
 
 **机制**：`collateral`（⇒ 贯穿弹）等级大于 0 时，`ProjectileEntity.tick` 走 `findEntitiesOnPath`
 （⇒ `ProjectileEntity:534-541` ✓）收集这一 tick 线段上的**全部**实体并逐个调用 `onHit`；
@@ -322,7 +326,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 ⇒ 旧行为保留在 `compat` 段之外的 `gameplay.legacyCollateralPiercing`（⇒ 默认 false ✓），⇒ 打开即回到旧系统 ✓。
 ⇒ 特殊弹种（⇒ `OsborneSlugProjectileEntity`、⇒ `BlazeRodProjectileEntity` ✓）本来就有自己的预算，⇒ 不走这条开关 ✓
 
-## 贯穿弹附魔的改动属于变相增强
+## [移植] 贯穿弹附魔的改动属于变相增强
 
 **背景**：0.5.5 的贯穿弹（`collateral`）在射弹飞行途中不因命中实体而消失，等价于“路径上每个目标都吃一次”；
 1.2.1 改成原版穿透式的确定性规则：最多穿透 `1 + 附魔等级` 个目标、同一目标只结算一次、由近到远。
@@ -346,7 +350,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 **状态**：⇒ 2026-12-12 记录，⇒ 按玩家要求**暂不修改**；⇒ 如果后续觉得超模，再从上面前三个方案里挑一个实现。
 
-## 未确认的客户端视觉问题（2026-12-13 玩家反馈）
+## [未确认] 客户端视觉问题（2026-12-13 玩家反馈）
 
 三个玩家报告（本地无法复现），初步判断多数属于客户端渲染/优化模组冲突，先记录取证要求：
 
@@ -368,7 +372,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已定位并修复：客户端预测与服务器同步互相拉扯（/tick rate 5 可放大成碰撞箱抖动），
 射弹客户端预测默认关闭；第 2、3 条等待报告者信息。
 
-## 双手枪隐藏副手盾牌是设计行为（不是 bug）
+## [原作] 双手枪隐藏副手盾牌是设计行为（不是 bug）
 
 玩家报告“手枪时左手盾牌看不见”。核对后：
 
@@ -379,14 +383,14 @@ Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已
 因此：双手武器（步枪、霰弹枪、机枪、火箭筒等）隐藏盾牌是**有意为之**——双手都占用了，右手右键用于瞄准，本来也举不起盾。
 **状态**：⇒ 按设计保留；单手枪显示盾牌正常，无需修改。
 
-## F1 隐藏 GUI 时不隐藏本模组 HUD（原作同样存在）
+## [原作] F1 隐藏 GUI 时不隐藏本模组 HUD
 
 `HUDRenderHandler`（弹药条、准星、伤害数字等）和 `CrosshairHandler` 在绘制前**没有检查 `Minecraft.options.hideGui`**；
 全工程只有 `SulfurHeartsEventHandler` 检查了它。0.5.5 原版同样如此，所以按 F1 截图时弹药条和准星仍然显示。
 
 **状态**：⇒ 已记录，继承自原作；要修的话在 HUD 渲染入口加 `if (mc.options.hideGui) return;` 即可（未改）。
 
-## 单手枪第一人称不显示盾牌（未确认，疑似外部模组）
+## [未确认] 单手枪第一人称不显示盾牌（疑似外部模组）
 
 - 双手武器隐藏副手盾牌是**设计行为**（`TwoHandedPose` 不实现 `canRenderOffhandItem()`）。
 - 单手武器（`OneHandedPose.canRenderOffhandItem()` 返回 true）本应正常显示盾牌；本地无法复现“单手枪时盾牌不可见”。
