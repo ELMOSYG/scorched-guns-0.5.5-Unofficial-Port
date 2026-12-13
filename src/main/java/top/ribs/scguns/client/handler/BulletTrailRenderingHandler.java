@@ -131,7 +131,7 @@ public class BulletTrailRenderingHandler {
                   // Interpolate the heading between ticks. Gravity rounds (rockets, grenade rounds) change pitch
                   // every tick, and snapping to the newest heading every frame made the beam look like it jittered
                   // and pointed the wrong way.
-                  poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(deltaTicks, trail.getYawO(), trail.getYaw()) - 90.0F));
+                  poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(deltaTicks, trail.getYawO(), trail.getYaw()) - 90.0F));
                   poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(deltaTicks, trail.getPitchO(), trail.getPitch())));
                   poseStack.mulPose(Axis.XP.rotationDegrees(45.0F));
                   poseStack.scale(0.05625F, 0.05625F, 0.05625F);
