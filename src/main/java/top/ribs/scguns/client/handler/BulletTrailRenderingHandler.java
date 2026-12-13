@@ -146,8 +146,12 @@ public class BulletTrailRenderingHandler {
                   // the gun's configured trail thickness, which for a shotgun is a ~1.8 block bar
                   // per pellet - 26 of them across the view. This is the knob for shortening it.
                   double lengthMultiplier = Config.clientOr(Config.CLIENT.display.bulletTrailLengthMultiplier);
+                  // Age is counted in whole client ticks. Drawing the beam length from the integer age made it
+                  // grow in 50 ms steps while its position moved smoothly every frame - a subtle "pumping" jitter.
+                  // Interpolating the age keeps the growth per-frame.
+                  double smoothAge = (double)trail.getAge() + (double)deltaTicks;
                   int size = (int)(Math.min(
-                     (double)((trail.getAge() + 1) * 30) * trail.getTrailThickness() * (double)speedFactor,
+                     (smoothAge + 1.0) * 30.0 * trail.getTrailThickness() * (double)speedFactor,
                      (double)baseSize * trail.getTrailThickness() * (double)speedFactor
                   ) * lengthMultiplier);
                   int color = trail.getTrailColor();
