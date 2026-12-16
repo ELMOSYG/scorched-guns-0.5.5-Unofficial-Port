@@ -242,6 +242,12 @@ minecraft:chests/trial_chambers/supply
   补充：`GunMobValues.getEliteChance` 没被调用，精英率实际不随难度缩放（仍 0.2）；
   `enemyBulletDamage`（4.5）是无人读取的死配置。
 
+**实测验证（2026-12-16）**：HARD 下尸壳用 `scguns:drill` 命中玩家约 **16 点**。`drill.json` 的
+`projectile.damage = 13.5`，按公式：`13.5 × 0.65（AI HARD）× 1.5（原版 HARD 玩家受击）= 13.16`（躯干），
+再 ×1.25 爆头 = **16.45**，与实测吻合。对照：NORMAL 躯干 `6.75` / 爆头 `8.44`；HARD 爆头约为 NORMAL 躯干的
+2.44 倍、约为枪面值 13.5 的 1.22 倍。若再暴击（drill 5%，默认 ×1.5）：HARD 躯干 19.74、暴击爆头 24.68。
+这正是 5.3 双重缩放的实测证据。
+
 **可选修正方向**：
 
 - A. `bullet.json` 的 scaling 改 `never`，只保留 AI 系数；此时 HARD 0.65 只有 1.3×，要再调 hard ≈ 0.75 才是 1.5× normal；
