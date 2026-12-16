@@ -159,21 +159,23 @@ datapacks/<名称>/data/scguns/guns/<枪>.json       整份覆盖（不是合并
 
 ## 8. 盾牌格挡与斯巴达盾牌（Spartan Shields Unofficial）
 
-枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`。**2026-12-16 起按单颗弹丸的伤害结算**：
+枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`。**2026-12-16 起按弹丸自身单颗伤害结算**：
+阈值用 `ProjectileEntity.getDamage()`（受击前、未计暴击/目标护甲/弹射物保护），而不是传入的已减伤 `damage`。
 
-- **盾耐久规则**：`damage >= 3.0F` 的真实命中固定 `shield.hurtAndBreak(12, ...)`（原版规则，不再 `1 + floor(damage)`）；
-  `damage < 3.0F` 的小弹丸**不扣盾耐久**（否则霰弹 26 颗 ×12 = 312 点/枪，盾瞬间见底）。
-- `damage < 3.0F`（原版盾牌阈值）→ 主伤害 0、**无 0.5 最小伤害、不扣盾耐久、不掷破盾**；
+- **盾耐久规则**：自身伤害 `>= 3.0F` 的真实命中固定 `shield.hurtAndBreak(12, ...)`（原版规则，不再 `1 + floor(damage)`）；
+  自身伤害 `< 3.0F` 的小弹丸**不扣盾耐久**（否则霰弹 26 颗 ×12 = 312 点/枪，盾瞬间见底）。
+- 自身伤害 `< 3.0F`（原版盾牌阈值）→ 主伤害 0、**无 0.5 最小伤害、不扣盾耐久、不掷破盾**；
   普通小弹丸（BasicBullet 等）不穿透；但 **8 种特殊弹的穿透不受 3 点门槛限制**（见下），
   例如 BearPackShell 霰弹（brawler 1.72/颗、inertial 1.78/颗、kiln_gun 1.65/颗、newborn_cyst 2.25/颗、
   ribs_glory 3.0/颗）仍按 40% 穿透，`echoes_2` 的 SculkCell 2.44/颗 也按 70% 穿透。
-- `damage >= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；主伤害 0；盾固定扣 12 耐久；
+- 自身伤害 `>= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；主伤害 0；盾固定扣 12 耐久；
+  即使该发被目标护甲/弹射物保护减到 3 以下，仍按高伤弹丸处理（13.5 伤害被弹射物保护 IV 减到 2.7 也不会丢掉 0.5）；
   盾没碎时再按原有的 `shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9）掷破盾：
   成功只影响**后续**射击（玩家 100 tick 冷却 / 非玩家把盾打落在地），破盾那一发的主伤害仍被挡下。
 - **8 种特殊弹的穿透伤害保留且不受 `damage` 门槛限制**：BearPackShell 40%、Beowulf 30%、Krahg 40%、
   MicroJet 20%、OsborneSlug 75%、Plasma 25%、Ramrod 35%、SculkCell 70%，随附减益同样保留；
   这些子类的 `blocked` 分支是无条件 `if (blocked)`；`<3` 时仍无 0.5 / 不扣盾耐久 / 不掷破盾。
-- `AdvancedRound` / `GibbsRound` / 基础弹 / Shotball：格挡后没有穿透伤害（`>=3` 时仍有 0.5 最小伤害）。
+- `AdvancedRound` / `GibbsRound` / 基础弹 / Shotball：格挡后没有穿透伤害（自身伤害 `>=3` 时仍有 0.5 最小伤害）。
 - 护甲耐久限频（`GunArmorDurabilityHandler`）按**每个护甲槽位**各自 10 ticks 计时；`Armor Damage Limit`
   逐槽发事件时四件都会正常掉耐久，只有同窗口的后续弹丸才被跳过。
 - 盾牌识别统一走 `ShieldHelper.isShield(stack)`（`ItemAbilities.SHIELD_BLOCK`）：原版 / 斯巴达 / 沉浸工程及

@@ -1774,11 +1774,18 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
-         // A tiny projectile (damage < 3 - a shotgun pellet carries the full shot's damage divided
-         // by its projectile amount) does not touch a raised shield at all: no 0.5 counter-damage,
-         // no shield durability loss, no disable roll and no penetration. Special rounds keep
-         // their data-driven penetrating fraction, but their subclasses only apply it at >= 3.
-         if (damage < 3.0F) {
+         // The tiny-pellet test uses the round's OWN per-projectile damage (before crit, target
+         // armor and Projectile Protection), not the post-mitigation number passed as `damage`.
+         // A 13.5-damage round reduced to 2.7 by Projectile Protection IV is still a real hit and
+         // must keep the 0.5 counter-damage, the 12 durability wear and the disable roll. A real
+         // shotgun pellet is ~0.7-2.9 before any of that, so it stays a no-op on the shield.
+         // Special rounds keep their data-driven penetrating fraction (applied by their subclasses
+         // whenever they are blocked, regardless of this threshold).
+         float projectileDamage = damage;
+         if (projectile instanceof ProjectileEntity projectileEntity) {
+            projectileDamage = projectileEntity.getDamage();
+         }
+         if (projectileDamage < 3.0F) {
             return true;
          }
 
