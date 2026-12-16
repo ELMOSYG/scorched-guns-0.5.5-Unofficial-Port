@@ -791,7 +791,10 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       // reports first. Whether the shot is a headshot is therefore decided against the body clip's own
       // point on the same ray: the head has to be no more than half a block further along it.
       boolean headshot = false;
-      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity) {
+      // Only player-fired rounds can score headshots. Mob-fired rounds used to inherit the
+      // 1.25x headshot bonus (their aim point sits near the player's head box) on top of the
+      // AI damage multiplier and vanilla's hard-mode player damage scaling.
+      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity && this.shooter instanceof Player) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
          if (headshotBox != null) {
             AABB box = headshotBox.getHeadshotBox((LivingEntity)entity);
@@ -1352,6 +1355,11 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    }
 
    public float getCriticalDamage(ItemStack weapon, RandomSource rand, float damage) {
+      // Critical hits are a player-facing mechanic: a mob's round uses the same weapon stack
+      // and therefore used to roll the gun's critical chance against the player as well.
+      if (!(this.shooter instanceof Player)) {
+         return damage;
+      }
       float chance = GunModifierHelper.getCriticalChance(weapon);
       if (rand.nextFloat() < chance) {
          float critMultiplier = this.modifiedGun.getProjectile().getCritDamageMultiplier();

@@ -226,6 +226,20 @@ minecraft:chests/trial_chambers/supply
 - 或只让 `headShotDamageMultiplier` 在“玩家打怪”时生效（怪打玩家按 1.0）；
 - 注意 `enableHeadShots=false` 会把玩家打怪的爆头一起关掉。
 
+**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：按作者要求，**非玩家射手的弹丸不再暴击、也不再爆头**
+（与 Minecraft 的整体环境一致）。改动只在 `ProjectileEntity`：
+
+- `getCriticalDamage(...)` 开头：`if (!(this.shooter instanceof Player)) return damage;`
+  （所有弹丸子类都调用它，AI 弹丸不再掷枪械暴击率）；
+- `getHitResult(...)` 的爆头判定增加 `this.shooter instanceof Player` 条件
+  （所有命中路径的 `EntityResult.headshot` 都出自这里，子类的 `if (headshot)` 乘区也随之不再触发）。
+
+玩家射手的暴击/爆头行为不变；炮塔/掠夺者等非玩家射手自然也不再有暴击与爆头。
+**未改** 5.3 的困难双重缩放，也**未改** 5.1 的僵尸枪手标签（仍待决定）。
+构建：`gradle build -Pport_version=1.2.2-dev -Pmod_version=1.5.0+1.2.2-dev`；已装入当前客户端 `mods/`
+（替换 `scguns-1.2.1-coldfix.jar`，旧 jar 备份在 `E:\mod\backups\scguns-1.2.1-coldfix-before-nonplayer-critfix.jar`）
+与 `E:\Server\mods`；服务端临时启动冒烟测试 `Done (10.952s)`。尚未发版/打 tag。
+
 ### 5.3 困难难度：实际约 1.95× 普通，不是 1.5×
 
 **现状（代码核实）**：
