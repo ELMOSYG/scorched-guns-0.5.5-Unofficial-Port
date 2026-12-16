@@ -71,6 +71,13 @@ import top.ribs.scguns.util.GunModifierHelper;
 public class MeleeAttackHandler {
    private static final float ENCHANTMENT_DAMAGE_SCALING_FACTOR = 0.7F;
    private static final float BASE_SPEED_DAMAGE_SCALING_FACTOR = 0.0F;
+   /** Vanilla sprint is 1.3x the movement-speed attribute. */
+   private static final double SPRINT_ATTRIBUTE_MULTIPLIER = 1.3;
+   /**
+    * Converts the movement-speed attribute to steady-state blocks/tick: 0.1 walk -> ~0.216,
+    * 0.13 sprint -> ~0.281, 0.182 (Speed II + sprint) -> ~0.393 - the speeds actually travelled.
+    */
+   private static final double SPEED_ATTRIBUTE_TO_BLOCKS_PER_TICK = 2.16;
    private static final String WALL_COLLISION_COOLDOWN_TAG = "WallCollisionCooldown";
    private static final String MELEE_COOLDOWN_TAG = "MeleeCooldown";
    private static final String KNOCKBACK_GRACE_TAG = "KnockbackGracePeriod";
@@ -675,12 +682,33 @@ public class MeleeAttackHandler {
       Vec3 targetMotion = target.getDeltaMovement();
       double horizontalLook = Math.sqrt(look.x * look.x + look.z * look.z);
       if (horizontalLook < 1.0E-4) {
-         return Math.max(0.0, motion.length() - targetMotion.length());
+         double playerHorizontal = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
+         double targetHorizontal = Math.sqrt(targetMotion.x * targetMotion.x + targetMotion.z * targetMotion.z);
+         return Math.max(0.0, Math.min(playerHorizontal, maxForwardRunSpeed(player)) - targetHorizontal);
       }
 
       double playerForward = (look.x * motion.x + look.z * motion.z) / horizontalLook;
+      // Do not let transient velocity spikes beat real running speed: a sprint-jump adds a +0.2
+      // blocks/tick impulse (and vertical speed was already ignored), so an airborne hit used to
+      // pay much more than sprinting under Speed II. Cap the player's term at the speed implied by
+      // the movement-speed attribute (which Speed/Slowness already modify): sprint-jump now pays
+      // a sprint's speed, never more; Speed II still raises it normally.
+      playerForward = Math.min(playerForward, maxForwardRunSpeed(player));
       double targetForward = (look.x * targetMotion.x + look.z * targetMotion.z) / horizontalLook;
       return Math.max(0.0, playerForward - targetForward);
+   }
+
+   /**
+    * The player's steady-state run speed from {@link Attributes#MOVEMENT_SPEED}, in blocks/tick.
+    * This deliberately ignores the one-tick +0.2 forward impulse vanilla adds when sprint-jumping.
+    */
+   private static double maxForwardRunSpeed(ServerPlayer player) {
+      double attributeSpeed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+      if (player.isSprinting()) {
+         attributeSpeed *= SPRINT_ATTRIBUTE_MULTIPLIER;
+      }
+
+      return attributeSpeed * SPEED_ATTRIBUTE_TO_BLOCKS_PER_TICK;
    }
 
    private static double horizontalForwardSpeed(ServerPlayer player) {
