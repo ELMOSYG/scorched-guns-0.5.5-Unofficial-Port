@@ -281,4 +281,28 @@ minecraft:chests/trial_chambers/supply
 **建议优先级**：先做 5.1 的标签（改动最小、同时解决设定与增援滚雪球）；5.2 / 5.3 涉及玩家→怪的爆头/暴击与
 全体玩家伤害，需要单独确认后再动。
 
-**状态**：⇒ 2026-12-16 **5.2、5.3 已实现**（dev 构建 `1.2.2-dev`，未发版）；**5.1 仍仅记录**、未修改。
+## 5.4 射弹极快消耗护甲耐久（2026-12-16，已实现）
+
+**机制（代码核实）**：
+
+- 每个霰弹弹丸、每 tick 的 beam 都是独立 `hurt()`：`ProjectileEntity.onHit` 命中后把目标
+  `invulnerableTime` 清回 0（约 line 1000）；`AIGunEvent.performBeamAttack` 每 tick 同样清
+  `invulnerableTime`（line 92/95 附近），好让多弹丸/持续光束的伤害全部生效。
+- 原版 `LivingEntity.doHurtEquipment` 每次 hurt 按 `max(1, damage / 4)` 扣**每件**护甲耐久；
+  而弹丸的 `damage` 是“枪面值 / 弹丸数”（`ProjectileEntity.getaFloat()` line 407）：
+  例如 Boomstick `22.0 / 26 ≈ 0.85` → 仍然按**最少 1 点**扣。
+- 结果：Boomstick 一枪 26 弹丸 = 每件护甲 **26 点**耐久（不是 26 点总量）；beam 约 **20 点/秒**。
+  Armor Damage Limit 的 5%/次上限没有用——每次扣的已经是原版最低的 1 点。0.5.5 同样如此（继承机制）。
+
+**修复（已实现，dev 构建 `1.2.2-dev`）**：
+
+- 新增 `event/GunArmorDurabilityHandler`，监听 NeoForge `ArmorHurtEvent`；
+- 对 Scorched Guns 来源的伤害（`damage_type` 为 `scguns:bullet` / `scguns:melee`、`directEntity` 是
+  `ProjectileEntity`、或持 `GunItem` 的 shooter 打出的 AI beam `mob_attack`）：**同一受害者每 10 ticks
+  最多只让一次 `ArmorHurtEvent` 扣护甲耐久**，窗口内的后续事件 `setCanceled(true)`；窗口外重新允许。
+  10 ticks 即原版 hurt-immunity 窗口，只是这里只用于护甲耐久；
+- **生命伤害不变**（仍能吃满所有弹丸）；首击的护甲扣点仍按原版 / Armor Damage Limit 的公式；
+- 对所有 `LivingEntity` 生效（玩家与穿甲怪物一致）：霰弹多弹丸 → 每 10 ticks 至多约 1 点/件（首颗），
+  beam → 由约 20 点/秒降至约 2 点/秒；高单发仍正常按 `damage / 4` 扣。
+
+**状态**：⇒ 2026-12-16 **5.2、5.3、5.4 已实现**（dev 构建 `1.2.2-dev`，未发版）；**5.1 仍仅记录**、未修改。
