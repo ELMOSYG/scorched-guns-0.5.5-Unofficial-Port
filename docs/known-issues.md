@@ -271,7 +271,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 ## [提案] 待做提案
 
-警卫换弹时后撤、试炼大厅战利品注入、贯穿弹附魔调整这几条还没实现，方案与注意事项记在 `docs/proposals.md`。持枪敌人与整体难度相关（持枪僵尸概率减半与增援不带枪、非玩家不暴击不爆头、困难双重缩放去除、射弹护甲耐久限频）已在 1.2.2-dev 中实现，记录见 `docs/proposals.md` 第 5 节。
+警卫换弹时后撤、试炼大厅战利品注入、贯穿弹附魔调整这几条还没实现，方案与注意事项记在 `docs/proposals.md`。持枪敌人与整体难度相关（持枪僵尸概率减半与增援不带枪、非玩家不暴击不爆头、困难双重缩放去除、射弹护甲耐久限频）已在 1.2.2 正式版中实现，记录见 `docs/proposals.md` 第 5 节。
 
 ## [原作] 持枪生物换装会覆盖生物原本持有的武器
 
@@ -394,7 +394,7 @@ Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已
 `HUDRenderHandler`（弹药条、准星、伤害数字等）和 `CrosshairHandler` 在绘制前**没有检查 `Minecraft.options.hideGui`**；
 全工程只有 `SulfurHeartsEventHandler` 检查了它。0.5.5 原版同样如此，所以按 F1 截图时弹药条和准星仍然显示。
 
-**状态**：⇒ 2026-12-16 已修复（dev `1.2.2-dev`）：`HUDRenderHandler`、`CrosshairHandler`、`BlindnessOverlay` 的渲染入口
+**状态**：⇒ 2026-12-16 已修复（`1.2.2` 正式版）：`HUDRenderHandler`、`CrosshairHandler`、`BlindnessOverlay` 的渲染入口
 都加了 `if (mc.options.hideGui) return;`；F1 现在会隐藏弹药条、准星、命中标记与失明覆盖层。
 
 ## [未确认] 单手枪第一人称不显示盾牌（疑似外部模组）

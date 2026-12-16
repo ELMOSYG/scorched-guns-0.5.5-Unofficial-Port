@@ -174,7 +174,7 @@ minecraft:chests/trial_chambers/supply
   `legacyCollateralPiercing=true` 的旧无限穿透，以及 `OsborneSlug` / `BlazeRod` / `BearPackShell` 自带的
   特殊穿透预算不走这条衰减。
 
-**状态**：⇒ 2026-12-16 已实现（含每次穿透 −10% 线性衰减；dev 构建 `1.2.2-dev`，未发版）。
+**状态**：⇒ 2026-12-16 已实现（含每次穿透 −10% 线性衰减；`1.2.2` 正式版）。
 
 ## 5. 持枪敌人与整体难度（2026-12-16，仅记录）
 
@@ -203,7 +203,7 @@ minecraft:chests/trial_chambers/supply
 1. 4 个原版僵尸类（`zombie`、`zombie_villager`、`husk`、`drowned`）的枪手刷新概率**减半**；
 2. **增援机制生成的生物不能带枪**：`MobSpawnType.REINFORCEMENT` 的实体不再参与枪手判定。
 
-**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：
+**已实现（2026-12-16，`1.2.2` 正式版）**：
 
 - 原来的“移除 4 个僵尸标签”提案**作废**；`data/scguns/tags/entity_type/gunner.json` 不改，四个僵尸仍在名单里；
 - `GunnerMobSpawner.onSpecialSpawn` 开头：`if (event.getSpawnType() == MobSpawnType.REINFORCEMENT) return;`
@@ -239,7 +239,7 @@ minecraft:chests/trial_chambers/supply
 - 或只让 `headShotDamageMultiplier` 在“玩家打怪”时生效（怪打玩家按 1.0）；
 - 注意 `enableHeadShots=false` 会把玩家打怪的爆头一起关掉。
 
-**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：按作者要求，**非玩家射手的弹丸不再暴击、也不再爆头**
+**已实现（2026-12-16，`1.2.2` 正式版）**：按作者要求，**非玩家射手的弹丸不再暴击、也不再爆头**
 （与 Minecraft 的整体环境一致）。改动只在 `ProjectileEntity`：
 
 - `getCriticalDamage(...)` 开头：`if (!(this.shooter instanceof Player)) return damage;`
@@ -249,9 +249,9 @@ minecraft:chests/trial_chambers/supply
 
 玩家射手的暴击/爆头行为不变；炮塔/掠夺者等非玩家射手自然也不再有暴击与爆头。
 5.3 的困难双重缩放在同日另行修复（见 5.3）；5.1 的僵尸枪手标签仍未改（待决定）。
-构建：`gradle build -Pport_version=1.2.2-dev -Pmod_version=1.5.0+1.2.2-dev`；已装入当前客户端 `mods/`
+构建：`gradle build`（发布时 `port_version=1.2.2`；实现阶段曾用 `1.2.2-dev`）；已装入当前客户端 `mods/`
 （替换 `scguns-1.2.1-coldfix.jar`，旧 jar 备份在 `E:\mod\backups\scguns-1.2.1-coldfix-before-nonplayer-critfix.jar`）
-与 `E:\Server\mods`；服务端临时启动冒烟测试 `Done (10.952s)`。尚未发版/打 tag。
+与 `E:\Server\mods`；服务端临时启动冒烟测试 `Done (10.952s)`。已随 `1.2.2` 正式版发布。
 
 ### 5.3 困难难度：实际约 1.95× 普通，不是 1.5×
 
@@ -275,14 +275,14 @@ minecraft:chests/trial_chambers/supply
 2.44 倍、约为枪面值 13.5 的 1.22 倍。若再暴击（drill 5%，默认 ×1.5）：HARD 躯干 19.74、暴击爆头 24.68。
 这正是 5.3 双重缩放的实测证据。
 
-**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：按作者决定采用方案 B —— 保留原版玩家侧难度缩放
+**已实现（2026-12-16，`1.2.2` 正式版）**：按作者决定采用方案 B —— 保留原版玩家侧难度缩放
 （HARD ×1.5），把 `AIGunEvent.getDifficultyDamageMultiplier` 的 **HARD 0.65 → 0.5**。
 现在 NORMAL = `0.5 × 1.0 = 0.5×`，HARD = `0.5 × 1.5 = 0.75×`，**正好是 NORMAL 的 1.5 倍**；
 不再是 `0.65 × 1.5 = 0.975×`（1.95× NORMAL）。EASY / PEACEFUL 的 AI 系数（0.35 / 0.05）和原版
 玩家侧 EASY 公式未动；HARD 的瞄准误差、burst delay、预判与刷枪手率也未动（它们不是伤害缩放）。
 结合 5.2，HARD 的 `scguns:drill` 躯干现在为 `13.5 × 0.75 = 10.125`（NORMAL 6.75，HARD = 1.5× NORMAL），
-不再出现 16 点的爆头值。已装入当前客户端与 `E:\Server\mods`（jar 同名 `scguns-1.2.2-dev.jar`，覆盖旧 dev 构建）；
-尚未发版/打 tag。
+不再出现 16 点的爆头值。已装入当前客户端与 `E:\Server\mods`（jar 名 `scguns-1.2.2.jar`）；
+已随 `1.2.2` 正式版发布。
 
 **可选修正方向**：
 
@@ -307,7 +307,7 @@ minecraft:chests/trial_chambers/supply
 - 结果：Boomstick 一枪 26 弹丸 = 每件护甲 **26 点**耐久（不是 26 点总量）；beam 约 **20 点/秒**。
   Armor Damage Limit 的 5%/次上限没有用——每次扣的已经是原版最低的 1 点。0.5.5 同样如此（继承机制）。
 
-**修复（已实现，dev 构建 `1.2.2-dev`）**：
+**修复（已实现，`1.2.2` 正式版）**：
 
 - 新增 `event/GunArmorDurabilityHandler`，监听 NeoForge `ArmorHurtEvent`；
 - 对 Scorched Guns 来源的伤害（`damage_type` 为 `scguns:bullet` / `scguns:melee`、`directEntity` 是
@@ -336,7 +336,7 @@ minecraft:chests/trial_chambers/supply
 - **作者口径（2026-12-16，最终）**：按枪械本身的弹丸伤害来算；霰弹这种小型弹丸穿透盾牌不合理；
   **特殊弹的穿透伤害保留**；**3 点以下的射弹没有 0.5 最小伤害**。
 
-**已实现（dev 构建 `1.2.2-dev`，最终版）**：
+**已实现（`1.2.2` 正式版，最终版）**：
 
 - 按单颗弹丸的 `damage`（`handleShieldHit` 收到的、已算完衰减/暴击/护甲的值）判定：
   - `damage < 3.0F`（原版盾牌阈值）→ 普通小弹丸：**0 伤害、无 0.5 最小伤害、不扣盾耐久、不掷破盾**；
@@ -372,7 +372,7 @@ minecraft:chests/trial_chambers/supply
   微型火箭爆炸的击退是普通火箭的 **约 2 倍（近距离）**，但伤害/半径更小 → 不符合微型火箭设定（0.5.5 也如此，继承机制）。
   注：`CustomExplosion` 的自定义击退分支只有 MicroJet 的 `NONE` 路径会走；HE 手雷用 `DESTROY` → `super.explode()`（原版分支）。
 
-**修复（已实现，dev `1.2.2-dev`）**：
+**修复（已实现，`1.2.2` 正式版）**：
 
 - `CustomExplosion` 增加 `float knockbackMultiplier` 构造参数（旧构造保持 1.0，兼容现有子类），
   自定义击退计算后 `d11 *= knockbackMultiplier`；
@@ -438,4 +438,4 @@ minecraft:chests/trial_chambers/supply
   普通起跳 = 普通奔跑、迅捷 II 起跳 = 迅捷 II 奔跑，**起跳不再高于迅捷 II 奔跑**。
 - `damageScalingLevel1/2/3` 默认仍 3.0/5.5/7.0；`singleTargetStab` 模式按设计不乘速度。
 
-**状态**：⇒ 2026-12-16 **4 与 5.1~5.9 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
+**状态**：⇒ 2026-12-16 **4 与 5.1~5.9 均已实现**（`1.2.2` 正式版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
