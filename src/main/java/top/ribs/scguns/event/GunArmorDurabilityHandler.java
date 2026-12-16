@@ -1,8 +1,11 @@
 package top.ribs.scguns.event;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,12 +31,17 @@ import top.ribs.scguns.item.GunItem;
  * work in this mod. Armor durability instead follows vanilla's ten-tick hurt-immunity window: at
  * most one armor hit from Scorched Guns damage per victim per ten ticks. That covers pellets,
  * beams, shrapnel and any other Scorched Guns damage source without touching the damage numbers.</p>
+ *
+ * <p>The window is tracked <b>per armor slot</b>, not per victim. Armor Damage Limit's mixin calls
+ * {@code doHurtEquipment} once for every slot in turn, so each slot produces its own
+ * {@code ArmorHurtEvent}; a single per-victim timestamp let only the first slot (boots) through
+ * and cancelled leggings, chestplate and helmet as if they were a second pellet.</p>
  */
 @EventBusSubscriber(modid = "scguns", bus = Bus.GAME)
 public final class GunArmorDurabilityHandler {
    /** Vanilla's hurt-immunity window, used here only for armor durability. */
    private static final int ARMOR_HIT_INTERVAL_TICKS = 10;
-   private static final Map<LivingEntity, Long> lastArmorHitTick = new WeakHashMap<>();
+   private static final Map<LivingEntity, EnumMap<EquipmentSlot, Long>> lastArmorHitTick = new WeakHashMap<>();
 
    private GunArmorDurabilityHandler() {
    }
@@ -46,15 +54,21 @@ public final class GunArmorDurabilityHandler {
 
       LivingEntity victim = event.getEntity();
       long now = victim.level().getGameTime();
-      Long last = lastArmorHitTick.get(victim);
-      if (last != null && now >= last && now - last < ARMOR_HIT_INTERVAL_TICKS) {
-         // Health damage has already been applied; only the armor durability part of this extra
-         // pellet / beam tick is skipped.
-         event.setCanceled(true);
-         return;
-      }
+      EnumMap<EquipmentSlot, Long> slotTicks = lastArmorHitTick.computeIfAbsent(
+         victim, key -> new EnumMap<>(EquipmentSlot.class)
+      );
 
-      lastArmorHitTick.put(victim, now);
+      // Armor Damage Limit posts one event per slot (boots, leggings, chest, helmet) for the same
+      // hit, so the window has to be per slot. Removing the slot's map entry leaves its item
+      // untouched while the other pieces of the same hit keep their normal wear.
+      for (EquipmentSlot slot : new ArrayList<>(event.getArmorMap().keySet())) {
+         Long last = slotTicks.get(slot);
+         if (last != null && now >= last && now - last < ARMOR_HIT_INTERVAL_TICKS) {
+            event.getArmorMap().remove(slot);
+         } else {
+            slotTicks.put(slot, now);
+         }
+      }
    }
 
    private static boolean isScorchedGunsDamage(DamageSource source) {

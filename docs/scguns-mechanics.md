@@ -161,14 +161,18 @@ datapacks/<名称>/data/scguns/guns/<枪>.json       整份覆盖（不是合并
 
 枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`。**2026-12-16 起按单颗弹丸的伤害结算**：
 
-- `damage < 3.0F`（原版盾牌阈值）→ 完全吸收：**0 伤害、无 0.5 最小伤害、不扣盾耐久、不掷破盾、不穿透**；
-  霰弹每颗约 0.7~2.9（含 `echoes_2` 的 2.44 小弹丸）全部被完全挡下。
-- `damage >= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；主伤害 0；盾牌按原版式扣
-  `1 + floor(damage)` 点耐久；盾没碎时再按原有的 `shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9）
-  掷破盾：成功只影响**后续**射击（玩家 100 tick 冷却 / 非玩家把盾打落在地），破盾那一发的主伤害仍被挡下。
+- **盾耐久已回退为原版规则**：每次被格挡的射弹固定 `shield.hurtAndBreak(12, ...)`，不论单颗伤害大小
+  （`<3` 的小弹丸也扣 12）；不再使用 `1 + floor(damage)`，也不再有“`<3` 不扣耐久”。
+- `damage < 3.0F`（原版盾牌阈值）→ 主伤害 0、**无 0.5 最小伤害、不掷破盾、不穿透**；
+  霰弹每颗约 0.7~2.9（含 `echoes_2` 的 2.44 小弹丸）全部被完全挡下（盾仍按上面规则扣 12）。
+- `damage >= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；主伤害 0；盾扣 12 耐久；
+  盾没碎时再按原有的 `shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9）掷破盾：
+  成功只影响**后续**射击（玩家 100 tick 冷却 / 非玩家把盾打落在地），破盾那一发的主伤害仍被挡下。
 - **8 种特殊弹的穿透伤害保留**（且只在 `damage >= 3.0F` 时结算）：BearPackShell 40%、Beowulf 30%、Krahg 40%、
   MicroJet 20%、OsborneSlug 75%、Plasma 25%、Ramrod 35%、SculkCell 70%，随附减益同样保留；小弹丸不穿。
 - `AdvancedRound` / `GibbsRound` / 基础弹 / Shotball：格挡后没有穿透伤害（`>=3` 时仍有 0.5 最小伤害）。
+- 护甲耐久限频（`GunArmorDurabilityHandler`）按**每个护甲槽位**各自 10 ticks 计时；`Armor Damage Limit`
+  逐槽发事件时四件都会正常掉耐久，只有同窗口的后续弹丸才被跳过。
 - 未覆盖：`FireRound` 格挡时 40% 打落盾的火焰效果仍保留；光束（beam / hitscan）不走 `handleShieldHit`，仍不检查盾牌。
 
 **目标方向是让斯巴达盾牌在枪械战斗里更有用**，所以材质倍率全部 ≤ 1，且按该 mod 的真实耐久分档——它的盾耐久

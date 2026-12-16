@@ -1760,22 +1760,17 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
-         // The shield absorbs the hit. A tiny projectile (damage < 3 - a shotgun pellet carries
-         // the full shot's damage divided by its projectile amount) gets none of the old 0.5
-         // minimum counter-damage, wears no shield durability and cannot roll to disable it:
-         // like a vanilla shield against a weak hit it is simply absorbed. Special rounds keep
-         // their data-driven penetrating fraction, but their subclasses only apply it at >= 3.
-         if (damage < 3.0F) {
-            return true;
+         // A tiny projectile (damage < 3 - a shotgun pellet carries the full shot's damage divided
+         // by its projectile amount) gets none of the old 0.5 minimum counter-damage and cannot
+         // roll to disable the shield. Special rounds keep their data-driven penetrating fraction,
+         // but their subclasses only apply it at >= 3.
+         if (damage >= 3.0F) {
+            living.hurt(living.damageSources().generic(), 0.5F);
          }
 
-         // The old 0.5 counter-damage is kept for real (>= 3) hits only.
-         living.hurt(living.damageSources().generic(), 0.5F);
-
-         // Only a strong individual projectile wears the shield, and it wears it by its own
-         // damage, the same way vanilla shield durability loss is derived from the incoming hit.
-         int wear = 1 + (int)damage;
-         shield.hurtAndBreak(wear, living, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
+         // Shield durability is back to the original rule: every blocked projectile takes 12
+         // durability, regardless of its damage.
+         shield.hurtAndBreak(12, living, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
          living.level()
             .playSound(
                null,
@@ -1789,6 +1784,9 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             );
          if (shield.isEmpty()) {
             living.stopUsingItem();
+            return true;
+         }
+         if (damage < 3.0F) {
             return true;
          }
 

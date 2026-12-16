@@ -300,9 +300,14 @@ minecraft:chests/trial_chambers/supply
 
 - 新增 `event/GunArmorDurabilityHandler`，监听 NeoForge `ArmorHurtEvent`；
 - 对 Scorched Guns 来源的伤害（`damage_type` 为 `scguns:bullet` / `scguns:melee`、`directEntity` 是
-  `ProjectileEntity`、或持 `GunItem` 的 shooter 打出的 AI beam `mob_attack`）：**同一受害者每 10 ticks
-  最多只让一次 `ArmorHurtEvent` 扣护甲耐久**，窗口内的后续事件 `setCanceled(true)`；窗口外重新允许。
+  `ProjectileEntity`、或持 `GunItem` 的 shooter 打出的 AI beam `mob_attack`）：**同一受害者的每个护甲槽位
+  每 10 ticks 最多扣一次护甲耐久**，窗口内该槽位的事件条目从 `getArmorMap()` 移除；窗口外重新允许。
   10 ticks 即原版 hurt-immunity 窗口，只是这里只用于护甲耐久；
+- **2026-12-16 修复“只有靴子掉耐久”**：`Armor Damage Limit` 的 mixin 会按 `FEET → LEGS → CHEST → HEAD`
+  逐槽调用 `doHurtEquipment`，每个槽位各发一个 `ArmorHurtEvent`；最初按受害者单一时间戳 + `setCanceled(true)`
+  导致只有第一个槽（靴子）通过、其余三件被当成“同 tick 的后续命中”取消。现在计时改为
+  `WeakHashMap<LivingEntity, EnumMap<EquipmentSlot, Long>>`，**每个护甲槽独立计时**，一次伤害的四件护甲都正常扣耐久；
+  同一 10-tick 窗口内后续弹丸的四件护甲才被全部跳过；
 - **生命伤害不变**（仍能吃满所有弹丸）；首击的护甲扣点仍按原版 / Armor Damage Limit 的公式；
 - 对所有 `LivingEntity` 生效（玩家与穿甲怪物一致）：霰弹多弹丸 → 每 10 ticks 至多约 1 点/件（首颗），
   beam → 由约 20 点/秒降至约 2 点/秒；高单发仍正常按 `damage / 4` 扣。
@@ -323,16 +328,19 @@ minecraft:chests/trial_chambers/supply
 **已实现（dev 构建 `1.2.2-dev`，最终版）**：
 
 - 按单颗弹丸的 `damage`（`handleShieldHit` 收到的、已算完衰减/暴击/护甲的值）判定：
-  - `damage < 3.0F`（原版盾牌阈值）→ 完全吸收：**0 伤害、无 0.5 最小伤害、不扣盾耐久、不掷破盾、不穿透**；
-    霰弹每颗 ~0.7~2.9（含 `echoes_2` 的 2.44 小弹丸）全部完全挡住；
+  - `damage < 3.0F`（原版盾牌阈值）→ **0 伤害、无 0.5 最小伤害、不掷破盾、不穿透**；
+    霰弹每颗 ~0.7~2.9（含 `echoes_2` 的 2.44 小弹丸）全部完全挡住（但**仍按耐久回退规则扣 12 点盾耐久**）；
   - `damage >= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；**主伤害 0**；
-    盾牌按原版式扣 `1 + floor(damage)` 点耐久（不再固定 12）；
+    **盾牌固定扣 12 点耐久（原版规则，已回退；不再 `1 + floor(damage)`）**；
     若盾没碎，再按原有 `shieldDisableChance`（斯巴达材质倍率保留）掷破盾：成功只让**后续**射击不再被挡
     （玩家 100 tick 冷却 / 非玩家把盾打落）；破盾判定这一发的主伤害仍被挡下；
   - **8 种特殊弹的穿透伤害保留**：BearPackShell 40%、Beowulf 30%、Krahg 40%、MicroJet 20%、
     OsborneSlug 75%、Plasma 25%、Ramrod 35%、SculkCell 70%，随附的减益也保留；
     这些子类的 `blocked` 分支只在 `damage >= 3.0F` 时结算穿透（所以 `echoes_2` 这类小弹丸不穿）；
 - `AdvancedRound` / `GibbsRound` / 基础弹 / Shotball：格挡后没有穿透伤害（`>=3` 时仍有 0.5 最小伤害）；
+- **耐久机制回退（2026-12-16 晚）**：取消“`<3` 不扣耐久”和 `1 + floor(damage)`，恢复为原始规则
+  `shield.hurtAndBreak(12, ...)`（每次被格挡的射弹都固定扣 12，不论伤害；`<3` 小弹丸也扣）；
+  只保留“`<3` 无 0.5 最小伤害 / 无破盾掷骰 / 无穿透”和“破盾这一发的主伤害仍被挡下”等伤害侧改动；
 - 未动：`FireRound` 格挡分支里 40% 几率把盾打落的火焰效果；**光束（beam / hitscan）不走 `handleShieldHit`，仍不检查盾牌**（另行讨论）。
 
 **状态**：⇒ 2026-12-16 **5.1~5.5 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
