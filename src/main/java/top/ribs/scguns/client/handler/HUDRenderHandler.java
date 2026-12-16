@@ -122,6 +122,10 @@ public class HUDRenderHandler {
    @SubscribeEvent
    public static void onRenderGuiOverlay(Post event) {
       Minecraft mc = Minecraft.getInstance();
+      // F1 (hideGui) must hide the whole gun HUD too, not only the vanilla layers.
+      if (mc.options.hideGui) {
+         return;
+      }
       LocalPlayer player = mc.player;
       if (player != null && mc.screen == null) {
          if (++hudUpdateCounter >= 2 || hudNeedsUpdate) {

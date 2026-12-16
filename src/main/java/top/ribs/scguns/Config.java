@@ -682,7 +682,7 @@ public class Config {
             .defineInRange("knockbackStrength", 0.15, 0.0, 1.0);
          this.legacyCollateralPiercing = builder.comment(
                "If false, the collateral (\"piercing round\") enchantment behaves like vanilla's Piercing enchantment:",
-               "the round passes through at most 1 + level entities and is then spent, and an entity is never hit twice.",
+               "the round passes through at most 2 + level entities (level I = 3, II = 4, III = 5) and is then spent, and an entity is never hit twice.",
                "If true, the old behaviour stays: the round keeps flying and hits every entity on its path until it",
                "reaches a block or leaves the world. Turn it on for packs that rely on the old line-clearing shot."
             )

@@ -41,6 +41,10 @@ public final class BlindnessOverlay {
 
     private static void render(GuiGraphics guiGraphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
+        // F1 (hideGui) also hides this full-screen overlay.
+        if (minecraft.options.hideGui) {
+            return;
+        }
         Player player = minecraft.player;
         if (player == null) {
             return;

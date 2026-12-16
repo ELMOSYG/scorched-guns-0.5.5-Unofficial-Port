@@ -144,7 +144,7 @@ minecraft:chests/trial_chambers/supply
 
 **状态**：仅记录，未实现；方向已定，排在 1.2.x 稳定之后。
 
-## 4. 贯穿弹附魔：初始额外穿透 2 个、最高 3 级（2026-12-14，仅记录）
+## 4. 贯穿弹附魔：初始额外穿透 2 个、最高 3 级（2026-12-16，已实现）
 
 **背景**：1.2.1 已把贯穿弹改成原版穿透式：`1 + 附魔等级` 个目标、最高 IV 级（I 级总 2 个、IV 级总 5 个）。
 作者认为：
@@ -152,18 +152,22 @@ minecraft:chests/trial_chambers/supply
 1. 初始穿透偏弱——I 级只多穿 1 个敌人；
 2. 最高 IV 级与其他伤害类附魔（多数 3 级）不一致。
 
-**建议（仅记录，未实现）**：
+**最终方案（已实现）**：
 
 - 初始额外穿透 **2 个敌人**（不含最初命中的那一个）；
 - 附魔最高等级改为 **3 级**，与其他伤害类附魔一致；
 - 等级间递增暂按“每级 +1 个额外目标”理解：I 级额外 2 个、II 级额外 3 个、III 级额外 4 个
   （总命中 = 1 + 额外；若本意不是每级 +1，实施前需再确认）。
 
-**实现时需要动**：`data/scguns/enchantment/collateral.json` 的 `max_level`、穿透预算公式
-（`ProjectileEntity.tick` 里的 `1 + level`）、JEI/EMI 与附魔台等级上限、以及 `known-issues` 里
-“贯穿弹附魔的改动属于变相增强”的对照表。
+**改动**：
 
-**状态**：⇒ 2026-12-14 按作者要求**先记录不修改**；真正实施时再按上面公式改。
+- `data/scguns/enchantment/collateral.json`：`max_level` 4 → **3**（附魔台 / JEI / EMI 等级上限自动跟随数据）；
+- `ProjectileEntity.tick` 的贯穿预算：`level + 1` → **`level + 2`**（总命中 = 额外 + 1）；
+  即 I 级总 3 个（额外 2）、II 级总 4 个（额外 3）、III 级总 5 个（额外 4）；
+- `Config` 的 `legacyCollateralPiercing` 说明同步改为 `2 + level`；旧版无限穿透开关本身不变。
+- `BearPackShell` / `OsborneSlug` / `BlazeRod` 自己的特殊穿透预算未动（`3 + level` / `2` 等）。
+
+**状态**：⇒ 2026-12-16 已实现（dev 构建 `1.2.2-dev`，未发版）。
 
 ## 5. 持枪敌人与整体难度（2026-12-16，仅记录）
 
@@ -392,4 +396,17 @@ minecraft:chests/trial_chambers/supply
     `FireGrenadeRoundEntity`、`BouncyGrenadeRoundEntity`、`FireRoundEntity` 的持盾判定；
 - 效果：斯巴达 / 沉浸工程盾举盾时单手枪不能开火（客户端取消 + 服务端拦截），其格挡/耐久/破盾/穿透规则与其他盾一致。
 
-**状态**：⇒ 2026-12-16 **5.1~5.7 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
+## 5.8 F1 隐藏 GUI 时本模组 HUD 仍显示（2026-12-16，已实现）
+
+**现状**：`HUDRenderHandler`（弹药条 / 充能条 / 近战冷却 / 热管 / 命中标记 / ExoSuit 状态）与
+`CrosshairHandler`（自定义准星 / 命中标记）绘制前没有检查 `Minecraft.options.hideGui`；全工程只有
+`SulfurHeartsEventHandler` 检查了它 → 按 F1 截图时弹药条、准星等仍然显示（0.5.5 原作继承问题）。
+
+**修复**：
+
+- `HUDRenderHandler.onRenderGuiOverlay` 入口：`if (mc.options.hideGui) return;`（覆盖全部枪械 HUD 子项）；
+- `CrosshairHandler.onRenderOverlay` 入口：同样检查，隐藏自定义准星与命中标记；
+- `BlindnessOverlay.render`（`scguns:blindness_overlay` 全屏层）也补上同一检查；
+- `SulfurHeartsEventHandler` 原本已有该检查；`AimingHandler` 的 Post 回调只更新 ADS 进度、不绘制，未改。
+
+**状态**：⇒ 2026-12-16 **4 与 5.1~5.8 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。

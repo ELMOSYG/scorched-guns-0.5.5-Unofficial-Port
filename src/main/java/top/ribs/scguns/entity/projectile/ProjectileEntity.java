@@ -544,7 +544,8 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          } else if (legacyPiercing) {
             hitEntities = this.findEntitiesOnPath(startVec, segmentEnd);
          } else {
-            // Vanilla arrow Piercing: one entity per hit, never the same one twice, at most 1 + level entities.
+            // Vanilla arrow Piercing-style: one entity per hit, never the same one twice, at most 2 + level
+            // entities (Perforator I pierces 2 extra targets, II 3 extra, III 4 extra; the max level is 3).
             hitEntities = this.findEntitiesOnPath(startVec, segmentEnd)
                .stream()
                .filter(hit -> !this.piercedEntityIds.contains(hit.getEntity().getId()))
@@ -557,7 +558,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             // immutable, and removing from it crashed the game (UnsupportedOperationException in tick).
             // Sort by distance from the start of the segment: the pierce budget has to spend itself on the
             // nearest targets first, the way an arrow travels. Without this the list kept the level's spatial
-            // hash order, so a level IV round hit the first four mobs and then, say, the ninth one and stopped.
+            // hash order, so a max-level round hit the first mobs and then, say, the ninth one and stopped.
             hitEntities = hitEntities.stream()
                .filter(hit -> startVec.distanceTo(hit.getHitPos()) <= blockDistance + 0.05)
                .sorted((a, b) -> Double.compare(startVec.distanceToSqr(a.getHitPos()), startVec.distanceToSqr(b.getHitPos())))
@@ -566,7 +567,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
          if (hitEntities != null && !hitEntities.isEmpty()) {
             for (ProjectileEntity.EntityResult entityResult : hitEntities) {
-               if (level > 0 && !legacyPiercing && this.piercedEntityIds.size() >= level + 1) {
+               if (level > 0 && !legacyPiercing && this.piercedEntityIds.size() >= level + 2) {
                   this.remove(RemovalReason.KILLED);
                   break;
                }

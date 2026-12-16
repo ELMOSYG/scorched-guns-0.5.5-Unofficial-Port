@@ -88,6 +88,10 @@ public class CrosshairHandler {
    @SubscribeEvent
    public void onRenderOverlay(Pre event) {
       Minecraft mc = Minecraft.getInstance();
+      // F1 (hideGui) hides the custom crosshair and hit marker along with the vanilla HUD.
+      if (mc.options.hideGui) {
+         return;
+      }
       if (mc.player != null) {
          // 1.21 identifies the layer with a ResourceLocation (VanillaGuiLayers) and
          // the event no longer carries the window; GuiGraphics reports the sizes.

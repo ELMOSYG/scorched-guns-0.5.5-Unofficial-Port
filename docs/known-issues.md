@@ -326,6 +326,9 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 ⇒ 旧行为保留在 `compat` 段之外的 `gameplay.legacyCollateralPiercing`（⇒ 默认 false ✓），⇒ 打开即回到旧系统 ✓。
 ⇒ 特殊弹种（⇒ `OsborneSlugProjectileEntity`、⇒ `BlazeRodProjectileEntity` ✓）本来就有自己的预算，⇒ 不走这条开关 ✓
 
+⇒ 2026-12-16 按 `proposals.md` 第 4 节调整：⇒ 最高等级 4 → **3**，⇒ 穿透预算 `1 + level` → **`2 + level`**
+（⇒ I 级总 3 个 / II 级总 4 个 / III 级总 5 个，⇒ 即额外 2/3/4）；⇒ 旧版无限穿透开关不变 ✓
+
 ## [移植] 贯穿弹附魔的改动属于变相增强
 
 **背景**：0.5.5 的贯穿弹（`collateral`）在射弹飞行途中不因命中实体而消失，等价于“路径上每个目标都吃一次”；
@@ -350,7 +353,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 **状态**：⇒ 2026-12-12 记录，⇒ 按玩家要求**暂不修改**；⇒ 如果后续觉得超模，再从上面前三个方案里挑一个实现。
 
-⇒ 2026-12-14 作者新提案（⇒ 仅记录 ✓）：⇒ 初始额外穿透 2 个、⇒ 最高 3 级，⇒ 详见 `proposals.md` 第 4 节 ✓
+⇒ 2026-12-16 已将 2026-12-14 提案落地：⇒ 初始额外穿透 2 个、⇒ 最高 3 级，⇒ 详见 `proposals.md` 第 4 节 ✓
 
 ## [未确认] 客户端视觉问题（2026-12-13 玩家反馈）
 
@@ -390,7 +393,8 @@ Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已
 `HUDRenderHandler`（弹药条、准星、伤害数字等）和 `CrosshairHandler` 在绘制前**没有检查 `Minecraft.options.hideGui`**；
 全工程只有 `SulfurHeartsEventHandler` 检查了它。0.5.5 原版同样如此，所以按 F1 截图时弹药条和准星仍然显示。
 
-**状态**：⇒ 已记录，继承自原作；要修的话在 HUD 渲染入口加 `if (mc.options.hideGui) return;` 即可（未改）。
+**状态**：⇒ 2026-12-16 已修复（dev `1.2.2-dev`）：`HUDRenderHandler`、`CrosshairHandler`、`BlindnessOverlay` 的渲染入口
+都加了 `if (mc.options.hideGui) return;`；F1 现在会隐藏弹药条、准星、命中标记与失明覆盖层。
 
 ## [未确认] 单手枪第一人称不显示盾牌（疑似外部模组）
 
