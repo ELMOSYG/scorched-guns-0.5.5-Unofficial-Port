@@ -63,7 +63,7 @@ public class BearPackShellProjectileEntity extends ProjectileEntity {
    }
 
    protected int getEffectiveCollateralLevel() {
-      int actualCollateral = ScEnchants.level(this.getWeapon(), ModEnchantments.COLLATERAL);
+      int actualCollateral = Math.min(3, ScEnchants.level(this.getWeapon(), ModEnchantments.COLLATERAL));
       return 2 + actualCollateral;
    }
 

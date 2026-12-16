@@ -166,6 +166,8 @@ minecraft:chests/trial_chambers/supply
   即 I 级总 3 个（额外 2）、II 级总 4 个（额外 3）、III 级总 5 个（额外 4）；
 - `Config` 的 `legacyCollateralPiercing` 说明同步改为 `2 + level`；旧版无限穿透开关本身不变。
 - `BearPackShell` / `OsborneSlug` / `BlazeRod` 自己的特殊穿透预算未动（`3 + level` / `2` 等）。
+- 旧世界里已有的 IV 级贯穿弹物品：读取等级时 `Math.min(3, level)` 封顶（`ProjectileEntity`、`BearPackShell`、
+  `OsborneSlug`），按 III 级结算，不会因新公式反而变成 6 个目标。
 
 **状态**：⇒ 2026-12-16 已实现（dev 构建 `1.2.2-dev`，未发版）。
 

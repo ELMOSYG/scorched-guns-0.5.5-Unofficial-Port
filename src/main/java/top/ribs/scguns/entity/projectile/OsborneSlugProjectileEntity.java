@@ -68,7 +68,7 @@ public class OsborneSlugProjectileEntity extends ProjectileEntity {
       EntityType<? extends Entity> entityType, Level worldIn, LivingEntity shooter, ItemStack weapon, GunItem item, Gun modifiedGun
    ) {
       super(entityType, worldIn, shooter, weapon, item, modifiedGun);
-      int collateralLevel = ScEnchants.level(weapon, ModEnchantments.COLLATERAL);
+      int collateralLevel = Math.min(3, ScEnchants.level(weapon, ModEnchantments.COLLATERAL));
       this.remainingPenetrations = 3 + collateralLevel;
    }
 

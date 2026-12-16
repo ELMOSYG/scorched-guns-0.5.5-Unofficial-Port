@@ -534,7 +534,8 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
 
          List<ProjectileEntity.EntityResult> hitEntities = null;
-         int level = ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL);
+         // Max enchantment level is now III; clamp old IV items so they behave as III instead of gaining a bigger budget.
+         int level = Math.min(3, ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL));
          boolean legacyPiercing = (Boolean)Config.COMMON.gameplay.legacyCollateralPiercing.get();
          if (level == 0) {
             ProjectileEntity.EntityResult entityResult = this.findEntityOnPath(startVec, segmentEnd);
@@ -988,7 +989,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                }
 
                this.onHitEntity(entity, result.getLocation(), startVec, endVec, entityHitResult.isHeadshot());
-               int collateralLevel = ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL);
+               int collateralLevel = Math.min(3, ScEnchants.level(this.weapon, ModEnchantments.COLLATERAL));
                ResourceLocation advantage = this.getProjectile().getAdvantage();
                boolean legacyPiercing = (Boolean)Config.COMMON.gameplay.legacyCollateralPiercing.get();
                // With the vanilla-style budget the tick loop removes the round once it is spent; only the old
