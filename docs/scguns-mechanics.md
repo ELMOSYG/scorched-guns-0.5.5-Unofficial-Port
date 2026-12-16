@@ -157,14 +157,19 @@ datapacks/<名称>/data/scguns/guns/<枪>.json       整份覆盖（不是合并
 | 枪手 AI（`GunAttackGoal`） | 刻意不接 `baseRate * mobFireRateMultiplier`：有走位、瞄准延迟与点射节奏 |
 | 女仆兼容定位 | 视为「可直接用枪的可移动炮塔」；炮塔弹丸的穿甲是**真生效**的，若复用会让女仆强于玩家 |
 
-## 8. 破盾概率与斯巴达盾牌（Spartan Shields Unofficial）
+## 8. 盾牌格挡与斯巴达盾牌（Spartan Shields Unofficial）
 
-枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`：每种射弹带一个固定的
-`shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9），命中时掷一次；成功则打断举盾（玩家 100 tick
-冷却 / 非玩家把盾打落在地），失败则该发被盾完全挡下（只掉盾耐久 + 0.5 反伤）。
+枪械对举盾目标的处理在 `ProjectileEntity.ProjectileHelper.handleShieldHit`。**2026-12-16 起按单颗弹丸的伤害结算**：
+
+- 被格挡的射弹 **0 生命伤害**：0.5 反伤已删除；8 种子类的“格挡后仍吃 20%~75% 穿透伤害”也全部删除。
+- `damage < 3.0F`（原版盾牌阈值）→ 完全吸收，**不扣盾耐久、不掷破盾**；霰弹每颗约 0.7~2.9，全部被完全挡下。
+- `damage >= 3.0F` → 这一发仍被完整挡下；盾牌按原版式扣 `1 + floor(damage)` 点耐久；盾没碎时再按原有的
+  `shieldDisableChance`（如 AdvancedRound 0.45、OsborneSlug 0.9）掷破盾：成功只影响**后续**射击
+  （玩家 100 tick 冷却 / 非玩家把盾打落在地），破盾那一发本身不吃伤害。
+- 未覆盖：`FireRound` 格挡时 40% 打落盾的火焰效果仍保留；光束（beam / hitscan）不走 `handleShieldHit`，仍不检查盾牌。
 
 **目标方向是让斯巴达盾牌在枪械战斗里更有用**，所以材质倍率全部 ≤ 1，且按该 mod 的真实耐久分档——它的盾耐久
-远高于原版盾（336）与工具：
+远高于原版盾（336）与工具（倍率作用于 `damage >= 3` 的破盾判定）：
 
 | 耐久 | 代表材质 | 破盾倍率 |
 |---|---|---|

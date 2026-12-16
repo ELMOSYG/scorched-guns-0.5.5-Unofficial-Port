@@ -1760,6 +1760,35 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
+         // The hit is blocked in full: while the shield is up it takes no health damage (no 0.5
+         // counter-damage, no penetrating bypass on special rounds). Small projectiles such as a
+         // shotgun pellet carry the full shot's damage divided by its projectile amount, so they
+         // fall below vanilla's shield-wear threshold: like a vanilla shield against a weak hit,
+         // they are simply absorbed and do not wear the shield at all.
+         if (damage < 3.0F) {
+            return true;
+         }
+
+         // Only a strong individual projectile wears the shield, and it wears it by its own
+         // damage, the same way vanilla shield durability loss is derived from the incoming hit.
+         int wear = 1 + (int)damage;
+         shield.hurtAndBreak(wear, living, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
+         living.level()
+            .playSound(
+               null,
+               living.getX(),
+               living.getY(),
+               living.getZ(),
+               SoundEvents.SHIELD_BLOCK,
+               SoundSource.PLAYERS,
+               1.0F,
+               0.8F + living.level().getRandom().nextFloat() * 0.4F
+            );
+         if (shield.isEmpty()) {
+            living.stopUsingItem();
+            return true;
+         }
+
          // Spartan Shields of different materials should not all pop off at the same rate: their durability is
          // the material-dependent value visible from outside the mod, so it scales the gun's chance. Everything
          // else (vanilla shields included) keeps the plain chance.
@@ -1798,22 +1827,10 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
                   1.0F,
                   0.8F + living.level().getRandom().nextFloat() * 0.4F
                );
-            return false;
          }
 
-         living.hurt(living.damageSources().generic(), 0.5F);
-         shield.hurtAndBreak(12, living, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
-         living.level()
-            .playSound(
-               null,
-               living.getX(),
-               living.getY(),
-               living.getZ(),
-               SoundEvents.SHIELD_BLOCK,
-               SoundSource.PLAYERS,
-               1.0F,
-               0.8F + living.level().getRandom().nextFloat() * 0.4F
-            );
+         // Even when the hit knocks the shield aside, the hit itself was absorbed by the shield;
+         // only the following shots meet the lowered guard.
          return true;
       }
 

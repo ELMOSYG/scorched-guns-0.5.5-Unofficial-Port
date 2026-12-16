@@ -110,13 +110,7 @@ public class MicroJetEntity extends ProjectileEntity {
       boolean wasAlive = entity instanceof LivingEntity && entity.isAlive();
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, (LivingEntity)this.getOwner());
       boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, damage, 0.75F);
-      if (blocked) {
-         float penetratingDamage = damage * 0.2F;
-         entity.hurt(source, penetratingDamage);
-         if (entity instanceof LivingEntity livingEntity) {
-            this.applyEffect(livingEntity, 0.2F, headshot);
-         }
-      } else {
+      if (!blocked) {
          entity.hurt(source, damage);
          if (entity instanceof LivingEntity livingEntity) {
             this.applyEffect(livingEntity, 1.0F, headshot);
