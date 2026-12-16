@@ -271,7 +271,7 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 
 ## [提案] 待做提案
 
-警卫换弹时后撤、试炼大厅战利品注入这两条还没实现，方案与注意事项记在 `docs/proposals.md`。
+警卫换弹时后撤、试炼大厅战利品注入、贯穿弹附魔调整、持枪敌人与整体难度（僵尸持枪设定、敌人锁头/暴击/爆头、困难双重缩放）这几条还没实现，方案与注意事项记在 `docs/proposals.md`。
 
 ## [原作] 持枪生物换装会覆盖生物原本持有的武器
 

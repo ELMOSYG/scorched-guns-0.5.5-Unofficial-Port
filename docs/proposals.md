@@ -164,3 +164,92 @@ minecraft:chests/trial_chambers/supply
 “贯穿弹附魔的改动属于变相增强”的对照表。
 
 **状态**：⇒ 2026-12-14 按作者要求**先记录不修改**；真正实施时再按上面公式改。
+
+## 5. 持枪敌人与整体难度（2026-12-16，仅记录）
+
+**背景**：Scorched Guns 玩的人少，一个主要原因是**难度偏高**。2026-12-16 逐条核实了“持枪敌人”的三类问题。
+以下数值/机制在 0.5.5 原作里就存在（我们只额外加过“结构/命令生成不判枪手”，以及改了枪手连发节奏），
+**不是移植回归**。本节只记录，未改代码或数据。
+
+### 5.1 僵尸类持枪 + 增援滚雪球（设定问题 + 机制问题）
+
+**现状（代码核实）**：
+
+- `GunnerMobSpawner.onSpecialSpawn` 监听 `FinalizeSpawnEvent`：只跳过 `MobSpawnType.STRUCTURE` / `COMMAND`
+  （且仅在 `armStructureSpawns=false` 时），**没有排除 `MobSpawnType.REINFORCEMENT`**。
+- `#scguns:gunner` 标签包含：`zombie`、`zombie_villager`、`husk`、`drowned`、`skeleton`、`stray`、
+  `wither_skeleton`、`vindicator`、`pillager`、`piglin`、`piglin_brute`、`zombified_piglin`、
+  `scguns:hornlin`、`scguns:zombified_hornlin`。
+- 僵尸类（zombie/husk/drowned/zombie_villager）**不在** `gunner_mobs.json` 里 → 走 `ProgressionGunner`：
+  `gunnerSpawnChance=0.3`（NORMAL），`scaleToDifficulty=true` 时 HARD ×1.5 → **0.45**；`replaceVanillaWeapons=true`
+  时也可以顶掉原版武器。
+- 原版僵尸/尸壳/溺尸受击会 `summonReinforcements`，增援实体以 `MobSpawnType.REINFORCEMENT` 生成，
+  又走一遍 `FinalizeSpawnEvent` → 再次掷 30%/45% 枪手 → 新枪手还能继续召增援 → **越打越多**。
+
+**设定结论（作者，2026-12-16）**：僵尸类持枪不合理；骷髅和其他变种持枪较合理。
+
+**建议（未实现）**：
+
+- 从 `data/scguns/tags/entity_type/gunner.json` 移除 4 个僵尸类：`minecraft:zombie`、`minecraft:zombie_villager`、
+  `minecraft:husk`、`minecraft:drowned`；
+- 保留 `skeleton` / `stray` / `wither_skeleton`（骷髅合理）、`pillager` / `vindicator`（灾厄村民）、
+  `piglin` / `piglin_brute`（猪灵），以及 scguns 自己的 `hornlin` / `zombified_hornlin`（主题枪手，100% 持枪）；
+- `minecraft:zombified_piglin` 单独决定：它现在是主题枪手（25%，固定 freyr/vulcanic_repeater）。
+
+**附带收益**：这四种正是会触发原版增援的 mob；移出后增援刷出来的新僵尸不会再拿枪，
+“增援滚雪球”随之消失（仍会召唤普通僵尸，只是不再是枪手）。
+只需改 entity_type 标签，无需改 Java；`gunner_mobs.json` 里没有这四种，不用动。
+由命令/结构/其它 mod 已经给枪的僵尸仍会通过 `GunAttackGoal` 获得枪 AI。
+
+**实施时的验证点**：单只自然生成的 zombie/husk/drowned 不再带枪；僵尸增援也不是枪手；骷髅/流浪者/凋灵骷髅仍能正常持枪。
+
+### 5.2 敌人“锁头” + 爆头 1.25× + 暴击
+
+**现状（代码核实）**：
+
+- `GunAttackGoal.updateSmoothRotation` 的瞄准点 = `target.position + eyeHeight × 0.8`
+  （玩家 1.8 眼高 → 脚上 **1.44**，落在头/上胸之间）；瞄准误差 base 5°，难度系数
+  PEACEFUL 3.0 / EASY 2.0 / NORMAL 1.5 / HARD 1.0 → 误差 **HARD 5°、NORMAL 7.5°、EASY 10°**（再除 accuracyModifier），
+  再加枪械散布；HARD 对移动目标还会加 30% 提前量。
+- 玩家爆头区（`BoundingBoxManager` 静态注册）约 y = **1.5 ~ 1.97**，0.5×0.47 宽；潜行/游泳另有偏移。
+- `ProjectileEntity.onHitEntity`：`if (headshot) damage *= headShotDamageMultiplier`（默认 **1.25**），
+  **不判断射手是不是玩家**。
+- `getCriticalDamage()` 对所有弹丸（含 AI）无条件调用；暴击率 = `GunModifierHelper.getCriticalChance(weapon)`。
+  141 把枪全部 `criticalChance > 0`（常见 0.05~0.1），默认 `critDamageMultiplier = 1.5`，另有 2.0× 与 25× 的枪；
+  AI 的枪是新建 stack，没有配件/附魔，但枪本身的 base 暴击率仍在。
+- 暴击 × 爆头叠乘：1.5 × 1.25 = **1.875×**（2.0× 暴击枪则 2.5×）。
+
+**可选修正方向**：
+
+- `getCriticalDamage` / 爆头只在 shooter 是玩家时生效，或加配置 `mobBulletsCanCrit`、`mobBulletsCanHeadshot`；
+- 或把 AI 瞄准点降到躯干（如 `eyeHeight × 0.55`，而不是 0.8）；
+- 或只让 `headShotDamageMultiplier` 在“玩家打怪”时生效（怪打玩家按 1.0）；
+- 注意 `enableHeadShots=false` 会把玩家打怪的爆头一起关掉。
+
+### 5.3 困难难度：实际约 1.95× 普通，不是 1.5×
+
+**现状（代码核实）**：
+
+- `AIGunEvent.getDifficultyDamageMultiplier`：PEACEFUL 0.05 / EASY 0.35 / NORMAL 0.5 / HARD 0.65
+  → HARD/NORMAL = **1.3×**。
+- `data/scguns/damage_type/bullet.json` 的 `"scaling": "when_caused_by_living_non_player"`（0.5.5 相同）。
+  NeoForge 默认 `IScalingFunction` 在 `Player.hurt` 里还会按难度缩放：EASY `min(amount/2+1, amount)`、
+  NORMAL ×1、HARD **×1.5**、PEACEFUL 0。mob 打出的 bullet 的 causingEntity 是 mob → 困难再 ×1.5。
+- 合计：NORMAL `0.5 × 1.0 = 0.5`；HARD `0.65 × 1.5 = 0.975` → **1.95× 普通**（尚未算暴击/爆头，
+  也未算 HARD 更准、连发更快、刷枪手更多）。
+- HARD 额外：瞄准误差 5° vs 7.5°；`GunAttackGoal` 的 burst delay ×0.6；移动目标提前量；
+  `ProgressionGunner` 刷新率 ×1.5（0.3 → 0.45）。
+  补充：`GunMobValues.getEliteChance` 没被调用，精英率实际不随难度缩放（仍 0.2）；
+  `enemyBulletDamage`（4.5）是无人读取的死配置。
+
+**可选修正方向**：
+
+- A. `bullet.json` 的 scaling 改 `never`，只保留 AI 系数；此时 HARD 0.65 只有 1.3×，要再调 hard ≈ 0.75 才是 1.5× normal；
+- B. 保留原版缩放，把 AI 的 HARD 系数 0.65 改成 **0.5**（0.5 × 1.5 = 0.75 = 1.5× normal）；
+- C. 配置面先缓解：`mobGunDamageMultiplier = 0.5`、`headShotDamageMultiplier = 1.0`（会同时影响普通难度）；
+  `scaleToDifficulty=false` 可去掉刷枪手率的 1.5×，但去不掉伤害 ×1.5。
+
+**建议优先级**：先做 5.1 的标签（改动最小、同时解决设定与增援滚雪球）；5.2 / 5.3 涉及玩家→怪的爆头/暴击与
+全体玩家伤害，需要单独确认后再动。
+
+**状态**：⇒ 2026-12-16 按作者要求**先记录，不修改**。
