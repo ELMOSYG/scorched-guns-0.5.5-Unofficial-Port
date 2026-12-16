@@ -328,20 +328,24 @@ minecraft:chests/trial_chambers/supply
 **已实现（dev 构建 `1.2.2-dev`，最终版）**：
 
 - 按单颗弹丸的 `damage`（`handleShieldHit` 收到的、已算完衰减/暴击/护甲的值）判定：
-  - `damage < 3.0F`（原版盾牌阈值）→ **0 伤害、无 0.5 最小伤害、不扣盾耐久、不掷破盾、不穿透**；
-    霰弹每颗 ~0.7~2.9（含 `echoes_2` 的 2.44 小弹丸）全部完全挡住，盾耐久也完全不掉；
+  - `damage < 3.0F`（原版盾牌阈值）→ 普通小弹丸：**0 伤害、无 0.5 最小伤害、不扣盾耐久、不掷破盾**；
+    普通霰弹每颗 ~0.7~2.9（BasicBullet 等非特殊弹）完全挡住，盾耐久也完全不掉；
   - `damage >= 3.0F` → **保留 0.5 最小伤害**（`living.hurt(generic(), 0.5F)`）；**主伤害 0**；
     **盾牌固定扣 12 点耐久（原版规则，已回退；不再 `1 + floor(damage)`）**；
     若盾没碎，再按原有 `shieldDisableChance`（斯巴达材质倍率保留）掷破盾：成功只让**后续**射击不再被挡
     （玩家 100 tick 冷却 / 非玩家把盾打落）；破盾判定这一发的主伤害仍被挡下；
   - **8 种特殊弹的穿透伤害保留**：BearPackShell 40%、Beowulf 30%、Krahg 40%、MicroJet 20%、
     OsborneSlug 75%、Plasma 25%、Ramrod 35%、SculkCell 70%，随附的减益也保留；
-    这些子类的 `blocked` 分支只在 `damage >= 3.0F` 时结算穿透（所以 `echoes_2` 这类小弹丸不穿）；
+- **特殊弹穿透不受 3 点门槛限制（2026-12-16 晚修正）**：8 种子类的 `blocked` 分支恢复为无条件
+  `if (blocked)`（此前加了 `damage >= 3.0F` 门槛，导致 BearPackShell 霰弹枪——brawler 1.72/颗、
+  inertial 1.78/颗、kiln_gun 1.65/颗、newborn_cyst 2.25/颗、ribs_glory 3.0/颗——完全 0 穿透）。
+  现在即使单颗 `<3` 也按原比例穿透（如 BearPackShell 40%、echoes_2 的 SculkCell 70%/颗），
+  但 `<3` 时仍**无 0.5 最小伤害、不扣盾耐久、不掷破盾**；
 - `AdvancedRound` / `GibbsRound` / 基础弹 / Shotball：格挡后没有穿透伤害（`>=3` 时仍有 0.5 最小伤害）；
 - **耐久机制（2026-12-16 晚，最终）**：`>=3` 的真实命中保持原始固定 `shield.hurtAndBreak(12, ...)`
   （不再 `1 + floor(damage)`）；`<3` 的小弹丸（霰弹每颗 ~0.7~2.9）**不再扣盾耐久**——此前一度把 `<3`
   也按固定 12 扣，结果霰弹 26 颗 ×12 = 312 点/枪，盾瞬间见底，故按“3 点以下无最小伤害”的口径一并豁免；
-  其余伤害侧规则（`<3` 无 0.5 / 无破盾掷骰 / 无穿透；破盾这一发的主伤害仍被挡下）不变；
+  其余伤害侧规则（`<3` 无 0.5 / 无破盾掷骰；破盾这一发的主伤害仍被挡下）不变；
 - 未动：`FireRound` 格挡分支里 40% 几率把盾打落的火焰效果；**光束（beam / hitscan）不走 `handleShieldHit`，仍不检查盾牌**（另行讨论）。
 
 ## 5.6 微型火箭爆炸击退过强（2026-12-16，已实现）
@@ -366,4 +370,26 @@ minecraft:chests/trial_chambers/supply
   （贴脸约 0.7× 火箭，3 格外约 0.28×）；爆炸伤害与半径不变。
 - 效果：直接命中的 hurt 击退 + 爆炸击退叠加后的总量大幅下降，不再把生物“击飞”。
 
-**状态**：⇒ 2026-12-16 **5.1~5.6 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
+## 5.7 模组盾牌（斯巴达 / 沉浸工程）举盾仍可开火（2026-12-16，已实现）
+
+**现象（代码核实）**：单手持枪的“举盾禁用开火”及其他盾牌判定只认 `Items.SHIELD`（或 `instanceof ShieldItem`）：
+
+- 斯巴达盾牌 `ShieldBaseItem extends ShieldItem`，但 `== Items.SHIELD` 仍为 false → 客户端 `GunEventBus` /
+  `ShootingHandler` 不拦，服务端 `ServerPlayHandler` 也放行 → **能边举盾边开枪**；
+- 沉浸工程 `IEShieldItem extends UpgradeableToolItem`（不是 `ShieldItem`），通过
+  `canPerformAction(ItemAbilities.SHIELD_BLOCK)` 提供盾功能 → 开火不拦，且旧 `instanceof ShieldItem` 的格挡 /
+  火箭/手雷盾检测对它也全部失效。
+
+**修复**：
+
+- 新增 `util/ShieldHelper`：`isShield(stack)` = `!stack.isEmpty() && stack.canPerformAction(ItemAbilities.SHIELD_BLOCK)`；
+  `isUsingShield(entity)` = `isUsingItem() && isShield(getUseItem())`。原版 `isBlocking()` 本身就检查该 ability，
+  所以原版 / 斯巴达 / 沉浸工程 / 其他模组盾统一识别；
+- 替换所有旧盾判定：
+  - 开火锁：`event/GunEventBus`、`client/handler/ShootingHandler`、`common/network/ServerPlayHandler`；
+  - 表现：`client/handler/CrosshairHandler`、`client/handler/GunRenderingHandler`、`OneHandedPose`、`OneHanded2Pose`；
+  - 弹丸格挡：`ProjectileEntity.handleShieldHit` 以及 `RocketEntity`、`HeGrenadeRoundEntity`、`GasGrenadeRoundEntity`、
+    `FireGrenadeRoundEntity`、`BouncyGrenadeRoundEntity`、`FireRoundEntity` 的持盾判定；
+- 效果：斯巴达 / 沉浸工程盾举盾时单手枪不能开火（客户端取消 + 服务端拦截），其格挡/耐久/破盾/穿透规则与其他盾一致。
+
+**状态**：⇒ 2026-12-16 **5.1~5.7 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。

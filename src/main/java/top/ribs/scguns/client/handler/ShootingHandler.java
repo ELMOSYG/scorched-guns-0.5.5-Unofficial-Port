@@ -45,6 +45,7 @@ import top.ribs.scguns.network.message.C2SMessageShoot;
 import top.ribs.scguns.network.message.C2SMessageShooting;
 import top.ribs.scguns.network.message.C2SMessageStopBeam;
 import top.ribs.scguns.util.GunCompositeStatHelper;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class ShootingHandler {
    private static ShootingHandler instance;
@@ -146,7 +147,7 @@ public class ShootingHandler {
                            return;
                         }
 
-                        if (player.getOffhandItem().getItem() == Items.SHIELD && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND) {
+                        if (ShieldHelper.isShield(player.getOffhandItem()) && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND) {
                            return;
                         }
 

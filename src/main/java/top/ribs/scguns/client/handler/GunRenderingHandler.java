@@ -67,6 +67,7 @@ import top.ribs.scguns.item.attachment.IAttachment;
 import top.ribs.scguns.item.attachment.impl.Scope;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunModifierHelper;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class GunRenderingHandler {
    /** Items whose model override threw: reported once, then skipped for the session. */
@@ -826,7 +827,7 @@ public class GunRenderingHandler {
 
    private void applyShieldTransforms(PoseStack poseStack, LocalPlayer player, Gun modifiedGun, ItemStack stack, float partialTick) {
       GripType gripType = modifiedGun.determineGripType(stack);
-      if (player.isUsingItem() && player.getOffhandItem().getItem() == Items.SHIELD && (gripType == GripType.ONE_HANDED || gripType == GripType.ONE_HANDED_2)) {
+      if (player.isUsingItem() && ShieldHelper.isShield(player.getOffhandItem()) && (gripType == GripType.ONE_HANDED || gripType == GripType.ONE_HANDED_2)) {
          double time = Mth.clamp((double)((float)player.getTicksUsingItem() + partialTick), 0.0, 4.0) / 4.0;
          if (gripType == GripType.ONE_HANDED) {
             poseStack.translate(0.45 * time, -0.05 * time, 0.15 * time);

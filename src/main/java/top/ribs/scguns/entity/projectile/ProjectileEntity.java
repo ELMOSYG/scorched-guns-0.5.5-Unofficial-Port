@@ -126,6 +126,7 @@ import top.ribs.scguns.util.ReflectionUtil;
 import top.ribs.scguns.util.PhysicsStructureHelper;
 import top.ribs.scguns.util.math.ExtendedEntityRayTraceResult;
 import top.ribs.scguns.world.ProjectileExplosion;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn {
    /** Entity ids this round has already pierced, mirroring vanilla arrow Piercing. */
@@ -1750,8 +1751,8 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
 
          ItemStack mainHandItem = living.getMainHandItem();
          ItemStack offHandItem = living.getOffhandItem();
-         boolean isBlockingMainHand = living.isBlocking() && mainHandItem.getItem() instanceof ShieldItem;
-         boolean isBlockingOffHand = living.isBlocking() && offHandItem.getItem() instanceof ShieldItem;
+         boolean isBlockingMainHand = living.isBlocking() && ShieldHelper.isShield(mainHandItem);
+         boolean isBlockingOffHand = living.isBlocking() && ShieldHelper.isShield(offHandItem);
 
          if (!isBlockingMainHand && !isBlockingOffHand) {
             return false;

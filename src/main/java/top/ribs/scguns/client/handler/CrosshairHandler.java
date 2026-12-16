@@ -26,6 +26,7 @@ import top.ribs.scguns.client.render.crosshair.TechCrosshair;
 import top.ribs.scguns.client.render.crosshair.TexturedCrosshair;
 import top.ribs.scguns.event.GunFireEvent;
 import top.ribs.scguns.item.GunItem;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class CrosshairHandler {
    private static CrosshairHandler instance;
@@ -109,7 +110,7 @@ public class CrosshairHandler {
                } else if (crosshair != null && !crosshair.isDefault()) {
                   // 0.5.5 cancelled here so the vanilla crosshair is not drawn underneath the custom one.
                   event.setCanceled(true);
-                  if (mc.player.getUseItem().getItem() != Items.SHIELD) {
+                  if (!ShieldHelper.isShield(mc.player.getUseItem())) {
                      crosshair.render(mc, stack, scaledWidth, scaledHeight, event.getPartialTick().getGameTimeDeltaPartialTick(false));
                      stack.popPose();
                   }

@@ -91,6 +91,7 @@ import top.ribs.scguns.util.AirSourceHelper;
 import top.ribs.scguns.util.GunAmmo;
 import top.ribs.scguns.util.GunModifierHelper;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.ribs.scguns.util.ShieldHelper;
 
 @EventBusSubscriber(
    modid = "scguns",
@@ -178,7 +179,7 @@ public class GunEventBus {
       if (heldItem.getItem() instanceof GunItem gunItem) {
          Gun gun = gunItem.getModifiedGun(heldItem);
          GripType gripType = gun.determineGripType(heldItem);
-         if (player.isUsingItem() && player.getOffhandItem().getItem() == Items.SHIELD && (gripType == GripType.ONE_HANDED || gripType == GripType.ONE_HANDED_2)) {
+         if (player.isUsingItem() && ShieldHelper.isShield(player.getOffhandItem()) && (gripType == GripType.ONE_HANDED || gripType == GripType.ONE_HANDED_2)) {
             event.setCanceled(true);
             return;
          }

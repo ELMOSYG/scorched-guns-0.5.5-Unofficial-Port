@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import top.ribs.scguns.common.Gun;
 import top.ribs.scguns.init.ModParticleTypes;
 import top.ribs.scguns.item.GunItem;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class FireGrenadeRoundEntity extends ProjectileEntity {
    private static final float EXPLOSION_RADIUS = 3.5F;
@@ -44,8 +45,8 @@ public class FireGrenadeRoundEntity extends ProjectileEntity {
       if (entity instanceof Player player) {
          ItemStack mainHandItem = player.getMainHandItem();
          ItemStack offHandItem = player.getOffhandItem();
-         boolean isBlockingMainHand = player.isBlocking() && mainHandItem.getItem() instanceof ShieldItem;
-         boolean isBlockingOffHand = player.isBlocking() && offHandItem.getItem() instanceof ShieldItem;
+         boolean isBlockingMainHand = player.isBlocking() && ShieldHelper.isShield(mainHandItem);
+         boolean isBlockingOffHand = player.isBlocking() && ShieldHelper.isShield(offHandItem);
          if (isBlockingMainHand || isBlockingOffHand) {
             ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
             InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;

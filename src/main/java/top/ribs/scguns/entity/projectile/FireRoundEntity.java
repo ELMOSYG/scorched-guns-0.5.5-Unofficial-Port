@@ -37,6 +37,7 @@ import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.network.PacketHandler;
 import top.ribs.scguns.network.message.S2CMessageProjectileHitEntity;
 import top.ribs.scguns.util.GunEnchantmentHelper;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class FireRoundEntity extends ProjectileEntity {
    private static final float SHIELD_IGNITE_CHANCE = 0.4F;
@@ -194,7 +195,7 @@ public class FireRoundEntity extends ProjectileEntity {
       if (blocked) {
          if (entity instanceof Player player && this.random.nextFloat() < 0.4F) {
             ItemStack shield = player.getUseItem();
-            if (shield.getItem() instanceof ShieldItem) {
+            if (ShieldHelper.isShield(shield)) {
                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.AIR));
                player.level().addFreshEntity(new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), shield));
                player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_AMBIENT, SoundSource.PLAYERS, 1.0F, 1.0F);

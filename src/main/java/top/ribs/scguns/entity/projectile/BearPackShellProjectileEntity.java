@@ -144,7 +144,7 @@ public class BearPackShellProjectileEntity extends ProjectileEntity {
 
          DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.shooter);
          boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, damage, 0.4F);
-         if (blocked && damage >= 3.0F) {
+         if (blocked) {
             float penetratingDamage = damage * 0.4F;
             entity.hurt(source, penetratingDamage);
          } else if (!entity.getType().is(ModTags.Entities.GHOST) || advantage.equals(ModTags.Entities.UNDEAD.location())) {

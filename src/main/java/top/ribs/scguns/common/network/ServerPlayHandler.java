@@ -68,6 +68,7 @@ import top.ribs.scguns.network.message.S2CMessageGunSound;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunModifierHelper;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class ServerPlayHandler {
    public ServerPlayHandler() {
@@ -75,7 +76,7 @@ public class ServerPlayHandler {
    }
 
    public static void handleShoot(C2SMessageShoot message, ServerPlayer player) {
-      if (!player.isSpectator() && player.getUseItem().getItem() != Items.SHIELD) {
+      if (!player.isSpectator() && !ShieldHelper.isShield(player.getUseItem())) {
          Level world = player.level();
          ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
          if (heldItem.getItem() instanceof GunItem item) {

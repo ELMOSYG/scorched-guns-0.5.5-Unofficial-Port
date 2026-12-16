@@ -22,6 +22,7 @@ import top.ribs.scguns.client.handler.GunRenderingHandler;
 import top.ribs.scguns.client.render.IHeldAnimation;
 import top.ribs.scguns.client.util.RenderUtil;
 import top.ribs.scguns.item.animated.AnimatedGunItem;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class OneHandedPose implements IHeldAnimation {
    public OneHandedPose() {
@@ -41,7 +42,7 @@ public class OneHandedPose implements IHeldAnimation {
       } else {
          IHeldAnimation.copyModelAngles(head, arm);
          arm.xRot = arm.xRot + (float)Math.toRadians(-90.0);
-         if (player.getUseItem().getItem() == Items.SHIELD) {
+         if (ShieldHelper.isShield(player.getUseItem())) {
             arm.xRot = (float)Math.toRadians(-30.0);
          }
       }

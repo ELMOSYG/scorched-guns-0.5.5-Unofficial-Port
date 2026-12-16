@@ -38,6 +38,7 @@ import top.ribs.scguns.init.ModDamageTypes;
 import top.ribs.scguns.init.ModParticleTypes;
 import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.util.ExplosionHelper;
+import top.ribs.scguns.util.ShieldHelper;
 
 public class BouncyGrenadeRoundEntity extends ProjectileEntity {
    private static final float EXPLOSION_RADIUS = 2.0F;
@@ -110,8 +111,8 @@ public class BouncyGrenadeRoundEntity extends ProjectileEntity {
       if (entity instanceof Player player) {
          ItemStack mainHandItem = player.getMainHandItem();
          ItemStack offHandItem = player.getOffhandItem();
-         boolean isBlockingMainHand = player.isBlocking() && mainHandItem.getItem() instanceof ShieldItem;
-         boolean isBlockingOffHand = player.isBlocking() && offHandItem.getItem() instanceof ShieldItem;
+         boolean isBlockingMainHand = player.isBlocking() && ShieldHelper.isShield(mainHandItem);
+         boolean isBlockingOffHand = player.isBlocking() && ShieldHelper.isShield(offHandItem);
          if (isBlockingMainHand || isBlockingOffHand) {
             ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
             InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
