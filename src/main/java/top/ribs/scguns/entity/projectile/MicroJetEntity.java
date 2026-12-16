@@ -41,6 +41,13 @@ public class MicroJetEntity extends ProjectileEntity {
    private static final int TICKS_TO_MAX_SPEED = 20;
    private static final float SHIELD_DISABLE_CHANCE = 0.75F;
    private static final float SHIELD_DAMAGE_PENETRATION = 0.2F;
+   /**
+    * The mini explosion is blast radius 2 (after CustomExplosion's +1), but should not launch
+    * targets harder than a full rocket. A rocket adds at most 0.5 blocks/tick of explosion
+    * velocity (RocketExplosion's 0.5 factor); the old custom explosion added up to 1.0 and
+    * threw mobs into the air. Scale it down to 0.35 - noticeably weaker than a rocket.
+    */
+   private static final float EXPLOSION_KNOCKBACK_MULTIPLIER = 0.35F;
    private static final float HEADSHOT_EFFECT_DURATION_MULTIPLIER = 1.5F;
    private static final float AREA_EFFECT_DURATION_MULTIPLIER = 0.75F;
    private int ticksInFlight = 0;
@@ -231,7 +238,8 @@ public class MicroJetEntity extends ProjectileEntity {
       Level world = entity.level();
       if (!world.isClientSide) {
          CustomExplosion explosion = new CustomExplosion(
-            world, entity, entity.getX(), entity.getY(), entity.getZ(), radius, false, CustomExplosion.CustomBlockInteraction.NONE
+            world, entity, entity.getX(), entity.getY(), entity.getZ(), radius, false,
+            CustomExplosion.CustomBlockInteraction.NONE, EXPLOSION_KNOCKBACK_MULTIPLIER
          ) {
          };
          if (!EventHooks.onExplosionStart(world, explosion)) {

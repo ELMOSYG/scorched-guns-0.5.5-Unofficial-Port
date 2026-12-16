@@ -343,4 +343,26 @@ minecraft:chests/trial_chambers/supply
   只保留“`<3` 无 0.5 最小伤害 / 无破盾掷骰 / 无穿透”和“破盾这一发的主伤害仍被挡下”等伤害侧改动；
 - 未动：`FireRound` 格挡分支里 40% 几率把盾打落的火焰效果；**光束（beam / hitscan）不走 `handleShieldHit`，仍不检查盾牌**（另行讨论）。
 
-**状态**：⇒ 2026-12-16 **5.1~5.5 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
+## 5.6 微型火箭爆炸击退过强（2026-12-16，已实现）
+
+**现状（代码核实）**：
+
+- `MicroJetEntity.createMiniExplosion(entity, 1.0F)` → `CustomExplosion` 构造把半径 `+1.0F`，实际
+  `radius = 2.0F`、`f2 = radius * 2 = 4.0`。
+- `CustomExplosion.explode()` 的击退沿用原版公式：`d10 = (1 − distance / 4) × seenPercent`（0~1），
+  经爆炸保护减伤后直接 `setDeltaMovement(原速度 + 归一化方向 × d11)` → **近处最大 ≈1.0 格/tick**，
+  且垂直方向分量直接来自 `getEyeY() - y`，所以会把 mob 抛飞。
+- 对比 `RocketExplosion`：`knockbackStrength = max(0, (1 − distance / (2r)) × 0.5)` → 最大 **0.5**。
+  微型火箭爆炸的击退是普通火箭的 **约 2 倍（近距离）**，但伤害/半径更小 → 不符合微型火箭设定（0.5.5 也如此，继承机制）。
+  注：`CustomExplosion` 的自定义击退分支只有 MicroJet 的 `NONE` 路径会走；HE 手雷用 `DESTROY` → `super.explode()`（原版分支）。
+
+**修复（已实现，dev `1.2.2-dev`）**：
+
+- `CustomExplosion` 增加 `float knockbackMultiplier` 构造参数（旧构造保持 1.0，兼容现有子类），
+  自定义击退计算后 `d11 *= knockbackMultiplier`；
+- `MicroJetEntity` 的 mini explosion 传 `EXPLOSION_KNOCKBACK_MULTIPLIER = 0.35F`：
+  近距离为 `0.35 × (1 − d/4) × seen`，普通火箭为 `0.5 × (1 − d/8)` → **任何距离都弱于火箭**
+  （贴脸约 0.7× 火箭，3 格外约 0.28×）；爆炸伤害与半径不变。
+- 效果：直接命中的 hurt 击退 + 爆炸击退叠加后的总量大幅下降，不再把生物“击飞”。
+
+**状态**：⇒ 2026-12-16 **5.1~5.6 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。

@@ -35,6 +35,8 @@ public abstract class CustomExplosion extends Explosion {
    final double y;
    final double z;
    final float radius;
+   /** Scales the custom explosion knockback (1.0 = old behaviour). */
+   private final float knockbackMultiplier;
    private static final float MAX_EXPLOSION_DAMAGE = 7.0F;
 
    public CustomExplosion(
@@ -47,6 +49,20 @@ public abstract class CustomExplosion extends Explosion {
       boolean pFire,
       CustomExplosion.CustomBlockInteraction customBlockInteraction
    ) {
+      this(pLevel, pSource, pToBlowX, pToBlowY, pToBlowZ, pRadius, pFire, customBlockInteraction, 1.0F);
+   }
+
+   public CustomExplosion(
+      Level pLevel,
+      @Nullable Entity pSource,
+      double pToBlowX,
+      double pToBlowY,
+      double pToBlowZ,
+      float pRadius,
+      boolean pFire,
+      CustomExplosion.CustomBlockInteraction customBlockInteraction,
+      float knockbackMultiplier
+   ) {
       super(pLevel, pSource, pToBlowX, pToBlowY, pToBlowZ, pRadius + 1.0F, pFire, BlockInteraction.KEEP);
       this.customBlockInteraction = customBlockInteraction;
       this.level = pLevel;
@@ -55,6 +71,7 @@ public abstract class CustomExplosion extends Explosion {
       this.y = pToBlowY;
       this.z = pToBlowZ;
       this.radius = pRadius + 1.0F;
+      this.knockbackMultiplier = knockbackMultiplier;
    }
 
    public void explode() {
@@ -103,6 +120,7 @@ public abstract class CustomExplosion extends Explosion {
                         d11 = d10;
                      }
 
+                     d11 *= (double)this.knockbackMultiplier;
                      d5 *= d11;
                      d7 *= d11;
                      d9 *= d11;
