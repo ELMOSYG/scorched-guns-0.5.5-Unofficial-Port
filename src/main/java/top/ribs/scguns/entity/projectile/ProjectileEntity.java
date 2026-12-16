@@ -1761,15 +1761,18 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
          // A tiny projectile (damage < 3 - a shotgun pellet carries the full shot's damage divided
-         // by its projectile amount) gets none of the old 0.5 minimum counter-damage and cannot
-         // roll to disable the shield. Special rounds keep their data-driven penetrating fraction,
-         // but their subclasses only apply it at >= 3.
-         if (damage >= 3.0F) {
-            living.hurt(living.damageSources().generic(), 0.5F);
+         // by its projectile amount) does not touch a raised shield at all: no 0.5 counter-damage,
+         // no shield durability loss, no disable roll and no penetration. Special rounds keep
+         // their data-driven penetrating fraction, but their subclasses only apply it at >= 3.
+         if (damage < 3.0F) {
+            return true;
          }
 
-         // Shield durability is back to the original rule: every blocked projectile takes 12
-         // durability, regardless of its damage.
+         // The old 0.5 counter-damage is kept for real (>= 3) hits only.
+         living.hurt(living.damageSources().generic(), 0.5F);
+
+         // Shield durability is back to the original rule for real hits: every blocked projectile
+         // takes 12 durability, regardless of its exact damage.
          shield.hurtAndBreak(12, living, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
          living.level()
             .playSound(
@@ -1784,9 +1787,6 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             );
          if (shield.isEmpty()) {
             living.stopUsingItem();
-            return true;
-         }
-         if (damage < 3.0F) {
             return true;
          }
 
