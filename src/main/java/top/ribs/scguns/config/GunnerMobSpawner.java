@@ -6,8 +6,10 @@ import net.minecraft.resources.ResourceLocation;
 import top.ribs.scguns.util.NbtHelper;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -45,6 +47,14 @@ import top.ribs.scguns.util.GunAmmo;
 )
 public class GunnerMobSpawner {
    public static final ResourceLocation GUN_FOLLOW_RANGE_MODIFIER_UUID = ResourceLocation.fromNamespaceAndPath("scguns", "modifier/" + java.util.UUID.randomUUID());
+   /**
+    * Vanilla zombie-family types that may still roll a progression gunner, at half the normal
+    * progression chance. Zombified piglins and scguns' zombified hornlins are thematic gunners
+    * with their own configured chance and are deliberately not in this set.
+    */
+   private static final Set<EntityType<?>> HALVED_CHANCE_ZOMBIE_GUNNERS = Set.of(
+      EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED
+   );
 
    public GunnerMobSpawner() {
       super();
@@ -53,6 +63,14 @@ public class GunnerMobSpawner {
    @SubscribeEvent
    public static void onSpecialSpawn(FinalizeSpawnEvent event) {
       if (GunMobValues.enabled) {
+         // Vanilla zombies call reinforcements when hurt. Those reinforcements used to roll for a
+         // gun again, so each reinforcement could become a fresh gunner and keep the chain going.
+         // Reinforcements stay ordinary zombies; naturally spawned zombies can still be gunners
+         // (at a halved chance, see below).
+         if (event.getSpawnType() == MobSpawnType.REINFORCEMENT) {
+            return;
+         }
+
          // A mob a structure (or a command) placed is not fair game: those spawns carry hand-picked gear, and
          // replacing it takes the author's intent away even when the item is vanilla. Natural spawns, spawners,
          // raids and patrols still get gunners as before.
@@ -85,6 +103,9 @@ public class GunnerMobSpawner {
                      }
 
                      double spawnChance = GunMobValues.getGunnerSpawnChance(entity.level().getDifficulty());
+                     if (HALVED_CHANCE_ZOMBIE_GUNNERS.contains(entity.getType())) {
+                        spawnChance *= 0.5D;
+                     }
                      if (hasValidTiers && (double)entity.getRandom().nextFloat() < spawnChance) {
                         mob.addTag("MobGunner");
                         mob.addTag("ProgressionGunner");

@@ -186,22 +186,24 @@ minecraft:chests/trial_chambers/supply
 - 原版僵尸/尸壳/溺尸受击会 `summonReinforcements`，增援实体以 `MobSpawnType.REINFORCEMENT` 生成，
   又走一遍 `FinalizeSpawnEvent` → 再次掷 30%/45% 枪手 → 新枪手还能继续召增援 → **越打越多**。
 
-**设定结论（作者，2026-12-16）**：僵尸类持枪不合理；骷髅和其他变种持枪较合理。
+**设定结论变化（作者，2026-12-16 晚）**：原先考虑“僵尸类持枪不合理 → 从 `#scguns:gunner` 移除 4 个僵尸类”，
+后来改为：**持枪僵尸保留**，但
 
-**建议（未实现）**：
+1. 4 个原版僵尸类（`zombie`、`zombie_villager`、`husk`、`drowned`）的枪手刷新概率**减半**；
+2. **增援机制生成的生物不能带枪**：`MobSpawnType.REINFORCEMENT` 的实体不再参与枪手判定。
 
-- 从 `data/scguns/tags/entity_type/gunner.json` 移除 4 个僵尸类：`minecraft:zombie`、`minecraft:zombie_villager`、
-  `minecraft:husk`、`minecraft:drowned`；
-- 保留 `skeleton` / `stray` / `wither_skeleton`（骷髅合理）、`pillager` / `vindicator`（灾厄村民）、
-  `piglin` / `piglin_brute`（猪灵），以及 scguns 自己的 `hornlin` / `zombified_hornlin`（主题枪手，100% 持枪）；
-- `minecraft:zombified_piglin` 单独决定：它现在是主题枪手（25%，固定 freyr/vulcanic_repeater）。
+**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：
 
-**附带收益**：这四种正是会触发原版增援的 mob；移出后增援刷出来的新僵尸不会再拿枪，
-“增援滚雪球”随之消失（仍会召唤普通僵尸，只是不再是枪手）。
-只需改 entity_type 标签，无需改 Java；`gunner_mobs.json` 里没有这四种，不用动。
-由命令/结构/其它 mod 已经给枪的僵尸仍会通过 `GunAttackGoal` 获得枪 AI。
-
-**实施时的验证点**：单只自然生成的 zombie/husk/drowned 不再带枪；僵尸增援也不是枪手；骷髅/流浪者/凋灵骷髅仍能正常持枪。
+- 原来的“移除 4 个僵尸标签”提案**作废**；`data/scguns/tags/entity_type/gunner.json` 不改，四个僵尸仍在名单里；
+- `GunnerMobSpawner.onSpecialSpawn` 开头：`if (event.getSpawnType() == MobSpawnType.REINFORCEMENT) return;`
+  → 僵尸受击召唤的增援仍是普通僵尸，不再掷枪手、不再带枪（普通增援僵尸仍会生成）；
+- 在 `ProgressionGunner` 掷骰处：对 `{minecraft:zombie, zombie_villager, husk, drowned}` 把
+  `GunMobValues.getGunnerSpawnChance(difficulty)` 再 `× 0.5`：
+  NORMAL `0.3 → 0.15`、HARD `0.45 → 0.225`、EASY `0.225 → 0.1125`；
+- 其他 progression 类型（骷髅/流浪者等）和主题枪手不变：`zombified_piglin`（25%，固定武器）与
+  `zombified_hornlin`（100%）保持原样；精英率不变（仍是 0.2，本就不随难度缩放）；
+- 验证点：自然生成的 zombie/husk/drowned 仍可能带枪但概率减半；`REINFORCEMENT` 生成的僵尸一定不带枪；
+  骷髅等其它类型不受影响。
 
 ### 5.2 敌人“锁头” + 爆头 1.25× + 暴击
 
@@ -305,4 +307,4 @@ minecraft:chests/trial_chambers/supply
 - 对所有 `LivingEntity` 生效（玩家与穿甲怪物一致）：霰弹多弹丸 → 每 10 ticks 至多约 1 点/件（首颗），
   beam → 由约 20 点/秒降至约 2 点/秒；高单发仍正常按 `damage / 4` 扣。
 
-**状态**：⇒ 2026-12-16 **5.2、5.3、5.4 已实现**（dev 构建 `1.2.2-dev`，未发版）；**5.1 仍仅记录**、未修改。
+**状态**：⇒ 2026-12-16 **5.1、5.2、5.3、5.4 均已实现**（dev 构建 `1.2.2-dev`，未发版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
