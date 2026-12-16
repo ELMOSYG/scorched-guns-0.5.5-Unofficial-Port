@@ -1760,14 +1760,17 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ItemStack shield = isBlockingMainHand ? mainHandItem : offHandItem;
          InteractionHand hand = isBlockingMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 
-         // The hit is blocked in full: while the shield is up it takes no health damage (no 0.5
-         // counter-damage, no penetrating bypass on special rounds). Small projectiles such as a
-         // shotgun pellet carry the full shot's damage divided by its projectile amount, so they
-         // fall below vanilla's shield-wear threshold: like a vanilla shield against a weak hit,
-         // they are simply absorbed and do not wear the shield at all.
+         // The shield absorbs the hit. A tiny projectile (damage < 3 - a shotgun pellet carries
+         // the full shot's damage divided by its projectile amount) gets none of the old 0.5
+         // minimum counter-damage, wears no shield durability and cannot roll to disable it:
+         // like a vanilla shield against a weak hit it is simply absorbed. Special rounds keep
+         // their data-driven penetrating fraction, but their subclasses only apply it at >= 3.
          if (damage < 3.0F) {
             return true;
          }
+
+         // The old 0.5 counter-damage is kept for real (>= 3) hits only.
+         living.hurt(living.damageSources().generic(), 0.5F);
 
          // Only a strong individual projectile wears the shield, and it wears it by its own
          // damage, the same way vanilla shield durability loss is derived from the incoming hit.

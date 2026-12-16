@@ -96,7 +96,13 @@ public class PlasmaProjectileEntity extends ProjectileEntity {
 
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, (LivingEntity)this.getOwner());
       boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, directDamage, 0.7F);
-      if (!blocked) {
+      if (blocked && directDamage >= 3.0F) {
+         float penetratingDamage = directDamage * 0.25F;
+         entity.hurt(source, penetratingDamage);
+         if (entity instanceof LivingEntity livingEntity) {
+            this.applyEffect(livingEntity, 0.25F, headshot);
+         }
+      } else {
          entity.hurt(source, directDamage);
          if (entity instanceof LivingEntity livingEntity) {
             this.applyEffect(livingEntity, 1.0F, headshot);

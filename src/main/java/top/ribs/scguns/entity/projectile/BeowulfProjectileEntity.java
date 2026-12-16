@@ -97,7 +97,23 @@ public class BeowulfProjectileEntity extends ProjectileEntity {
 
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, (LivingEntity)this.getOwner());
       boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, damage, 0.5F);
-      if (!blocked && (!entity.getType().is(ModTags.Entities.GHOST) || advantage.equals(ModTags.Entities.UNDEAD.location()))) {
+      if (blocked && damage >= 3.0F) {
+         float penetratingDamage = damage * 0.3F;
+         entity.hurt(source, penetratingDamage);
+         if (entity instanceof LivingEntity livingEntity) {
+            ResourceLocation effectLocation = this.getProjectile().getImpactEffect();
+            if (effectLocation != null) {
+               float effectChance = this.getProjectile().getImpactEffectChance() * 0.3F;
+               if (this.random.nextFloat() < effectChance) {
+                  MobEffect effect = (MobEffect)BuiltInRegistries.MOB_EFFECT.get(effectLocation);
+                  if (effect != null) {
+                     int reducedDuration = (int)((float)this.getProjectile().getImpactEffectDuration() * 0.3F);
+                     livingEntity.addEffect(new MobEffectInstance(top.ribs.scguns.util.ScEffects.holder(effect), reducedDuration, this.getProjectile().getImpactEffectAmplifier()));
+                  }
+               }
+            }
+         }
+      } else if (!entity.getType().is(ModTags.Entities.GHOST) || advantage.equals(ModTags.Entities.UNDEAD.location())) {
          entity.hurt(source, damage);
          if (entity instanceof LivingEntity livingEntityx) {
             ResourceLocation effectLocation = this.getProjectile().getImpactEffect();

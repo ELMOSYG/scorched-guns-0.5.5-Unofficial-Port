@@ -84,7 +84,14 @@ public class RamrodProjectileEntity extends ProjectileEntity {
 
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, (LivingEntity)this.getOwner());
       boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, damage, 0.4F);
-      if (!blocked) {
+      if (blocked && damage >= 3.0F) {
+         float penetratingDamage = damage * 0.35F;
+         entity.hurt(source, penetratingDamage);
+         if (entity instanceof LivingEntity livingEntity) {
+            this.applyEffect(livingEntity, 0.35F, headshot);
+            this.applyWeaknessEffect(livingEntity, 0.35F, headshot);
+         }
+      } else {
          entity.hurt(source, damage);
          if (entity instanceof LivingEntity livingEntity) {
             this.applyEffect(livingEntity, 1.0F, headshot);

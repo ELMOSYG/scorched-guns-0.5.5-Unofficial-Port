@@ -86,7 +86,13 @@ public class SculkCellEntity extends ProjectileEntity {
 
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, (LivingEntity)this.getOwner());
       boolean blocked = ProjectileEntity.ProjectileHelper.handleShieldHit(entity, this, damage, 0.3F);
-      if (!blocked) {
+      if (blocked && damage >= 3.0F) {
+         float penetratingDamage = damage * 0.7F;
+         entity.hurt(source, penetratingDamage);
+         if (entity instanceof LivingEntity livingEntity) {
+            this.applyEffect(livingEntity, 0.7F, headshot, critical);
+         }
+      } else {
          entity.hurt(source, damage);
          if (entity instanceof LivingEntity livingEntity) {
             this.applyEffect(livingEntity, 1.0F, headshot, critical);
