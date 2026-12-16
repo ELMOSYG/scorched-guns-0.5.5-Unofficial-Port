@@ -168,8 +168,13 @@ minecraft:chests/trial_chambers/supply
 - `BearPackShell` / `OsborneSlug` / `BlazeRod` 自己的特殊穿透预算未动（`3 + level` / `2` 等）。
 - 旧世界里已有的 IV 级贯穿弹物品：读取等级时 `Math.min(3, level)` 封顶（`ProjectileEntity`、`BearPackShell`、
   `OsborneSlug`），按 III 级结算，不会因新公式反而变成 6 个目标。
+- **穿透伤害衰减（2026-12-16 追加，线性）**：`ProjectileEntity.getDamage()` 按已穿透数量 `piercedEntityIds.size()`
+  乘 `max(0, 1 − 0.1 × n)`：第一个目标 100%、第二个 90%、第三个 80%、第四个 70%、第五个 60%
+  （I 级 100/90/80，II 级 +70，III 级 +60）；每颗弹丸独立计算，只作用于原版式预算路径；
+  `legacyCollateralPiercing=true` 的旧无限穿透，以及 `OsborneSlug` / `BlazeRod` / `BearPackShell` 自带的
+  特殊穿透预算不走这条衰减。
 
-**状态**：⇒ 2026-12-16 已实现（dev 构建 `1.2.2-dev`，未发版）。
+**状态**：⇒ 2026-12-16 已实现（含每次穿透 −10% 线性衰减；dev 构建 `1.2.2-dev`，未发版）。
 
 ## 5. 持枪敌人与整体难度（2026-12-16，仅记录）
 

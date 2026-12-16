@@ -131,6 +131,8 @@ import top.ribs.scguns.util.ShieldHelper;
 public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn {
    /** Entity ids this round has already pierced, mirroring vanilla arrow Piercing. */
    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet piercedEntityIds = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+   /** Each already-pierced target takes 10% of the original damage off the next hit (linear). */
+   public static final float COLLATERAL_DAMAGE_FALLOFF_PER_PIERCE = 0.1F;
    static final Predicate<Entity> PROJECTILE_TARGETS = input -> input != null && input.isPickable() && !input.isSpectator();
    public static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null
          && (Boolean)Config.COMMON.gameplay.ignoreLeaves.get()
@@ -295,6 +297,15 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       if (this.getPersistentData().contains("AIDamageScale")) {
          float scale = this.getPersistentData().getFloat("AIDamageScale");
          damage *= scale;
+      }
+
+      // Perforator / collateral falloff: every target already pierced by this round costs 10% of the
+      // damage for the next hit. Purely linear: 100% -> 90% -> 80% -> 70% -> 60% (max level III = 5 hits).
+      // piercedEntityIds is only populated by the vanilla-style budget path, so legacy lateral piercing
+      // (legacyCollateralPiercing=true) keeps its old full-damage behaviour.
+      int piercedCount = this.piercedEntityIds.size();
+      if (piercedCount > 0) {
+         damage *= Math.max(0.0F, 1.0F - COLLATERAL_DAMAGE_FALLOFF_PER_PIERCE * piercedCount);
       }
 
       return Math.max(0.0F, damage);
