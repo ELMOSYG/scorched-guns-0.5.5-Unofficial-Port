@@ -240,11 +240,15 @@ public class AIGunEvent {
    }
 
    private static float getDifficultyDamageMultiplier(Difficulty difficulty) {
+      // Vanilla's player-side difficulty scaling (DamageScaling.WHEN_CAUSED_BY_LIVING_NON_PLAYER)
+      // already multiplies mob damage by 1.5 on HARD. Keep the AI base at the normal 0.5x there
+      // instead of raising it to 0.65: NORMAL = 0.5x base, HARD = 0.5 x 1.5 = 0.75x base
+      // (exactly 1.5x NORMAL), not 0.65 x 1.5 = 0.975x.
       return switch (difficulty) {
          case PEACEFUL -> 0.05F;
          case EASY -> 0.35F;
          case NORMAL -> 0.5F;
-         case HARD -> 0.65F;
+         case HARD -> 0.5F;
          default -> throw new IncompatibleClassChangeError();
       };
    }

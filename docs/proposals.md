@@ -235,7 +235,7 @@ minecraft:chests/trial_chambers/supply
   （所有命中路径的 `EntityResult.headshot` 都出自这里，子类的 `if (headshot)` 乘区也随之不再触发）。
 
 玩家射手的暴击/爆头行为不变；炮塔/掠夺者等非玩家射手自然也不再有暴击与爆头。
-**未改** 5.3 的困难双重缩放，也**未改** 5.1 的僵尸枪手标签（仍待决定）。
+5.3 的困难双重缩放在同日另行修复（见 5.3）；5.1 的僵尸枪手标签仍未改（待决定）。
 构建：`gradle build -Pport_version=1.2.2-dev -Pmod_version=1.5.0+1.2.2-dev`；已装入当前客户端 `mods/`
 （替换 `scguns-1.2.1-coldfix.jar`，旧 jar 备份在 `E:\mod\backups\scguns-1.2.1-coldfix-before-nonplayer-critfix.jar`）
 与 `E:\Server\mods`；服务端临时启动冒烟测试 `Done (10.952s)`。尚未发版/打 tag。
@@ -262,6 +262,15 @@ minecraft:chests/trial_chambers/supply
 2.44 倍、约为枪面值 13.5 的 1.22 倍。若再暴击（drill 5%，默认 ×1.5）：HARD 躯干 19.74、暴击爆头 24.68。
 这正是 5.3 双重缩放的实测证据。
 
+**已实现（2026-12-16，dev 构建 `1.2.2-dev`）**：按作者决定采用方案 B —— 保留原版玩家侧难度缩放
+（HARD ×1.5），把 `AIGunEvent.getDifficultyDamageMultiplier` 的 **HARD 0.65 → 0.5**。
+现在 NORMAL = `0.5 × 1.0 = 0.5×`，HARD = `0.5 × 1.5 = 0.75×`，**正好是 NORMAL 的 1.5 倍**；
+不再是 `0.65 × 1.5 = 0.975×`（1.95× NORMAL）。EASY / PEACEFUL 的 AI 系数（0.35 / 0.05）和原版
+玩家侧 EASY 公式未动；HARD 的瞄准误差、burst delay、预判与刷枪手率也未动（它们不是伤害缩放）。
+结合 5.2，HARD 的 `scguns:drill` 躯干现在为 `13.5 × 0.75 = 10.125`（NORMAL 6.75，HARD = 1.5× NORMAL），
+不再出现 16 点的爆头值。已装入当前客户端与 `E:\Server\mods`（jar 同名 `scguns-1.2.2-dev.jar`，覆盖旧 dev 构建）；
+尚未发版/打 tag。
+
 **可选修正方向**：
 
 - A. `bullet.json` 的 scaling 改 `never`，只保留 AI 系数；此时 HARD 0.65 只有 1.3×，要再调 hard ≈ 0.75 才是 1.5× normal；
@@ -272,4 +281,4 @@ minecraft:chests/trial_chambers/supply
 **建议优先级**：先做 5.1 的标签（改动最小、同时解决设定与增援滚雪球）；5.2 / 5.3 涉及玩家→怪的爆头/暴击与
 全体玩家伤害，需要单独确认后再动。
 
-**状态**：⇒ 2026-12-16 按作者要求**先记录，不修改**。
+**状态**：⇒ 2026-12-16 **5.2、5.3 已实现**（dev 构建 `1.2.2-dev`，未发版）；**5.1 仍仅记录**、未修改。
