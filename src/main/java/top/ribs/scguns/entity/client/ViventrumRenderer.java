@@ -154,7 +154,10 @@ public class ViventrumRenderer extends MobRenderer<ViventrumEntity, ViventrumMod
          PoseStack poseStack, MultiBufferSource buffer, int packedLight, ViventrumEntity entity, ItemStack helmetStack, ArmorItem armorItem
       ) {
          poseStack.scale(1.05F, 1.05F, 1.05F);
-         poseStack.translate(0.0, 0.1, -0.0);
+         // The HumanoidModel head pivot is one head-height below the Viventrum head pivot (y = 8 in ViventrumModel),
+         // so after getHead().translateAndRotate the helmet used to land at chest/lower-hitbox height. Lift it back
+         // up by 0.5 block (0.1 - 0.5 = -0.4, then the 1.05 scale applies) so it wraps the actual head.
+         poseStack.translate(0.0, -0.4, 0.0);
          this.helmetModel.head.xRot = 0.0F;
          this.helmetModel.head.yRot = 0.0F;
          this.helmetModel.head.zRot = 0.0F;
