@@ -43,7 +43,7 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.AxeItem;
@@ -252,22 +252,36 @@ public class ViventrumEntity extends TamableAnimal {
          this.goalSelector.addGoal(4, new ViventrumEntity.ViventrumFollowOwnerGoal(this, 1.3, 10.0F, 2.0F, false));
       }
 
-      this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8));
+      this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8) {
+         @Override
+         public boolean canUse() {
+            return !ViventrumEntity.this.isPatrolling() && super.canUse();
+         }
+
+         @Override
+         public boolean canContinueToUse() {
+            return !ViventrumEntity.this.isPatrolling() && super.canContinueToUse();
+         }
+      });
       this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Mob.class, 8.0F));
       this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
       this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
       this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this));
       this.targetSelector.addGoal(3, new HurtByTargetGoal(this, new Class[0]));
-      this.targetSelector.addGoal(4, new NearestAttackableTargetGoal(this, Zombie.class, true));
+      // Actively defend against hostile mobs, not only zombies. TamableAnimal.canAttack still keeps the owner out.
+      this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, true, target -> target instanceof Enemy));
    }
 
    @NotNull
    public InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand hand) {
       ItemStack itemstack = player.getItemInHand(hand);
       if (this.level().isClientSide) {
-         boolean flag = this.isOwnedBy(player) || this.isTame() || itemstack.is(Items.DIAMOND) && !this.isTame();
+         boolean flag = this.isOwnedBy(player) || itemstack.is(Items.DIAMOND) && !this.isTame();
          return flag ? InteractionResult.CONSUME : InteractionResult.PASS;
       } else if (this.isTame()) {
+         if (!this.isOwnedBy(player)) {
+            return InteractionResult.PASS;
+         }
          if (player.isShiftKeyDown() && itemstack.isEmpty()) {
             ItemStack heldItem = this.getMainHandItem();
             if (!heldItem.isEmpty()) {
@@ -468,10 +482,15 @@ public class ViventrumEntity extends TamableAnimal {
          boolean hadGun = oldStack.getItem() instanceof GunItem;
          boolean hasGun = stack.getItem() instanceof GunItem;
          if (hadGun != hasGun) {
-            this.goalSelector.removeAllGoals(goal -> true);
-            this.registerGoals();
+            this.rebuildGoals();
          }
       }
+   }
+
+   private void rebuildGoals() {
+      this.goalSelector.removeAllGoals(goal -> true);
+      this.targetSelector.removeAllGoals(goal -> true);
+      this.registerGoals();
    }
 
    public void setAttacking(boolean attacking) {
@@ -702,14 +721,23 @@ public class ViventrumEntity extends TamableAnimal {
    public void setTame(boolean tamed, boolean applyTamingSideEffects) {
       super.setTame(tamed, applyTamingSideEffects);
       if (tamed) {
-         this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40.0);
-         this.setHealth(40.0F);
+         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(40.0);
+         // Only heal to the tamed maximum on the actual taming action. Loading a save calls
+         // setTame(true, false) after the saved health was read; overwriting health here used to
+         // make every tamed Viventrum come back at 40/40 after a world reload.
+         if (applyTamingSideEffects) {
+            this.setHealth(40.0F);
+         } else if (this.getHealth() > 40.0F) {
+            this.setHealth(40.0F);
+         }
       } else {
-         this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(24.0);
+         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(24.0);
+         if (this.getHealth() > 24.0F) {
+            this.setHealth(24.0F);
+         }
       }
 
-      this.goalSelector.removeAllGoals(goal -> true);
-      this.registerGoals();
+      this.rebuildGoals();
    }
 
    @Nullable

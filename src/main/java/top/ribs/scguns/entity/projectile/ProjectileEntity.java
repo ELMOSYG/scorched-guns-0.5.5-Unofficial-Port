@@ -1165,11 +1165,18 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.shooter);
       // Do not let a round fired by a mob hurt its own kind or its allies: friendly fire between gun mobs used to
       // start retaliation chains (HurtByTargetGoal.alertOthers), so raids and patrols fought themselves.
+      // TamableAnimals (Viventrum) are not Monsters, so they need their own arm here or their bullets can hit
+      // their owner/other pets. Two tamed pets of the same owner also count as allies.
+      boolean tameSiblings = this.shooter instanceof net.minecraft.world.entity.TamableAnimal tameShooter
+         && entity instanceof net.minecraft.world.entity.TamableAnimal tameTarget
+         && tameShooter.getOwnerUUID() != null
+         && tameShooter.getOwnerUUID().equals(tameTarget.getOwnerUUID());
       if (this.shooter instanceof net.minecraft.world.entity.LivingEntity shooterLiving
          && entity instanceof net.minecraft.world.entity.LivingEntity targetLiving
          && shooterLiving != targetLiving
-         && this.shooter instanceof net.minecraft.world.entity.monster.Monster
-         && (shooterLiving.isAlliedTo(targetLiving) || shooterLiving.getType() == targetLiving.getType())) {
+         && (this.shooter instanceof net.minecraft.world.entity.monster.Monster
+            || this.shooter instanceof net.minecraft.world.entity.TamableAnimal)
+         && (shooterLiving.isAlliedTo(targetLiving) || shooterLiving.getType() == targetLiving.getType() || tameSiblings)) {
          return;
       }
 
