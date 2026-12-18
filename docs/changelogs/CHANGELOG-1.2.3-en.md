@@ -8,4 +8,5 @@ Added
 Notes
 - Fancy Tab Sections is optional and declared as a client-side optional dependency. Without it the old flat tab is unchanged; servers do not need FTS (registration is guarded by `isLoaded("fancytabsections") && Dist.CLIENT`).
 - FTS replaces the whole display-items generator of a tab when sections are registered for it, so all 140 gun stacks are re-registered by `FancyTabSectionsCompat`. In addition to the 134 guns whose gun-bench advancement files name a blueprint, six guns without such an advancement were mapped from their recipes/tags/raid data: scrapper -> Rust Ridge, iron_javelin -> Federal, raygun -> End, super_shotgun -> Piglin, blasphemy -> Piglin, kiln_gun -> Deep Dark (a sculk-raid drop with no blueprint recipe).
+  - Correction (1.2.5): kiln_gun belongs to Frontier, not Deep Dark. The Frontier blueprint page lists it as a lore-only entry; see CHANGELOG-1.2.5. Frontier 11 / Deep Dark 4.
 - The ExoSuit blueprint unlocks armor rather than guns, so there is no ExoSuit gun section.

@@ -44,7 +44,9 @@ public final class FancyTabSectionsCompat {
       addGun(antique, ModItems.TESLOCK_RIFLE);
       register(antique);
 
-      // ---- frontier_blueprint (10 guns) ----
+      // ---- frontier_blueprint (11 guns) ----
+      // Frontier — includes kiln_gun, which the Frontier blueprint page lists as a lore-only entry
+      // (BlueprintScreen.LORE_ONLY_ITEMS; it has no gun-bench recipe).
       SectionColored frontier = section("blueprint_frontier", "frontier_blueprint", ModItems.FRONTIER_BLUEPRINT, 0xFF5C6B39);
       addGun(frontier, ModItems.PAX);
       addGun(frontier, ModItems.WINNIE);
@@ -56,6 +58,7 @@ public final class FancyTabSectionsCompat {
       addGun(frontier, ModItems.SAKETINI);
       addGun(frontier, ModItems.SAKETINI_IRONPORT);
       addGun(frontier, ModItems.BIG_BORE);
+      addGun(frontier, ModItems.KILN_GUN);
       register(frontier);
 
       // ---- copper_blueprint (11 guns) ----
@@ -186,14 +189,12 @@ public final class FancyTabSectionsCompat {
       addGun(piglin, ModItems.SUPER_SHOTGUN);
       register(piglin);
 
-      // ---- deep_dark_blueprint (5 guns) ----
-      // Deep Dark — 4 blueprint guns plus kiln_gun, a sculk-raid drop with no blueprint recipe.
+      // ---- deep_dark_blueprint (4 guns) ----
       SectionColored deep_dark = section("blueprint_deep_dark", "deep_dark_blueprint", ModItems.DEEP_DARK_BLUEPRINT, 0xFF253E48);
       addGun(deep_dark, ModItems.WHISPERS);
       addGun(deep_dark, ModItems.ECHOES_2);
       addGun(deep_dark, ModItems.SCULK_RESONATOR);
       addGun(deep_dark, ModItems.FORLORN_HOPE);
-      addGun(deep_dark, ModItems.KILN_GUN);
       register(deep_dark);
 
       // ---- end_blueprint (6 guns) ----
