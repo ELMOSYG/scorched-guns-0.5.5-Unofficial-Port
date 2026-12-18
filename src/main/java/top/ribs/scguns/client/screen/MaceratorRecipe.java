@@ -18,11 +18,13 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import top.ribs.scguns.common.recipe.ScRecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import java.util.Optional;
 
 public class MaceratorRecipe implements Recipe<ContainerRecipeInput> {
    private final NonNullList<Ingredient> inputItems;
@@ -41,31 +43,58 @@ public class MaceratorRecipe implements Recipe<ContainerRecipeInput> {
    public boolean matches(ContainerRecipeInput inv, Level world) {
       if (world.isClientSide()) {
          return false;
-      } else {
-         NonNullList<Ingredient> requiredIngredients = NonNullList.create();
-         requiredIngredients.addAll(this.inputItems);
-
-         for (int i = 0; i < inv.size(); i++) {
-            ItemStack stackInSlot = inv.getItem(i);
-            if (!stackInSlot.isEmpty()) {
-               boolean matched = false;
-
-               for (Ingredient ingredient : requiredIngredients) {
-                  if (ingredient.test(stackInSlot)) {
-                     requiredIngredients.remove(ingredient);
-                     matched = true;
-                     break;
-                  }
-               }
-
-               if (!matched) {
-                  return false;
-               }
-            }
-         }
-
-         return requiredIngredients.isEmpty();
       }
+
+      // The required ingredients may be drawn from the input stacks respecting stack counts, so
+      // e.g. two stacks of 2 nitro powder dust + buckshot satisfy a 4-ingredient recipe. Inputs left
+      // over after every ingredient is matched are allowed on purpose: that lets several stacks of
+      // the same item (like brass masks in all four input slots) be processed one after another
+      // instead of making the machine stall, mirroring the stamping press's tolerance for extras.
+      int[] remaining = new int[inv.size()];
+      for (int i = 0; i < remaining.length; i++) {
+         remaining[i] = inv.getItem(i).getCount();
+      }
+      return canMatch(this.inputItems, 0, inv, remaining);
+   }
+
+   private static boolean canMatch(NonNullList<Ingredient> required, int index, ContainerRecipeInput inv, int[] remaining) {
+      if (index >= required.size()) {
+         return true;
+      }
+      Ingredient ingredient = required.get(index);
+      for (int i = 0; i < remaining.length; i++) {
+         if (remaining[i] > 0 && ingredient.test(inv.getItem(i))) {
+            remaining[i]--;
+            if (canMatch(required, index + 1, inv, remaining)) {
+               remaining[i]++;
+               return true;
+            }
+            remaining[i]++;
+         }
+      }
+      return false;
+   }
+
+   /**
+    * Picks the matching recipe that consumes the most ingredients. Loose matching alone would let a
+    * one-ingredient recipe (sulfur chunk -> sulfur dust) shadow a four-ingredient one (gunpowder)
+    * when the other three ingredients are simply ignored as extras. Ties keep recipe-manager order.
+    */
+   public static Optional<MaceratorRecipe> findBest(Level level, ContainerRecipeInput input) {
+      if (level.isClientSide()) {
+         return Optional.empty();
+      }
+      MaceratorRecipe best = null;
+      int bestIngredientCount = -1;
+      for (RecipeHolder<MaceratorRecipe> holder : level.getRecipeManager().getAllRecipesFor(Type.INSTANCE)) {
+         MaceratorRecipe recipe = holder.value();
+         int ingredientCount = recipe.inputItems.size();
+         if (ingredientCount > bestIngredientCount && recipe.matches(input, level)) {
+            best = recipe;
+            bestIngredientCount = ingredientCount;
+         }
+      }
+      return Optional.ofNullable(best);
    }
 
    public ItemStack assemble(ContainerRecipeInput inv, HolderLookup.Provider registryAccess) {

@@ -230,7 +230,7 @@ public class MaceratorBlockEntity extends BlockEntity implements MenuProvider {
 
       assert this.level != null;
 
-      Optional<MaceratorRecipe> match = this.level.getRecipeManager().getRecipeFor(MaceratorRecipe.Type.INSTANCE, new ContainerRecipeInput(inventory), this.level).map(net.minecraft.world.item.crafting.RecipeHolder::value);
+      Optional<MaceratorRecipe> match = MaceratorRecipe.findBest(this.level, new ContainerRecipeInput(inventory));
       return match.isPresent()
          && this.scguns$canAcceptResult(match.get().getResultItem(this.level.registryAccess()));
    }
@@ -264,15 +264,22 @@ public class MaceratorBlockEntity extends BlockEntity implements MenuProvider {
 
       assert this.level != null;
 
-      Optional<MaceratorRecipe> match = this.level.getRecipeManager().getRecipeFor(MaceratorRecipe.Type.INSTANCE, new ContainerRecipeInput(inventory), this.level).map(net.minecraft.world.item.crafting.RecipeHolder::value);
+      Optional<MaceratorRecipe> match = MaceratorRecipe.findBest(this.level, new ContainerRecipeInput(inventory));
       if (match.isPresent()) {
          MaceratorRecipe recipe = match.get();
          ItemStack resultItem = recipe.getResultItem(this.level.registryAccess());
          ItemStack outputStack = this.itemHandler.getStackInSlot(5);
          if (outputStack.isEmpty()
             || ItemStack.isSameItemSameComponents(outputStack, resultItem) && outputStack.getCount() + resultItem.getCount() <= outputStack.getMaxStackSize()) {
-            for (int i = 0; i <= 3; i++) {
-               this.itemHandler.extractItem(i, 1, false);
+            // Consume one of each required ingredient, not one from every input slot: extra stacks
+            // (duplicate brass masks, leftover items) must stay in the machine untouched.
+            for (net.minecraft.world.item.crafting.Ingredient ingredient : recipe.getIngredients()) {
+               for (int i = 0; i <= 3; i++) {
+                  if (ingredient.test(this.itemHandler.getStackInSlot(i))) {
+                     this.itemHandler.extractItem(i, 1, false);
+                     break;
+                  }
+               }
             }
 
             if (outputStack.isEmpty()) {
@@ -307,16 +314,12 @@ public class MaceratorBlockEntity extends BlockEntity implements MenuProvider {
    private Optional<MaceratorRecipe> getCurrentRecipe() {
       if (this.level == null) {
          return Optional.empty();
-      } else {
-         RecipeManager recipeManager = this.level.getRecipeManager();
-         SimpleContainer inventory = new SimpleContainer(4);
-
-         for (int i = 0; i <= 3; i++) {
-            inventory.setItem(i - 0, this.itemHandler.getStackInSlot(i));
-         }
-
-         return recipeManager.getAllRecipesFor(MaceratorRecipe.Type.INSTANCE).stream().filter(recipe -> recipe.value().matches(new ContainerRecipeInput(inventory), this.level)).findFirst().map(net.minecraft.world.item.crafting.RecipeHolder::value);
       }
+      SimpleContainer inventory = new SimpleContainer(4);
+      for (int i = 0; i <= 3; i++) {
+         inventory.setItem(i - 0, this.itemHandler.getStackInSlot(i));
+      }
+      return MaceratorRecipe.findBest(this.level, new ContainerRecipeInput(inventory));
    }
 
    private boolean canBurnFuel() {
