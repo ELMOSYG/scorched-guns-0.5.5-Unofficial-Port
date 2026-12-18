@@ -60,5 +60,6 @@ public class ViventrumPackageItem extends Item {
    public void appendHoverText(@NotNull ItemStack stack, Item.TooltipContext level, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
       super.appendHoverText(stack, level, tooltip, flag);
       tooltip.add(Component.translatable("info.scguns.mob_guide").withStyle(new ChatFormatting[]{ChatFormatting.GRAY, ChatFormatting.ITALIC}));
+      tooltip.add(Component.translatable("tooltip.scguns.viventrum_package.tamed").withStyle(ChatFormatting.GRAY));
    }
 }

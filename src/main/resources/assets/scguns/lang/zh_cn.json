@@ -496,11 +496,12 @@
   "info.scguns.turret.shots_per_second": "发/秒",
   "info.scguns.turret.spread": "扩散",
   "info.scguns.viventrum_guide.author": "阿斯加里安AI单位",
-  "info.scguns.viventrum_guide.page1": "§l§n维文特鲁姆基础信息§r\n\n维文特鲁姆是一种小型机械生物，可以成为你忠诚的打手\n\n§6驯服物品:§r 钻石\n§6治疗物品:§r 维修套件\n§6生命值:§r 24（野生），40（驯服）",
+  "info.scguns.viventrum_guide.page1": "§l§n维文特鲁姆基础信息§r\n\n维文特鲁姆是一种小型机械生物，可以成为你忠诚的打手\n\n§6驯服物品:§r 钻石（仅野生）\n§6治疗物品:§r 维修套件\n§6生命值:§r 24（野生），40（驯服）",
   "info.scguns.viventrum_guide.page2": "§l§n装备§r\n\n维文特鲁姆可以装备武器和头盔！\n\n§6装备:§r 手持要装备的物品潜行 + 右键点击\n\n§6移除:§r 潜行 + 空手右键点击",
-  "info.scguns.viventrum_guide.page3": "§l§n行为模式§r\n\n§6右键点击（空手）:§r\n• 坐下 → 巡逻 → 跟随\n\n§c巡逻模式:§r 维文特鲁姆将守卫你设置巡逻的区域",
+  "info.scguns.viventrum_guide.page3": "§l§n行为模式§r\n\n§6右键点击（空手）:§r\n• 坐下 → 跟随 → 巡逻\n\n§c巡逻模式:§r 维文特鲁姆将守卫你设置巡逻的区域",
   "info.scguns.viventrum_guide.page4": "§l§n防御状态§r\n\n当已驯服的维文特鲁姆生命值低于§c25%§r时，它将自动蜷缩进入防御状态\n\n§6效果:§r\n• +15 护甲\n• 60% 伤害减免\n• 无法攻击\n• 停止移动",
   "info.scguns.viventrum_guide.page5": "§l§n装甲层§r\n\n机械伙伴可以用装甲板进行加固！\n\n§6添加装甲:§r 手持装甲板（+1护甲）或重型装甲板（+2护甲）潜行 + 右键点击\n\n§6移除装甲:§r 手持斧头潜行 + 右键点击\n\n§6最大装甲数:§r 共4块\n\n装甲在死亡时掉落",
+  "info.scguns.viventrum_guide.page6": "§l§n获取与驯服§r\n\n§6包裹:§r 使用包裹 - 维文特鲁姆会放出已驯服的同伴。\n\n§6野生个体:§r 不会自然生成；只能通过刷怪蛋（创造）或指令出现，可用钻石驯服（每次 1/3 概率）。",
   "info.scguns.viventrum_guide.title": "维文特鲁姆伙伴指南",
   "info.scguns.weapon_type": "类型",
   "item.minecraft.lingering_potion.effect.blinding": "滞留致盲药水",
@@ -1829,5 +1830,6 @@
   "upgrade.scguns.exosuit.power_core": "动力核心",
   "upgrade.scguns.exosuit.rebreather": "呼吸循环器",
   "upgrade.scguns.exosuit.target_tracker": "追踪仪",
-  "upgrade.scguns.exosuit.utility_module": "实用工具模块"
+  "upgrade.scguns.exosuit.utility_module": "实用工具模块",
+  "tooltip.scguns.viventrum_package.tamed": "使用后放出已驯服的维文特鲁姆。"
 }
