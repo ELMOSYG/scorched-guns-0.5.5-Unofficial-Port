@@ -29,6 +29,7 @@ Mekanism-*.jar                            sable-neoforge-*.jar
 prometheus-*.jar                          soul-fire-d-*.jar
 cobweb-neoforge-*.jar                     FarmersDelight-*.jar
 guardvillagers-1.21.1-*.jar
+fancytabsections-6.2.1-NEOFORGE-1.21.1.jar
 ```
 
 `guardvillagers` is the one that is also integrated (HANDOFF section 82): villagers' guards can carry and
@@ -36,6 +37,11 @@ fire the mod's guns, and a guard's shots pass through villagers, iron golems and
 integration is inert without the mod - `tools/audit_guard_compat.py` keeps it that way - and the jar is only
 compiled against here, never redistributed. The integration was verified against **2.4.10 and 2.4.12**
 (`mods.toml` declares `[2.4.10,)`, and 2.4.12 is what sits in this folder).
+
+`fancytabsections` is a client-side optional integration: when the library mod is installed, the
+Scorched Guns creative tab is grouped into collapsible, coloured blueprint-family sections
+(`top.ribs.scguns.compat.FancyTabSectionsCompat`, 12 sections / all 140 guns with full-magazine NBT).
+Without it, the original flat list is unchanged. The jar is only compiled against and never bundled.
 
 Two of them are used in the dev environment only and demand a newer NeoForge than the floor, which is
 why `gradlew runServer` has a switch to leave them out:

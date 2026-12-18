@@ -80,3 +80,11 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[2.4.10,)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="fancytabsections"
+    type="optional"
+    reason="Optional: groups the blueprint guns in the Scorched Guns creative tab into collapsible blueprint sections."
+    versionRange="[6.2.1,)"
+    ordering="AFTER"
+    side="CLIENT"

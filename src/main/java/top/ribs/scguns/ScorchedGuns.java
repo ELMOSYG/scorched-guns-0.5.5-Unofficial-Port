@@ -19,6 +19,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig.Type;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.event.config.ModConfigEvent.Loading;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.LogManager;
@@ -38,6 +39,7 @@ import top.ribs.scguns.common.TurretManager;
 import top.ribs.scguns.common.VentManager;
 import top.ribs.scguns.common.exosuit.ExoSuitUpgradeManager;
 import top.ribs.scguns.compat.CompatManager;
+import top.ribs.scguns.compat.FancyTabSectionsCompat;
 import top.ribs.scguns.config.AdvancedComposterDropsConfig;
 import top.ribs.scguns.config.EliteTierConfig;
 import top.ribs.scguns.config.EntityEquipmentConfig;
@@ -164,6 +166,13 @@ public class ScorchedGuns {
       ModItems.registerItems();
       NeoForge.EVENT_BUS.addListener(VillageStructures::addNewVillageBuilding);
       ModCreativeModeTabs.register(bus);
+      // Optional client-side integration: when Fancy Tab Sections is installed, replace the flat
+      // 140-gun list in scguns:scorched_guns_tab with collapsible blueprint-family sections.
+      // Kept behind an isLoaded/dist guard so the compat class (and FTS classes) are never
+      // resolved on a server or in packs without the library mod.
+      if (ModList.get().isLoaded("fancytabsections") && FMLEnvironment.dist == Dist.CLIENT) {
+         FancyTabSectionsCompat.register();
+      }
       ModBlockEntities.BLOCK_ENTITIES.register(bus);
       ModBlocks.REGISTER.register(bus);
       ModContainers.REGISTER.register(bus);
