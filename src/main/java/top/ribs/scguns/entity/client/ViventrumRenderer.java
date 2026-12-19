@@ -1,6 +1,7 @@
 package top.ribs.scguns.entity.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Locale;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.EntityModelSet;
@@ -154,10 +155,7 @@ public class ViventrumRenderer extends MobRenderer<ViventrumEntity, ViventrumMod
          PoseStack poseStack, MultiBufferSource buffer, int packedLight, ViventrumEntity entity, ItemStack helmetStack, ArmorItem armorItem
       ) {
          poseStack.scale(1.05F, 1.05F, 1.05F);
-         // The HumanoidModel head pivot is one head-height below the Viventrum head pivot (y = 8 in ViventrumModel),
-         // so after getHead().translateAndRotate the helmet used to land at chest/lower-hitbox height. Lift it back
-         // up by 0.5 block (0.1 - 0.5 = -0.4, then the 1.05 scale applies) so it wraps the actual head.
-         poseStack.translate(0.0, -0.4, 0.0);
+         poseStack.translate(0.0, 0.1, -0.0);
          this.helmetModel.head.xRot = 0.0F;
          this.helmetModel.head.yRot = 0.0F;
          this.helmetModel.head.zRot = 0.0F;
@@ -169,8 +167,9 @@ public class ViventrumRenderer extends MobRenderer<ViventrumEntity, ViventrumMod
          this.helmetModel.hat.visible = false;
          this.helmetModel.head.visible = true;
          ResourceLocation texture = this.getArmorTexture(helmetStack);
-         // A helmet is an outer-layer armour piece: vanilla HumanoidArmorLayer renders PLAYER_OUTER_ARMOR for HEAD
-         // (only leggings use PLAYER_INNER_ARMOR). Drawing both models here made every vanilla helmet render twice.
+         RenderType renderType = RenderType.armorCutoutNoCull(texture);
+         // Vanilla helmets are two models: the inner shell and the inflated outer one. The outer one is the shell
+         // players actually recognise, so drawing only the inner model leaves the helmet looking hollow.
          this.helmetOuterModel.head.copyFrom(this.helmetModel.head);
          this.helmetOuterModel.hat.copyFrom(this.helmetModel.hat);
          this.helmetOuterModel.head.visible = true;
@@ -180,9 +179,9 @@ public class ViventrumRenderer extends MobRenderer<ViventrumEntity, ViventrumMod
          this.helmetOuterModel.leftArm.visible = false;
          this.helmetOuterModel.rightLeg.visible = false;
          this.helmetOuterModel.leftLeg.visible = false;
-         this.helmetOuterModel.renderToBuffer(
-            poseStack, buffer.getBuffer(RenderType.armorCutoutNoCull(texture)), packedLight, OverlayTexture.NO_OVERLAY
-         );
+         this.helmetOuterModel.head.render(poseStack, buffer.getBuffer(RenderType.armorCutoutNoCull(texture)), packedLight, OverlayTexture.NO_OVERLAY);
+         VertexConsumer vertexConsumer = buffer.getBuffer(renderType);
+         this.helmetModel.head.render(poseStack, vertexConsumer, packedLight, OverlayTexture.NO_OVERLAY);
          this.helmetModel.body.visible = true;
          this.helmetModel.rightArm.visible = true;
          this.helmetModel.leftArm.visible = true;

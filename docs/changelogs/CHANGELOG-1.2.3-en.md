@@ -6,7 +6,6 @@ Added
 
 Fixed
 - Macerator and Powered Macerator now accept multiple or stacked inputs without stalling; a craft consumes only the required ingredient amounts and leaves extra items in place.
-- Fixed vanilla helmets rendering twice on Viventrum (an inner layer and an outer layer) and sitting too low (at body/lower-hitbox height).
 
 Notes
 - Fancy Tab Sections is an optional client-side dependency; the server does not need it. Without it the gun tab stays as before.
