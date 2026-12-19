@@ -8,7 +8,7 @@
 - 研磨机与动力研磨机现在可以处理多组/堆叠输入，不再因为多放原料而停工；加工时只消耗配方需要的数量，多余原料会保留。
 - 修复 GeckoLib 4.9.6 下 Ridgetop 等 GeckoLib 护甲报 “without using GeoRenderProvider” 且无法正常显示模型的问题；Viventrum 与 Cog Minion 的 GeckoLib 头盔渲染同步兼容。
 - 补齐缺失的模型、结构池与音效：`vicious_acid_block` 方块模型，`sulfur`、`phosphor_layer`、`bat_guano_layer` 物品模型，`scguns:special` 结构池，Sulfurhead 死亡音效；修正 `pyroclastic_flow`、`temporary_light` 的粒子贴图引用。
-- 修复 `advanced_composter` 的无效 blockstate 变体、`callwell_warmonger` 模型文件名、`lightning_in_a_bottle` 动画多余帧，并统一 Scorched Guns 中 4 个 GeckoLib 模型的 `format_version`，消除启动日志里的相关警告。
+- 修复 `advanced_composter` 的无效 blockstate 变体、`lightning_in_a_bottle` 动画多余帧；移除未使用的重复模型 `callwell_warmonger.geo.json`（与战斗霰弹枪模型完全相同）；统一 Scorched Guns 中 4 个 GeckoLib 模型的 `format_version`，消除启动日志里的相关警告。
 
 说明
 - Fancy Tab Sections 是可选客户端依赖；服务器不需要。未安装时枪械页保持原样。

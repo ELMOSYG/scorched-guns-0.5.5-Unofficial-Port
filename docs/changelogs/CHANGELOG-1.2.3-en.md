@@ -8,7 +8,7 @@ Fixed
 - Macerator and Powered Macerator now accept multiple or stacked inputs without stalling; a craft consumes only the required ingredient amounts and leaves extra items in place.
 - Fixed GeckoLib armors such as Ridgetop logging "without using GeoRenderProvider" and failing to render under GeckoLib 4.9.6; Viventrum and Cog Minion GeoLib helmet rendering was updated to match.
 - Restored missing models, a structure pool and a sound: the `vicious_acid_block` block model, `sulfur`, `phosphor_layer` and `bat_guano_layer` item models, the `scguns:special` template pool and the Sulfurhead death sound; fixed the `pyroclastic_flow` and `temporary_light` particle texture references.
-- Fixed invalid `advanced_composter` blockstate variants, the `callwell_warmonger` model filename, extra `lightning_in_a_bottle` animation frames, and normalized the `format_version` of 4 Scorched Guns GeckoLib models to clear the related startup warnings.
+- Fixed invalid `advanced_composter` blockstate variants and extra `lightning_in_a_bottle` animation frames; removed the unused duplicate model `callwell_warmonger.geo.json` (identical to the combat shotgun model); normalized the `format_version` of 4 Scorched Guns GeckoLib models to clear the related startup warnings.
 
 Notes
 - Fancy Tab Sections is an optional client-side dependency; the server does not need it. Without it the gun tab stays as before.
