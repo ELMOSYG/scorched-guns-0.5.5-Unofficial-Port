@@ -45,11 +45,6 @@
     "level=8,facing=west":   { "model": "scguns:block/advanced_composter_contents_ready", "y": 270, "uvlock": false },
     "level=8,facing=east":   { "model": "scguns:block/advanced_composter_contents_ready", "y": 90, "uvlock": false },
 
-    "level=8,facing=north,ready=true": { "model": "scguns:block/advanced_composter_contents_ready", "y": 0, "uvlock": false },
-    "level=8,facing=south,ready=true": { "model": "scguns:block/advanced_composter_contents_ready", "y": 180, "uvlock": false },
-    "level=8,facing=west,ready=true":  { "model": "scguns:block/advanced_composter_contents_ready", "y": 270, "uvlock": false },
-    "level=8,facing=east,ready=true":  { "model": "scguns:block/advanced_composter_contents_ready", "y": 90, "uvlock": false },
-
     "level=9,facing=north":  { "model": "scguns:block/advanced_composter_contents6", "y": 0, "uvlock": false },
     "level=9,facing=south":  { "model": "scguns:block/advanced_composter_contents6", "y": 180, "uvlock": false },
     "level=9,facing=west":   { "model": "scguns:block/advanced_composter_contents6", "y": 270, "uvlock": false },

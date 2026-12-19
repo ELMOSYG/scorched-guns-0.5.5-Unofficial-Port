@@ -46,6 +46,8 @@ import top.ribs.scguns.entity.monster.PraetorEntity;
 import top.ribs.scguns.init.ModEntities;
 import top.ribs.scguns.init.ModSounds;
 
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import top.ribs.scguns.client.render.armor.ScGunsGeoArmorRenderProvider;
 public class IronMaskArmorItem extends ArmorItem implements GeoItem {
    private final AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
@@ -53,20 +55,8 @@ public class IronMaskArmorItem extends ArmorItem implements GeoItem {
       super(pMaterial, pType, pProperties);
    }
 
-   public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-      consumer.accept(new IClientItemExtensions() {
-         private IronMaskArmorRenderer renderer;
-
-         @NotNull
-         public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
-            if (this.renderer == null) {
-               this.renderer = new IronMaskArmorRenderer();
-            }
-
-            this.renderer.prepForRender(livingEntity, itemStack, equipmentSlot, original);
-            return this.renderer;
-         }
-      });
+      public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+      ScGunsGeoArmorRenderProvider.accept(consumer, IronMaskArmorRenderer::new);
    }
 
    public InteractionResult useOn(UseOnContext pContext) {

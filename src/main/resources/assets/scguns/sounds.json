@@ -83,7 +83,7 @@
         "subtitle": "subtitle.scguns.sulfurhead.die",
         "sounds": [
         {
-            "name": "scguns:entity/sulfurhead/die"
+        "name": "scguns:entity/sulfurhead/death"
         }
         ]
     },

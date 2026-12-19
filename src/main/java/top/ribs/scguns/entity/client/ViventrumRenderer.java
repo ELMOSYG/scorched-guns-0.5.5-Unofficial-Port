@@ -24,6 +24,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.animatable.GeoItem;
 import top.ribs.scguns.entity.monster.ViventrumEntity;
 
@@ -138,7 +139,15 @@ public class ViventrumRenderer extends MobRenderer<ViventrumEntity, ViventrumMod
        * plain vanilla head cube - so a GeoLib helmet was drawn as a block with the armour texture on it instead of as
        * its actual model. That is the "mob helmets look like a cube" report.
        */
+      @SuppressWarnings({"rawtypes", "unchecked"})
       private HumanoidModel<?> getArmorModel(ViventrumEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> defaultModel) {
+         // GeckoLib 4.9.6 serves Geo armour through GeoRenderProvider; IClientItemExtensions alone would leave
+         // a GeoArmorRenderer without its currentEntity (or fall back to the plain head cube).
+         HumanoidModel<?> geoModel = GeoRenderProvider.of(stack).getGeoArmorRenderer(entity, stack, slot, (HumanoidModel) defaultModel);
+         if (geoModel != null) {
+            return geoModel;
+         }
+
          IClientItemExtensions extensions = IClientItemExtensions.of(stack);
          if (extensions != null) {
             HumanoidModel<?> model = extensions.getHumanoidArmorModel(entity, stack, slot, defaultModel);

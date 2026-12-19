@@ -64,6 +64,8 @@ import top.ribs.scguns.item.exosuit.NightVisionModuleItem;
 import top.ribs.scguns.item.exosuit.RebreatherModuleItem;
 import top.ribs.scguns.item.exosuit.TargetTrackerModuleItem;
 
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import top.ribs.scguns.client.render.armor.ScGunsGeoArmorRenderProvider;
 public class ExoSuitItem extends ArmorItem implements GeoItem {
    private AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
@@ -71,20 +73,8 @@ public class ExoSuitItem extends ArmorItem implements GeoItem {
       super(pMaterial, pType, pProperties);
    }
 
-   public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-      consumer.accept(new IClientItemExtensions() {
-         private ExoSuitRenderer renderer;
-
-         @NotNull
-         public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
-            if (this.renderer == null) {
-               this.renderer = new ExoSuitRenderer();
-            }
-
-            this.renderer.prepForRender(livingEntity, itemStack, equipmentSlot, original);
-            return this.renderer;
-         }
-      });
+      public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+      ScGunsGeoArmorRenderProvider.accept(consumer, ExoSuitRenderer::new);
    }
 
    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {

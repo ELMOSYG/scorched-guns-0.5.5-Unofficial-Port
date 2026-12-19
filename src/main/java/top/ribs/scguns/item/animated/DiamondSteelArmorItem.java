@@ -24,6 +24,8 @@ import software.bernie.geckolib.animation.Animation.LoopType;
 import software.bernie.geckolib.animation.PlayState;
 import top.ribs.scguns.client.render.armor.DiamondSteelArmorRenderer;
 
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import top.ribs.scguns.client.render.armor.ScGunsGeoArmorRenderProvider;
 public class DiamondSteelArmorItem extends ArmorItem implements GeoItem {
    private AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
@@ -31,20 +33,8 @@ public class DiamondSteelArmorItem extends ArmorItem implements GeoItem {
       super(pMaterial, pType, pProperties);
    }
 
-   public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-      consumer.accept(new IClientItemExtensions() {
-         private DiamondSteelArmorRenderer renderer;
-
-         @NotNull
-         public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
-            if (this.renderer == null) {
-               this.renderer = new DiamondSteelArmorRenderer();
-            }
-
-            this.renderer.prepForRender(livingEntity, itemStack, equipmentSlot, original);
-            return this.renderer;
-         }
-      });
+      public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+      ScGunsGeoArmorRenderProvider.accept(consumer, DiamondSteelArmorRenderer::new);
    }
 
    private PlayState predicate(AnimationState animationState) {
