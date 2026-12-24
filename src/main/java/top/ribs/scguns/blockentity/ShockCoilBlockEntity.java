@@ -43,6 +43,7 @@ import top.ribs.scguns.block.ShockCoilBlock;
 import top.ribs.scguns.block.TurretTargetingBlock;
 import top.ribs.scguns.config.ShockCoilConfig;
 import top.ribs.scguns.init.ModBlockEntities;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public class ShockCoilBlockEntity extends BlockEntity {
    private final EnergyStorage energyStorage = new EnergyStorage(ShockCoilConfig.getMaxEnergy()) {
@@ -193,12 +194,12 @@ public class ShockCoilBlockEntity extends BlockEntity {
       }
    }
 
-   private Predicate<LivingEntity> getTargetPredicate() {
-      return switch (this.targetingMode) {
-         case HOSTILE -> entity -> entity instanceof Monster;
-         case PLAYER -> entity -> entity instanceof Player;
-         case ALL -> entity -> true;
-      };
+    private Predicate<LivingEntity> getTargetPredicate() {
+        return switch (this.targetingMode) {
+        case HOSTILE -> entity -> entity instanceof Monster && !GunAllyHelper.isPlayerOwned(entity);
+        case PLAYER -> entity -> entity instanceof Player;
+        case ALL -> entity -> true;
+        };
    }
 
    private void zapTarget(LivingEntity target, Vec3 start, Vec3 end) {

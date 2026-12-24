@@ -57,6 +57,7 @@ import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.network.PacketHandler;
 import top.ribs.scguns.network.message.S2CMessageBlood;
 import top.ribs.scguns.util.GunEnchantmentHelper;
+import top.ribs.scguns.util.GunAllyHelper;
 import top.ribs.scguns.util.math.ExtendedEntityRayTraceResult;
 
 public class LightningProjectileEntity extends ProjectileEntity {
@@ -170,7 +171,8 @@ public class LightningProjectileEntity extends ProjectileEntity {
    }
 
    private void bounceToNextTarget(LivingEntity nextTarget, Vec3 previousPosition) {
-      if (nextTarget.getId() != this.getShooterId() && nextTarget != this.getShooter() && nextTarget != this.getOwner()) {
+      if (nextTarget.getId() != this.getShooterId() && nextTarget != this.getShooter() && nextTarget != this.getOwner()
+         && !GunAllyHelper.isFriendly(this.getShooter(), nextTarget)) {
          Vec3 direction = nextTarget.position().subtract(this.position()).normalize();
          this.setDeltaMovement(direction.scale(1.5));
          this.setPos(nextTarget.getX(), nextTarget.getY() + (double)nextTarget.getEyeHeight() * 0.5, nextTarget.getZ());
@@ -257,7 +259,8 @@ public class LightningProjectileEntity extends ProjectileEntity {
             && entity != this.getShooter()
             && entity != this.getOwner()
             && !entity.equals(this.shooter)
-            && !this.hitEntities.contains(entity.getId())) {
+            && !this.hitEntities.contains(entity.getId())
+            && !GunAllyHelper.isFriendly(this.getShooter(), entity)) {
             ProjectileEntity.EntityResult result = this.getHitResult(entity, startVec, endVec);
             if (result != null) {
                hitEntities.add(result);
@@ -282,7 +285,8 @@ public class LightningProjectileEntity extends ProjectileEntity {
             && entity != this.getShooter()
             && entity != this.getOwner()
             && !entity.equals(this.shooter)
-            && !this.hitEntities.contains(entity.getId())) {
+            && !this.hitEntities.contains(entity.getId())
+            && !GunAllyHelper.isFriendly(this.getShooter(), entity)) {
             ProjectileEntity.EntityResult result = this.getHitResult(entity, startVec, endVec);
             if (result != null) {
                Vec3 hitPos = result.getHitPos();
@@ -308,6 +312,7 @@ public class LightningProjectileEntity extends ProjectileEntity {
                || entity == currentTarget
                || entity == this.getShooter()
                || entity.getId() == this.getShooterId()
+               || GunAllyHelper.isFriendly(this.getShooter(), entity)
       );
       return !nearbyEntities.isEmpty() ? nearbyEntities.get(0) : null;
    }
@@ -392,7 +397,8 @@ public class LightningProjectileEntity extends ProjectileEntity {
             && entity != this.getShooter()
             && entity != this.getOwner()
             && !entity.equals(this.shooter)
-            && !this.hitEntities.contains(entity.getId())) {
+            && !this.hitEntities.contains(entity.getId())
+            && !GunAllyHelper.isFriendly(this.getShooter(), entity)) {
             ProjectileEntity.EntityResult result = this.getHitResult(entity, startVec, endVec);
             if (result != null) {
                hitEntitiesList.add(result);

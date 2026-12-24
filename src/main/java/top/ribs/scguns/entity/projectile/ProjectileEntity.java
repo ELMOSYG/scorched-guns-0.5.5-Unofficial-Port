@@ -121,6 +121,7 @@ import top.ribs.scguns.network.message.S2CMessageProjectileHitEntity;
 import top.ribs.scguns.network.message.S2CMessageRemoveProjectile;
 import top.ribs.scguns.util.BufferUtil;
 import top.ribs.scguns.util.GunEnchantmentHelper;
+import top.ribs.scguns.util.GunAllyHelper;
 import top.ribs.scguns.util.GunModifierHelper;
 import top.ribs.scguns.util.ReflectionUtil;
 import top.ribs.scguns.util.PhysicsStructureHelper;
@@ -706,8 +707,14 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    }
 
    @Nullable
-   public ProjectileEntity.EntityResult getHitResult(Entity entity, Vec3 startVec, Vec3 endVec) {
-      double expandHeight = entity instanceof Player && !entity.isCrouching() ? 0.0625 : 0.0;
+    public ProjectileEntity.EntityResult getHitResult(Entity entity, Vec3 startVec, Vec3 endVec) {
+        // FTB Teams teammates (and their Goety servants / pets) are friendly targets: let the round
+        // pass through them instead of stopping for a hit that would hurt an ally. Server-only;
+        // the FTB team manager does not exist on the client.
+        if (!this.level().isClientSide && GunAllyHelper.isFtbTeammate(this.shooter, entity)) {
+            return null;
+        }
+        double expandHeight = entity instanceof Player && !entity.isCrouching() ? 0.0625 : 0.0;
       AABB boundingBox = entity.getBoundingBox();
       if ((Boolean)Config.COMMON.gameplay.improvedHitboxes.get() && entity instanceof ServerPlayer && this.shooter instanceof ServerPlayer) {
          int ping = (int)Math.floor((double)((ServerPlayer)this.shooter).connection.latency() / 1000.0 * 20.0 + 0.5);
@@ -805,10 +812,11 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       // reports first. Whether the shot is a headshot is therefore decided against the body clip's own
       // point on the same ray: the head has to be no more than half a block further along it.
       boolean headshot = false;
-      // Only player-fired rounds can score headshots. Mob-fired rounds used to inherit the
-      // 1.25x headshot bonus (their aim point sits near the player's head box) on top of the
-      // AI damage multiplier and vanilla's hard-mode player damage scaling.
-      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity && this.shooter instanceof Player) {
+      // Players always roll headshots when enableHeadShots is on. Non-player shooters (mobs, maids,
+      // guards, turrets) do too unless the server owner turned mobGunHeadshots off.
+      boolean headshotsAllowed = this.shooter instanceof Player
+         || (Boolean)Config.COMMON.gameplay.mobGunHeadshots.get();
+      if ((Boolean)Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity && headshotsAllowed) {
          IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(entity.getType());
          if (headshotBox != null) {
             AABB box = headshotBox.getHeadshotBox((LivingEntity)entity);
@@ -1376,9 +1384,9 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    }
 
    public float getCriticalDamage(ItemStack weapon, RandomSource rand, float damage) {
-      // Critical hits are a player-facing mechanic: a mob's round uses the same weapon stack
-      // and therefore used to roll the gun's critical chance against the player as well.
-      if (!(this.shooter instanceof Player)) {
+      // 1.2.2 restricted critical hits to players. That is now opt-out: non-player rounds roll the
+      // same gun critical chance again unless mobGunCrits is disabled in the config.
+      if (!(this.shooter instanceof Player) && !(Boolean)Config.COMMON.gameplay.mobGunCrits.get()) {
          return damage;
       }
       float chance = GunModifierHelper.getCriticalChance(weapon);
@@ -1654,6 +1662,9 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             AABB effectArea = new AABB(centerPos).inflate((double)radius);
 
             for (LivingEntity livingEntity : world.getEntitiesOfClass(LivingEntity.class, effectArea)) {
+               if (GunAllyHelper.isFtbTeammate(entity, livingEntity)) {
+                  continue;
+               }
                double distance = (double)livingEntity.distanceTo(entity);
                if (distance <= (double)radius) {
                   livingEntity.igniteForSeconds(8);
@@ -1686,6 +1697,9 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
             AABB effectArea = new AABB(centerPos).inflate((double)radius);
 
             for (LivingEntity livingEntity : world.getEntitiesOfClass(LivingEntity.class, effectArea)) {
+               if (GunAllyHelper.isFtbTeammate(entity, livingEntity)) {
+                  continue;
+               }
                double distance = (double)livingEntity.distanceTo(entity);
                if (distance <= (double)radius) {
                   livingEntity.igniteForSeconds(8);

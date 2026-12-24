@@ -38,6 +38,26 @@ public class SCG2TLMClothConfig {
                 .setMin(8.0).setMax(256.0)
                 .setTooltip(Component.translatable("scg2_maid_compat.config.text_6"))
                 .setSaveConsumer(i -> SCG2TLMConfig.GUN_RANGE.set(i)).build());
+        combat.add(entry.startBooleanToggle(Component.translatable("scg2_maid_compat.config.gun_burst_enabled"), SCG2TLMConfig.GUN_BURST_ENABLED.get())
+                .setDefaultValue(SCG2TLMConfig.GUN_BURST_ENABLED.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.gun_burst_enabled.tooltip"))
+                .setSaveConsumer(b -> SCG2TLMConfig.GUN_BURST_ENABLED.set(b)).build());
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.gun_burst_min_shots"), SCG2TLMConfig.GUN_BURST_MIN_SHOTS.get(), 1, 32)
+                .setDefaultValue(SCG2TLMConfig.GUN_BURST_MIN_SHOTS.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.gun_burst_min_shots.tooltip"))
+                .setSaveConsumer(i -> SCG2TLMConfig.GUN_BURST_MIN_SHOTS.set(i)).build());
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.gun_burst_max_shots"), SCG2TLMConfig.GUN_BURST_MAX_SHOTS.get(), 1, 32)
+                .setDefaultValue(SCG2TLMConfig.GUN_BURST_MAX_SHOTS.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.gun_burst_max_shots.tooltip"))
+                .setSaveConsumer(i -> SCG2TLMConfig.GUN_BURST_MAX_SHOTS.set(i)).build());
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.gun_burst_min_pause_ticks"), SCG2TLMConfig.GUN_BURST_MIN_PAUSE_TICKS.get(), 0, 200)
+                .setDefaultValue(SCG2TLMConfig.GUN_BURST_MIN_PAUSE_TICKS.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.gun_burst_min_pause_ticks.tooltip"))
+                .setSaveConsumer(i -> SCG2TLMConfig.GUN_BURST_MIN_PAUSE_TICKS.set(i)).build());
+        combat.add(entry.startIntSlider(Component.translatable("scg2_maid_compat.config.gun_burst_max_pause_ticks"), SCG2TLMConfig.GUN_BURST_MAX_PAUSE_TICKS.get(), 0, 200)
+                .setDefaultValue(SCG2TLMConfig.GUN_BURST_MAX_PAUSE_TICKS.getDefault())
+                .setTooltip(Component.translatable("scg2_maid_compat.config.gun_burst_max_pause_ticks.tooltip"))
+                .setSaveConsumer(i -> SCG2TLMConfig.GUN_BURST_MAX_PAUSE_TICKS.set(i)).build());
         combat.add(entry.startDoubleField(Component.translatable("scg2_maid_compat.config.hurt_range_bonus"), SCG2TLMConfig.HURT_RANGE_BONUS.get())
                 .setDefaultValue(SCG2TLMConfig.HURT_RANGE_BONUS.getDefault())
                 .setMin(0.0).setMax(64.0)

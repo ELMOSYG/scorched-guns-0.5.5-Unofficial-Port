@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -214,8 +215,11 @@ public class ShatterRoundProjectileEntity extends ProjectileEntity {
          );
    }
 
-   private boolean isValidShrapnelTarget(Entity entity) {
-      if (entity == this.primaryTarget) {
+    private boolean isValidShrapnelTarget(Entity entity) {
+        if (GunAllyHelper.isFtbTeammate(this, entity)) {
+            return false;
+        }
+        if (entity == this.primaryTarget) {
          return false;
       } else if (entity == this.shooter || entity.getId() == this.shooterId) {
          return false;

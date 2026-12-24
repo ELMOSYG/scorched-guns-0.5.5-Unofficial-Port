@@ -36,6 +36,7 @@ import top.ribs.scguns.entity.player.PlayerGunProgression;
 import top.ribs.scguns.init.ModTags;
 import top.ribs.scguns.compat.guardvillagers.GuardGunAttackGoal;
 import top.ribs.scguns.compat.guardvillagers.GuardVillagersCompat;
+import top.ribs.scguns.entity.ai.MobGunFire;
 import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.util.GunCurseUtil;
 import top.ribs.scguns.util.MobGunDurability;
@@ -385,7 +386,8 @@ public class GunnerMobSpawner {
     */
    public static boolean hasGunAttackGoal(PathfinderMob mob) {
       return mob.goalSelector.getAvailableGoals().stream().anyMatch(goal -> {
-         return goal.getGoal() instanceof GunAttackGoal || goal.getGoal() instanceof GuardGunAttackGoal;
+         return goal.getGoal() instanceof GunAttackGoal
+            || goal.getGoal() instanceof GuardGunAttackGoal;
       });
    }
 
@@ -414,6 +416,11 @@ public class GunnerMobSpawner {
       // Mounts and unarmed members carry nothing to shoot with; giving them a gun goal would just leave them
       // standing at range with a sword.
       if (!(heldItem.getItem() instanceof GunItem)) {
+         return;
+      }
+      if (MobGunFire.isOsborneRound(heldItem)) {
+         // Osborne-slug guns are disabled for mob shooters (servants, guards and raiders alike).
+         resetFollowRange(mob);
          return;
       }
 

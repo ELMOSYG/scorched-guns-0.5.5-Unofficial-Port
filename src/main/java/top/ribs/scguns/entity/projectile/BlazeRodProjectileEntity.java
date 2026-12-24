@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -211,7 +212,10 @@ public class BlazeRodProjectileEntity extends ProjectileEntity {
             );
          DamageSource explosionSource = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.shooter);
 
-         for (LivingEntity target : nearbyEntities) {
+        for (LivingEntity target : nearbyEntities) {
+            if (GunAllyHelper.isFtbTeammate(this, target)) {
+                continue;
+            }
             double distance = target.position().distanceTo(center);
             if (!(distance > 2.5)) {
                float distanceRatio = (float)(distance / 2.5);

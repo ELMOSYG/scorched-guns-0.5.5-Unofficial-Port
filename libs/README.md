@@ -30,6 +30,7 @@ prometheus-*.jar                          soul-fire-d-*.jar
 cobweb-neoforge-*.jar                     FarmersDelight-*.jar
 guardvillagers-1.21.1-*.jar
 fancytabsections-6.2.1-NEOFORGE-1.21.1.jar
+ftb-teams-neoforge-*.jar                   ftb-library-neoforge-*.jar
 ```
 
 `guardvillagers` is the one that is also integrated (HANDOFF section 82): villagers' guards can carry and
@@ -59,3 +60,5 @@ python tools/extract_jarjar.py libs/sable-neoforge-1.21.1-2.0.5.jar libs-compile
 ```
 
 See `libs-compile/README.md`.
+
+`ftb-teams-neoforge-*` / `ftb-library-neoforge-*` are the compile-only jars for the optional FTB Teams ally integration (turret targeting and friendly-fire checks). Runtime is guarded by the `ftbteams` mod-id check, so the mod still runs without FTB Teams; the jars are only needed to compile `compat/ftbteams/FTBTeamsCompat`. The tested versions are FTB Teams 2101.1.12 and FTB Library 2101.1.41.

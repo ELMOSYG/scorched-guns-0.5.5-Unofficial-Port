@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -223,8 +224,11 @@ public class FireGrenadeRoundEntity extends ProjectileEntity {
       BlockPos centerPos = BlockPos.containing(explosionPos);
       AABB effectArea = new AABB(centerPos).inflate((double)radius);
 
-      for (LivingEntity livingEntity : world.getEntitiesOfClass(LivingEntity.class, effectArea)) {
-         double distance = (double)livingEntity.distanceTo(sourceEntity);
+        for (LivingEntity livingEntity : world.getEntitiesOfClass(LivingEntity.class, effectArea)) {
+            if (GunAllyHelper.isFtbTeammate(sourceEntity, livingEntity)) {
+                continue;
+            }
+            double distance = (double)livingEntity.distanceTo(sourceEntity);
          if (distance <= (double)radius) {
             livingEntity.igniteForSeconds(6);
             float damage = (float)(3.0 * (1.0 - distance / (double)radius));

@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile.turret;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 import top.ribs.scguns.ScorchedGuns;
@@ -6,6 +7,7 @@ import top.ribs.scguns.Config;
 import top.ribs.scguns.init.ModItems;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -35,6 +37,7 @@ import net.minecraft.world.phys.HitResult.Type;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import top.ribs.scguns.init.ModEntities;
 import top.ribs.scguns.init.ModSounds;
 import top.ribs.scguns.network.PacketHandler;
@@ -56,7 +59,9 @@ public class TurretProjectileEntity extends AbstractArrow {
    private int mobPenetration = 0;
    private int entitiesHit = 0;
    private boolean isGibbsRound = false;
-   private boolean isShatterRound = false;
+    private boolean isShatterRound = false;
+    @Nullable
+    private UUID turretOwnerUUID;
 
    public TurretProjectileEntity(EntityType<? extends AbstractArrow> type, Level world) {
       super(type, world);
@@ -87,9 +92,13 @@ public class TurretProjectileEntity extends AbstractArrow {
       this.setDeltaMovement(this.getDeltaMovement().normalize().scale((double)velocity));
    }
 
-   protected void onHitEntity(EntityHitResult pResult) {
-      Entity entity = pResult.getEntity();
-      if (entity instanceof LivingEntity livingEntity) {
+    protected void onHitEntity(EntityHitResult pResult) {
+        Entity entity = pResult.getEntity();
+        if (this.isTurretAlly(entity)) {
+            this.discard();
+            return;
+        }
+        if (entity instanceof LivingEntity livingEntity) {
          float damageAmount = (float)this.getBaseDamage();
          if (this.armorPenetration > 0.0F) {
             float originalArmor = (float)livingEntity.getArmorValue();
@@ -220,19 +229,22 @@ public class TurretProjectileEntity extends AbstractArrow {
       return (SoundEvent)ModSounds.BULLET_FLYBY.get();
    }
 
-   public void addAdditionalSaveData(CompoundTag compound) {
-      super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(CompoundTag compound) {
+        super.addAdditionalSaveData(compound);
       compound.putDouble("TurretDamage", this.getBaseDamage());
       compound.putBoolean("TrailSpawned", this.trailSpawned);
       compound.putFloat("ArmorPenetration", this.armorPenetration);
       compound.putInt("MobPenetration", this.mobPenetration);
       compound.putInt("EntitiesHit", this.entitiesHit);
       compound.putBoolean("IsGibbsRound", this.isGibbsRound);
-      compound.putBoolean("IsShatterRound", this.isShatterRound);
+        compound.putBoolean("IsShatterRound", this.isShatterRound);
+        if (this.turretOwnerUUID != null) {
+            compound.putUUID("TurretOwnerUUID", this.turretOwnerUUID);
+        }
    }
 
-   public void readAdditionalSaveData(CompoundTag compound) {
-      super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(CompoundTag compound) {
+        super.readAdditionalSaveData(compound);
       if (compound.contains("TurretDamage")) {
          this.setBaseDamage(compound.getDouble("TurretDamage"));
       }
@@ -255,7 +267,10 @@ public class TurretProjectileEntity extends AbstractArrow {
       }
 
       if (compound.contains("IsShatterRound")) {
-         this.isShatterRound = compound.getBoolean("IsShatterRound");
+        this.isShatterRound = compound.getBoolean("IsShatterRound");
+        if (compound.hasUUID("TurretOwnerUUID")) {
+            this.turretOwnerUUID = compound.getUUID("TurretOwnerUUID");
+        }
       }
    }
 
@@ -321,19 +336,20 @@ public class TurretProjectileEntity extends AbstractArrow {
       return new Vec3((double)(x / length), (double)(y / length), (double)(z / length));
    }
 
-   private void traceShrapnelRay(Vec3 start, Vec3 end, float damage) {
-      AABB searchBox = new AABB(start, end).inflate(1.0);
-      Entity owner = this.getOwner();
-      List<Entity> hitEntities = this.level()
-         .getEntities(
-            this,
-            searchBox,
-            entity -> entity != null
-                  && entity.isPickable()
-                  && !entity.isSpectator()
-                  && (owner == null || entity != owner)
-                  && (owner == null || entity.getId() != owner.getId())
-         );
+    private void traceShrapnelRay(Vec3 start, Vec3 end, float damage) {
+        AABB searchBox = new AABB(start, end).inflate(1.0);
+        Entity owner = this.getOwner();
+        List<Entity> hitEntities = this.level()
+                .getEntities(
+                        this,
+                        searchBox,
+                        entity -> entity != null
+                                && entity.isPickable()
+                                && !entity.isSpectator()
+                                && !this.isTurretAlly(entity)
+                                && (owner == null || entity != owner)
+                                && (owner == null || entity.getId() != owner.getId())
+                );
       Vec3 traceEnd = end;
       Entity closestEntity = null;
       double closestDistance = Double.MAX_VALUE;
@@ -426,7 +442,37 @@ public class TurretProjectileEntity extends AbstractArrow {
       this.isGibbsRound = isGibbsRound;
    }
 
-   public boolean isShatterRound() {
+    /**
+     * Remember the owning turret's player independently of {@link #getOwner()} (which is only an
+     * online entity). The turret fire methods also call {@code setOwner(owner)} when the player is
+     * online, so damage attribution and this FTB-team check use the same owner.
+     */
+    public void setTurretOwner(@Nullable UUID ownerUUID) {
+        this.turretOwnerUUID = ownerUUID;
+    }
+
+    /**
+     * True when the target is the turret owner or a different player in the owner's FTB Teams
+     * party (including that player's Goety servants/pets). Used for direct hits and shrapnel.
+     */
+    private boolean isTurretAlly(Entity entity) {
+        Entity owner = this.getOwner();
+        if (owner != null) {
+            return entity == owner || GunAllyHelper.isFtbTeammate(owner, entity);
+        }
+        if (this.turretOwnerUUID == null) {
+            return false;
+        }
+        return entity.getUUID().equals(this.turretOwnerUUID)
+                || GunAllyHelper.isFtbTeammate(this.turretOwnerUUID, entity);
+    }
+
+    @Override
+    protected boolean canHitEntity(Entity entity) {
+        return super.canHitEntity(entity) && !this.isTurretAlly(entity);
+    }
+
+    public boolean isShatterRound() {
       return this.isShatterRound;
    }
 

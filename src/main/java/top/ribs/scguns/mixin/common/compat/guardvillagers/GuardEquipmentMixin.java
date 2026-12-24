@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import top.ribs.scguns.compat.guardvillagers.GuardVillagersCompat;
+import top.ribs.scguns.entity.ai.MobGunFire;
 import top.ribs.scguns.item.GunItem;
 
 /**
@@ -43,6 +44,7 @@ public abstract class GuardEquipmentMixin {
       ItemStack candidate, ItemStack existing, CallbackInfoReturnable<Boolean> cir
    ) {
       if (candidate.getItem() instanceof GunItem
+         && !MobGunFire.isOsborneRound(candidate)
          && !(existing.getItem() instanceof GunItem)
          && GuardVillagersCompat.isGuard((Mob)(Object)this)) {
          cir.setReturnValue(true);

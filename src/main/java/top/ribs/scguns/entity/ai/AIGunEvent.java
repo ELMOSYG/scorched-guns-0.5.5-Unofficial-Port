@@ -70,20 +70,11 @@ public class AIGunEvent {
       Vec3 hitPos = blocked ? blockHit.getLocation() : end;
 
       if (!blocked) {
-         // The gun's own damage, then the same difficulty and mobGunDamageMultiplier scaling the projectile path
-         // uses - except for maids, where that factor made the beam do a fraction of the gun's listed damage. The
-         // exception is deliberately maid-only: a guard or a raider with a laser was dealing full player damage,
-         // which is far above what the same mob gets from a bullet weapon.
+         // The gun's own damage, then the same shooter multiplier the projectile path uses: maids use their own
+         // configurable gun damage multiplier; guards, raiders and turrets keep difficulty x mobGunDamageMultiplier.
          float baseDamage = modifiedGun.getProjectile() != null ? modifiedGun.getProjectile().getDamage() : 1.0F;
          float damage = GunModifierHelper.getModifiedDamage(itemStack, modifiedGun, baseDamage);
-
-         if (!top.ribs.scguns.event.BloodCompat.isMaid(shooter.getType())) {
-            float difficultyMultiplier = getDifficultyDamageMultiplier(level.getDifficulty());
-            float configMultiplier = safeRead(
-               () -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D
-            ).floatValue();
-            damage *= difficultyMultiplier * configMultiplier;
-         }
+         damage *= getGunDamageMultiplier(shooter);
 
          // A beam lands every tick. Vanilla's ten-tick invulnerability window silently dropped most of those hits,
          // so the target only took one hit per window. The player's beam clears the window after each hit; a mob's
@@ -154,9 +145,7 @@ public class AIGunEvent {
             accuracyModifier *= 0.75F;
          }
 
-         float difficultyDamageMultiplier = getDifficultyDamageMultiplier(level.getDifficulty());
-         float configDamageMultiplier = safeRead(() -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D).floatValue();
-         float finalDamageMultiplier = difficultyDamageMultiplier * configDamageMultiplier;
+         float finalDamageMultiplier = getGunDamageMultiplier(shooter);
 
          for (int i = 0; i < count; i++) {
             IProjectileFactory factory = ProjectileManager.getInstance()
@@ -251,6 +240,21 @@ public class AIGunEvent {
          case HARD -> 0.5F;
          default -> throw new IncompatibleClassChangeError();
       };
+   }
+
+   /**
+    * 非玩家枪械的伤害倍率。女仆走独立配置（默认 0.75），不再套 SC2 怪物那套“难度 × mobGunDamageMultiplier”
+    * （通常难度 0.5 的减益）；普通怪物 / 警卫 / 炮塔仍沿用原规则。
+    */
+   private static float getGunDamageMultiplier(Mob shooter) {
+      if (top.ribs.scguns.event.BloodCompat.isMaid(shooter.getType())) {
+         return safeRead(() -> (Double)Config.COMMON.gameplay.maidGunDamageMultiplier.get(), 0.75D).floatValue();
+      }
+      float difficultyDamageMultiplier = getDifficultyDamageMultiplier(shooter.level().getDifficulty());
+      float configDamageMultiplier = safeRead(
+         () -> (Double)Config.COMMON.gameplay.mobGunDamageMultiplier.get(), 1.0D
+      ).floatValue();
+      return difficultyDamageMultiplier * configDamageMultiplier;
    }
 
    public static Vec3 getDirection(LivingEntity shooter, LivingEntity target, ItemStack weapon, GunItem item, Gun modifiedGun, float accuracyModifier) {

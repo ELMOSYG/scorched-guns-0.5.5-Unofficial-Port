@@ -9418,3 +9418,1351 @@ git checkout reload-experiments-20261115
 5. 传闻的可能来源：把**档位门票**（尤其毕业档信物）摊进了单枪成本，或只比较了高消费弹药场景。
 
 **这是一次只读调查，没有改动任何配方或代码。**
+
+---
+
+# 86. 女仆兼容：枪手模式退出时的状态清理（2026-12-20）
+
+> 玩家：「关于女仆兼容附属的枪手工作模式我不再建议直接覆盖原有的女仆 ai 逻辑，问题出在使用枪手工作模式一次后再切换到弓弩模式会冲到敌人脸上射击」。
+
+## 86.1 结论：不要再覆盖 TLM 的弓 / 弩走位任务
+
+`MaidAttackStrafingTaskMixin` 曾无条件取消 TLM 共用的 `MaidAttackStrafingTask#tick`，后来改成只在
+`SC2GunCompat.isSC2Gun(maid.getMainHandItem())` 时接管；又试过把 `getDefaultProjectileRange()` 改成
+`maid.searchRadius()`。这些都是直接改 TLM 弓 / 弩的 AI，后者还会放大 4 / 1.6 的阈值。**本次已把
+`MaidAttackStrafingTaskMixin` 整个删除（含 `scg2_maid_compat.mixins.json` 的注册）**；不再覆盖
+TLM 的走位逻辑，也不改弓 / 弩的任何阈值。
+
+## 86.2 真正的根因：枪手任务留下的状态会被下一份脑继承
+
+TLM 1.5.3 的 `EntityMaid#refreshBrain` 用 `brain.copyWithoutBehaviors()` 建新脑，**脑内记忆会原样
+复制**。枪手任务（`scg2_maid_compat:gun_attack`）写的 `ATTACK_TARGET` / `WALK_TARGET` /
+`LOOK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 以及交战时临时扩大的工作范围
+（`SC2GunShootTask` 的 restriction 租约）如果不清理，就会被弓 / 弩任务的脑继承：
+弓 / 弩兵绕过 TLM 的 `StartAttacking` 重新索敌，沿用枪手锁定的敌人与交战范围，于是切回弓 / 弩后
+直接往敌人脸上走。复现条件：枪手先锁定目标，再切回弓 / 弩，而脑内还留着 `ATTACK_TARGET`。
+
+## 86.3 修法（只清枪手自己的状态）
+
+| 位置 | 改动 |
+|---|---|
+| `compat/GunnerTaskLifecycle.java`（新） | 每个服务端 tick 在 `EntityMaid#tick` 的 HEAD 记录当前任务 UID；如果上一 tick 是 `TaskSC2GunAttack.UID`、这一 tick 不是，调用一次退出清理（并 `Sc2NativeAi.detach`） |
+| `MaidSC2GunShootTask.onLeaveGunnerTask`（新） | 归还 restriction（按持久化原值，租约计数清零）；清枪手私有的换弹 / 目标 / 补搜 / 开火计时状态；清 `ATTACK_TARGET`、`WALK_TARGET`、`LOOK_TARGET`、`CANT_REACH_WALK_TARGET_SINCE`；停 navigation / strafe；去掉枪上的 `scg2tlm:` 临时标记；清空同步 task data |
+| `EntityMaidShieldMixin` | 在 `EntityMaid#tick` 的 HEAD 调 `GunnerTaskLifecycle.observe(maid)`；TAIL 的原生 AI 维护保持不变 |
+| `MaidAttackStrafingTaskMixin.java` / `scg2_maid_compat.mixins.json` | 删除文件与注册；弓 / 弩完全走 TLM 原版 |
+
+清理发生在**新任务开始后的第一个 AI tick 之前**（HEAD）：弓 / 弩看到的是干净的脑，由 TLM 自己重新索敌
+和决定走位，不接管弓 / 弩 AI。
+
+## 86.4 验证
+
+* `maid-compat` 单独编译（`gradlew :maid-compat:jar`）通过；`tools/check_maid_mixins.py` 不再包含已删的
+  `MaidAttackStrafingTaskMixin`。
+* 专用服务器（TLM 1.5.3、跟随模式、假主人）：枪手对 18 格外的抗性靶开火后切到弩任务，退出清理使
+  `ATTACK_TARGET` 不被继承（`lease=null`、工作范围回到原值），弩女仆由 TLM 重新索敌并和主人保持
+  **约 11~12 格**绕行射击；全新弩女仆保持约 **10.5~12 格**，两者一致，不再贴脸。
+* 弓 / 弩的 `MaidAttackStrafingTask`、`MaidRangedWalkToTarget`、`BowItem` / `CrossbowItem` 阈值均未改。
+* 文档同步：`docs/maid-compat-sync-1.20.1.md` §1.1 已改写为上述新结论；1.20.1 侧仍待按同样思路回移。
+
+---
+
+# 87. 女仆独立枪械伤害倍率（2026-12-20）
+
+> 玩家要求：女仆默认不吃 SC2 本体的非玩家 0.5× 伤害减益；给女仆加入独立的枪械伤害倍率系统，
+> 避免女仆过强，默认建议 **0.75×**。
+
+## 87.1 配置与公式
+
+在 **`config/scguns-common.toml` 的 `[gameplay]`** 新增：
+
+```toml
+maidGunDamageMultiplier = 0.75
+```
+
+- 默认 **0.75**，范围 `0.01 ~ 100.0`；`1.0` = 枪械数据里的原伤害。
+- 这是女仆**独立**的倍率：女仆枪械伤害 **不再乘** 难度对应的非玩家系数（普通难度 0.5×）和
+  `mobGunDamageMultiplier`。
+- 普通怪物 / 警卫 / 炮塔的公式不变，仍是 `难度系数 × mobGunDamageMultiplier`。
+- 只缩放枪械射击伤害（弹丸 + 光束）；刺刀 / 枪托近战不走这条链路，保持原值。
+
+## 87.2 实现
+
+| 位置 | 改动 |
+|---|---|
+| `Config.Gameplay` | 新字段 `maidGunDamageMultiplier`，默认 `0.75`，位于 `mobGunDamageMultiplier` 旁 |
+| `AIGunEvent.getGunDamageMultiplier(Mob)`（新 helper） | `BloodCompat.isMaid(shooter.getType())` ⇒ 读 `maidGunDamageMultiplier`；其余射手仍走原难度 × 怪物配置。弹丸路径（写入 `AIDamageScale`、缩放附加伤害）与 `performBeamAttack` 共用 |
+| `MaidProjectileHandler.onEntityJoinLevel` | **删除了把 `AIDamageScale` 强行改回 `1.0` 的旧逻辑**；现在保留 `AIGunEvent` 按女仆倍率写进来的值，不再吃 0.5× 非玩家减益 |
+
+## 87.3 实测（专用服务器，TLM 1.5.3）
+
+用 `AmmoCount:1` 的枪只开一枪，靶子是满血 24 的普通掠夺者（无抗性、无护甲）：
+
+| 枪 | 枪械数据伤害 | 预期（×0.75） | 实测掉血 |
+|---|---:|---:|---:|
+| `scguns:flintlock_pistol` | 10.0 | 7.5 | 24.0 → **16.5**（−7.5） |
+| `scguns:laser_musket`（光束） | 15.0 | 11.25 | 24.0 → **12.75**（−11.25） |
+
+启动后生成的 `run/config/scguns-common.toml` 确认 `maidGunDamageMultiplier = 0.75`；
+上述掉血既不是旧的 1.0×（−10 / −15），也不是普通难度 0.5×（−5 / −7.5）。
+
+## 87.4 构建 / 安装
+
+`gradlew build` 通过。最终 jar 已重新安装到玩家的 `1.21.1-NeoForge_21.1.265/mods/scguns-1.2.3.jar`，
+旧版备份为 `scguns-1.2.3.jar.bak-20261220-1802`。
+
+---
+
+# 88. 女仆 / 警卫村民接入 Goety 联动的 burst 节奏（2026-12-20）
+
+> 玩家：「加入诡厄巫法联动mod的burst机制（自动武器不再泼水），警卫村民联动建议也同时加入」。
+> 参考实现：`E:\mod\scguns-goety-compat\...\ServantGunAttackGoal.java`（1.1.0）的
+> `burstSizeFor` / `burstPauseFor` / `tickGunAttack`。
+
+## 88.1 共用规则（`top.ribs.scguns.common.GunBurstPolicy`，新）
+
+| 枪型 | 一轮弹数 | 一轮打完后的停顿 |
+|---|---|---|
+| 非 BURST（AUTOMATIC / SEMI_AUTO / PULSE / 光束等） | 随机 **3–8 发** | 随机 **10–20 tick**（均值 15） |
+| BURST（`fireMode == scguns:burst`，含 BEAM_BURST 同一 id） | 枪自身 `burstAmount`（正数时；否则回退 3–8） | `burstCooldown` **+ 随机 10–20 tick**（正数时；否则回退 10–20） |
+
+每发间隔仍用枪自己的 `fireInterval`（rate、射速附魔 / 配件、`mobFireRateMultiplier`）。本节最初照
+Goety 联动让停顿与 fireInterval 同时递减（取较大值）；**§90 已按玩家反馈改为冷却结束后才开始计停顿**，
+低射速半自动武器也吃得到 burst 停顿。中途弹匣打空
+ → 先走原本的换弹流程，换好后继续打完这一轮剩余的弹数；新目标 / 新 goal 重新开始一轮。
+
+## 88.2 接入位置
+
+| 位置 | 改动 |
+|---|---|
+| `GunBurstPolicy.java`（新，主 mod common） | 两个兼容层共用同一份 3–8 / 10–20 与 BURST 规则，避免数值漂移 |
+| `SC2GunCompat.performGunAttack`（女仆） | 替换原来只对 `burstAmount > 1` 的简单计数；`scg2tlm:burst_shot` 现在存**本轮剩余发数**；一轮结束返回 `max(rate, pause)`。线列步兵（`isLineInfantryGun`）仍走自己的齐射节奏，不套 burst |
+| `MaidSC2GunShootTask` | 新 goal `start()` 清 `burst_shot`；目标 UUID 改变时也清；退出枪手任务时既有的 `onLeaveGunnerTask` 已清。换弹不清 `burst_shot`，所以换弹后接着打本轮剩余弹数 |
+| `GuardGunAttackGoal`（警卫村民） | 增加 `burstRemaining` / `burstPauseTicks` / `lastBurstTarget`；在 `MobGunFire.fire` 成功后扣本轮余弹，打完后写入随机停顿；start/stop/换目标重置。换弹不清本轮余弹，换好后继续。 |
+
+## 88.3 实测与边界
+
+* 专用服务器（TLM 1.5.3）用 **`scguns:basker`**（AUTOMATIC，rate 3，每发 2 弹丸，`AmmoCount:200`），
+  靶子加抗性 IV 使 24 血可以活过多轮。7 秒 RCON 轮询（25ms）采到每组 2 个伤害事件（= 1 发），
+  分轮为 **7、8、4、3、4 发**的短点射，轮间停顿约 **11–19 tick**，与 3–8 / 10–20 tick 的规则一致；
+  未再出现自动枪连续按住扳机不放的“泼水”曲线。
+* `gradlew build` 通过（主 mod + 嵌套的 maid-compat 1.2.5 一起重编）。
+* 警卫村民：`GuardGunAttackGoal` 共用同一 helper 并已编译；专用服务器的守卫人形靶能开枪，但本次
+  未能稳定采到完整 burst 曲线（守卫目标保持不稳定），**未把这条当作已实测**；建议玩家进游戏拿
+  自动枪守卫打一波观察（预期同 3–8 发 + 停顿）。
+
+---
+
+# 89. 女仆 burst 改为可配置；恢复非玩家爆头 / 暴击（2026-12-20）
+
+> 玩家：「女仆的 burst 机制建议改为可配置选项（每次连发间隔过长），恢复生物爆头和暴击系统，但可以作为可配置选项关闭」。
+
+## 89.1 女仆 burst 配置（`config/scg2_maid_compat-common.toml`，`[combat]`）
+
+```toml
+gun_burst_enabled = true
+gun_burst_min_shots = 3
+gun_burst_max_shots = 8
+gun_burst_min_pause_ticks = 4    # 原来 Goety 默认 10
+gun_burst_max_pause_ticks = 8    # 原来 Goety 默认 20
+```
+
+- **默认停顿从 10–20 tick 降到 4–8 tick**（0.2–0.4 秒），自动武器不再“打一小轮站半天”。
+- 非 BURST 枪：每轮随机 `min_shots..max_shots` 发，打完后停 `min_pause..max_pause` tick；
+  每发间隔仍由枪的 rate/附魔/配件/`mobFireRateMultiplier` 决定。**停顿从最后一发的正常冷却结束后
+  才开始计时**：最后一发到下一轮首发 = `fireInterval + pause`（不是 `max`，低射速半自动枪也生效）。
+- BURST / BEAM_BURST 枪：弹出照旧用枪自带的 `burstAmount` 与 `burstCooldown`；配置的
+  `min_pause..max_pause` 是**追加**到 `burstCooldown` 上的随机额外停顿（同样从 10–20 降到 4–8）；
+  一轮结束后的总间隔 = `fireInterval + burstCooldown + 随机额外停顿`。
+- `gun_burst_enabled = false`：非 BURST 枪恢复连续按 rate 射击；BURST 枪恢复旧的女仆逻辑
+  （仅用枪自带 `burstAmount` / `burstCooldown`，`max(burstCooldown, rate*2)`），不再附加随机停顿。
+- 配置界面的 Combat 组同步加入了 5 个入口，中英文语言键齐全；`tools/check_maid_config_screen.py`
+  检查 **47/47** 个配置项都有界面入口。守卫村民的 burst 仍用 helper 默认 10–20 tick（本次只开放女仆配置）。
+- 实现：`GunBurstPolicy` 增加带 `min/max` 的重载；`SC2GunCompat.performGunAttack` 从
+  `SCG2TLMConfig` 读取开关与范围；`SCG2TLMConfig` / `SCG2TLMClothConfig` / 两个 lang 文件加项。
+
+**实测**（专用服务器 TLM 1.5.3，`scguns:basker` AUTOMATIC，rate 3，双弹丸，抗性 IV 靶）：
+7 秒 25ms 轮询观察到短点射 **6、7、6、5… 发**，轮间停顿约 **4–7 tick**（旧默认是 10–20 tick）。
+配置生成文件确认五个键的默认值就是上面这组数值。
+
+## 89.2 非玩家爆头 / 暴击恢复（`config/scguns-common.toml`，`[gameplay]`）
+
+```toml
+mobGunCrits = true       # 默认开：非玩家射手也掷枪的暴击率
+mobGunHeadshots = true   # 默认开：非玩家射手也能爆头（仍需 enableHeadShots = true）
+```
+
+- **撤销 1.2.2 的“只限玩家”硬编码**：
+  - `ProjectileEntity.getCriticalDamage`：`shooter` 不是玩家时，只有 `mobGunCrits = false` 才直接返回原伤害；
+  - `ProjectileEntity.getHitResult` 的爆头判定：`shooter instanceof Player || mobGunHeadshots`（且仍要求
+    `enableHeadShots` 与 `LivingEntity`），子类自己那套 `if (headshot) ...` 乘区随之恢复。
+- 因此按 0.5.5 原行为，**暴击 × 爆头仍会叠乘**（例如 1.5 × 1.25 = 1.875×）。
+- 把任一项设 `false` 即可单独关闭对应系统；`enableHeadShots = false` 仍是爆头的总闸。
+- 说明：非玩家的 beam 路径（`AIGunEvent.performBeamAttack`）没有暴击/爆头判定，这是既有的独立路径，
+  本次没有给它新加；恢复的是 1.2.2 之前所有 `ProjectileEntity` 派生弹丸共用的系统。
+
+**验证**：两条限制已改为配置门禁，生成配置中 `mobGunCrits = true`、`mobGunHeadshots = true`；
+`gradlew build`（主 mod + 嵌套 maid compat）通过。未单独做暴击/爆头概率的统计采样。
+
+---
+
+# 90. burst 停顿改为「射击冷却结束后才计时」（2026-12-20）
+
+> 玩家：「这个机制貌似是从开火时开始计算的，在一些低射速半自动武器上没有任何影响，建议等每发射击冷却结束再开始计算」。
+
+## 90.1 根因与修法
+
+* 旧实现：女仆 `SC2GunCompat.performGunAttack` 在一轮弹打完时返回 `max(rate, pause)`；警卫
+  `GuardGunAttackGoal` 则在开火同刻同时设置 `timeUntilShoot = fireInterval` 与 `burstPauseTicks = pause`，
+  两个计时器并行递减。两者效果一样：**停顿从最后这发开火时就开始了**。低射速半自动枪的 `rate`
+  本来就 ≥ 4–8 tick 的停顿（例如 17 tick），所以 `max` 的结果仍是 rate，停顿完全看不见。
+* 现在：**最后一发的 `fireInterval` 正常冷却跑完后，再等 `pause`**；总间隔 = `fireInterval + pause`。
+  - 女仆：`SC2GunCompat.performGunAttack` 的 BURST 结束返回 `rate + pause`（非 BURST 与 BURST 都是；
+    BURST 的 `pause = burstCooldown + 额外随机`，即 `rate + burstCooldown + extra`）。
+  - 警卫：`GuardGunAttackGoal.tryToFire` 在成功开火时先算 `interval = MobGunFire.fireInterval(...)`；
+    本轮结束时把 `GunBurstPolicy.pauseAfterBurst(...)` **加到 interval 上**再写入 `timeUntilShoot`；
+    删除并行的 `burstPauseTicks` 字段。两者共用 `GunBurstPolicy`（其 Javadoc 也写明返回的是额外停顿）。
+* `gun_burst_enabled = false` 的旧逻辑、线列步兵、以及未配置的 guards 默认值不改；本次只改“有效区间”
+  的起算点。配置项和默认值不变（3–8 发；4–8 tick；BURST 的 burstCooldown 另加）。
+
+## 90.2 实测
+
+专用服务器 TLM 1.5.3，**低速半自动 `scguns:longarm`**（`semi_automatic`，rate 17，单发弹丸，抗性 IV 靶）：
+
+* 点射内相邻两发间隔约 **0.833–0.862 秒**（= 17 tick 的 fireInterval）；
+* 一轮结束后的间隔出现 **1.121 / 1.147 / 1.247 秒**（≈ **22–25 tick** = 17 + 4–8 tick 停顿）——修复前
+  这些位置只会是 17 tick（因为 pause 被 max 吃掉）。低速半自动现在确实能吃到 burst 停顿。
+* 同一轮里靶子的掉血值出现 0.975 与 1.219（= 0.975 × 1.25）交替，也顺带证明 **非玩家爆头 1.25× 已恢复**。
+  暴击概率没有在这轮统计到可确认的样本（`mobGunCrits` 代码门禁已按 §89.2 配置）。
+* `gradlew build` 通过；主 mod 与嵌套 maid-compat 1.2.5 已一起重编。
+
+---
+
+# 91. Goety 联动附加模组也修复 burst 起算点（2026-12-20）
+
+> 玩家：「诡厄巫法的联动mod也需要修复这个问题，或者把burst机制加入mod本体」。
+
+外部工程 `E:\mod\scguns-goety-compat`（不是本仓库的 git 工作树）里，`ServantGunAttackGoal` 也有一模一样的
+并行计时：`tickGunAttack` 顶部同时递减 `fireCooldown` 和 `burstPauseTicks`，最后一发只设
+`fireCooldown = fireInterval`、`burstPauseTicks = burstPauseFor(...)`。低射速半自动枪同样会把
+10–20 tick 停顿吞掉（取较大值）。
+
+**修法（只改附加模组，不改主 mod 的 API）**：
+
+* 删除 `burstPauseTicks` 字段及所有引用；一轮结束时把停顿**加到这一发的 fireInterval 之后**：
+  `interval = max(1, MobGunFire.fireInterval(...)); ... interval += burstPauseFor(...); fireCooldown = interval;`
+  即总间隔 = `fireInterval + burstPauseFor(...)`（BURST 枪的 `burstPauseFor` = 枪自带 `burstCooldown` + 10–20）。
+* `ServantGunAttackGoal` 的 burst 规则（3–8 发；10–20 tick；BURST 自带弹数/冷却）本身不改，所以 1.1.0
+  附加模组的其它行为不变；README 的第 16–17 行同步改为「正常冷却结束之后才计停顿」。
+* 更新源码：`ServantGunAttackGoal.java`、`README.md`（`E:\mod\dist\...README.md` 也同步了）。
+
+**构建 / 安装**：
+
+```powershell
+$env:JAVA_HOME='D:\jdk-21.0.3'
+E:\mod\gradle-9.2.1\bin\gradle.bat -p E:\mod\scguns-goety-compat clean build --offline --console=plain --no-daemon
+```
+
+`BUILD SUCCESSFUL`；新 jar（40,586 B，SHA-256 `E82DBFBBBF584760CDACD02CDA42434E0C1F20939F232AC11286F48271648A9D`）
+已覆盖到玩家 `1.21.1-NeoForge_21.1.265\mods\scguns_goety_compat-1.1.0.jar`（旧版备份
+`scguns_goety_compat-1.1.0.jar.bak-20261220-1845`）并复制到 `E:\mod\dist\`。反编译/字节码检查确认
+`ServantGunAttackGoal.class` 已不含旧的 `burstPauseTicks` 字段。**未在本机 Goety 世界做仆从实机计时**
+（没有该世界/仆从场景），但改的是与女仆相同的已验证起算点逻辑。
+
+---
+
+# 92. 撕裂 / 硫中毒伤害恢复受保护附魔与抗性影响（2026-12-20）
+
+> 玩家：「能否让撕裂和硫中毒 debuff 可以受到保护附魔或者魔法抗性影响」。
+
+## 92.1 根因
+
+0.5.5 原版两个 debuff 调用的是 **`entity.damageSources().magic()`**。移植为了自定义死亡消息，把伤害换成了
+`scguns:lacerated` / `scguns:sulfur_poison` 两个独立伤害类型，并在 `data/minecraft/tags/damage_type/`
+里同时对它们写了三个 bypass 标签：
+
+* `bypasses_armor.json` ✓（保留：魔法伤害不走护甲，跟 0.5.5 一样）
+* `bypasses_enchantments.json` ✗（使 Protection 附魔无效）
+* `bypasses_resistance.json` ✗（使抗性提升 / Resistance 无效）
+
+此外它们没有进入 NeoForge 的 `#neoforge:is_magic`，按该约定识别魔法伤害的魔法抗性逻辑也认不出来。
+
+## 92.2 修法（纯数据标签）
+
+* **删除** `src/main/resources/data/minecraft/tags/damage_type/bypasses_enchantments.json` 和
+  `bypasses_resistance.json`（这两个文件原本只有这两条 scguns 条目，删掉后不再给 vanilla 标签添加它们）。
+* **保留** `bypasses_armor.json` 的 `scguns:lacerated` / `scguns:sulfur_poison`：仍然无视护甲点数。
+* 新增 `src/main/resources/data/neoforge/tags/damage_type/is_magic.json`（`replace: false`），把两个类型加入
+  `#neoforge:is_magic`。这样按 NeoForge 魔法伤害约定工作的魔法抗性也能生效；自定义死亡消息不变。
+
+## 92.3 实测（专用服务器，`/damage` 同一伤害源走完整 hurt 管线，10 点伤害）
+
+| 测试对象 | `scguns:lacerated` 后血量 | `scguns:sulfur_poison` 后血量 |
+|---|---:|---:|
+| 普通僵尸（无甲无抗性） | 10.0（−10.0 ✓） | 10.0（−10.0 ✓） |
+| 全套 Protection IV 钻石甲（16 EPF = 64%） | **16.4（−3.6 ✓）** | **16.4（−3.6 ✓）** |
+| Resistance II（40%） | **14.0（−6.0 ✓）** | **14.0（−6.0 ✓）** |
+
+无甲对照组仍吃满 10 点，说明 `bypasses_armor` 保留、护甲点数仍然无效；两种减免都生效。
+`gradlew build` 通过，资源已重新打进主 jar。
+
+---
+
+# 93. Cloth 配置描述换行 + 客户端枪械音量（2026-12-20）
+
+> 玩家截图：`gun_burst_enabled` 的说明整段横跨屏幕；「配置描述没有正常分行，其他描述也有相同问题，
+> 再添加一个 scgun 本体客户端枪械音量配置，当前的枪声有点吵」。
+
+## 93.1 换行
+
+Cloth Config 的 `Component.translatable(...)` tooltip 不会按窗口宽度自动折行，**必须由文本自己带 `\n`**。
+`SCG2TLMClothConfig` 里原有的 `Component.literal(\"...\\n...\")` 已带换行（所以那些正常）；问题在
+`scg2_maid_compat` 的 `zh_cn.json` / `en_us.json` 中通过 `Component.translatable` 读取的长 tooltip
+没有换行。已给所有较长的可翻译 tooltip 按语义加入 `\n`，包括：
+
+* 新增的 `gun_burst_enabled.tooltip`（3 行）、`gun_burst_min_pause_ticks.tooltip`
+* 既有的 `text_4`、`text_18`、`tick_3`、`text_22`、`tick_4`、`text_31`、`scg`、`scg_2`、`text_55`、
+  `scg_extra_player_scg_extra`、`gunattackgoal_sc`（中英对应项都改）
+* 本就有换行的 `hurt_range_bonus.tooltip` / `hide_gun_hit_particles.tooltip` / `scg_extra_n` 保持不动。
+
+检查结果：屏幕用到的可翻译 tooltip 中，中文 >45 字、英文 >75 字符仍为单行的条目为 **0**；两个语言
+JSON 均可正常解析。配置项总数仍是 47/47 项覆盖（`check_maid_config_screen.py`）。
+
+## 93.2 SC2 客户端枪械音量
+
+在 **`config/scguns-client.toml` 的 `[client.sounds]`** 新增（`Config.Sounds`）：
+
+```toml
+gunSoundVolume = 0.7   # 0.0 ~ 2.0，1.0 = 原音量，0.0 = 静音
+```
+
+* 仅客户端生效：`ClientPlayHandler.handleMessageGunSound` 在创建声音实例前把 `S2CMessageGunSound`
+  的音量乘上该值。
+* 覆盖两类播放路径：玩家自己的枪（`SimpleSoundInstance`，`Attenuation.NONE`）和其他射手 / 附近枪声
+  （`GunShotSound`）。所有经该封包的开火 / 预开火 / 换弹枪声（玩家、其他玩家、怪物）一起变轻。
+* 默认 **0.7**（比当前小 30%）；想更安静可设 0.4–0.5，想恢复原样设 1.0。代码通过
+  `Config.clientOr(...)` 读取，专用服务器不加载该客户端配置也不会报错。
+
+`gradlew build` 通过；已确认最终主 jar 的 `Config$Sounds` 与 `ClientPlayHandler` 都带
+`gunSoundVolume`。本项只做编译 / 字节码确认，未在客户端扬声器上实听。
+
+---
+
+# 94. 女仆兼容 1.3.0 并入 scgun 1.2.3 更新日志（2026-12-20）
+
+* `maid-compat/build.gradle` 的 `version`：**1.2.5 → 1.3.0**；嵌套 jar 相应变成
+  `com.scg2tlm.scg2_maid_compat-neoforge-1.21.1-1.3.0.jar`。
+* `docs/changelogs/CHANGELOG-1.2.3.md` 与 `CHANGELOG-1.2.3-en.md` 已补入本轮改动（保持简短、不写具体故障
+  场景）：女仆兼容 1.3.0、独立枪械伤害倍率、客户端枪械音量 `gunSoundVolume`、通用点射机制（女仆与警卫
+  村民；女仆可配置）、生物爆头/暴击恢复（可配置关闭）、撕裂/硫中毒受保护附魔与抗性影响、配置说明换行。
+* **不写来源**：点射在更新日志里只作为通用机制描述，不提及 Goety；对应把女仆配置的
+  `gun_burst_enabled.tooltip`（中英）、`SCG2TLMConfig` 注释、`GunBurstPolicy` / `GuardGunAttackGoal`
+  的代码注释里的“Goety”改成中性描述。外部 `scguns-goety-compat` 工程与文档未改。
+* `docs/maid-compat-sync-1.20.1.md` 的当前内置版本同步改为 1.3.0。
+
+---
+
+# 95. 撤回 Viventrum 指南的错误改动（2026-12-20）
+
+> 玩家：「Viventrum 指南页面能否恢复旧版内容，之前修改的不正确，这个指南是放出包裹后才能获得的」。
+
+上一轮（提交 `0d800bb5`）加入了指南第 6 页「获取与驯服」、改动第 1/3 页措辞，并给 Viventrum Package
+加了 `已驯服` tooltip；按玩家要求**全部恢复旧版**：
+
+* `data/scguns/guides/viventrum.json`：删去 `info.scguns.viventrum_guide.page6`，指南恢复 5 页。
+* `zh_cn.json` / `en_us.json`：删除 page6 与 `tooltip.scguns.viventrum_package.tamed`；page1 恢复
+  `Diamond` / `钻石`，page3 恢复 `Sitting → Patrolling → Following` / `坐下 → 巡逻 → 跟随`。
+* `ViventrumPackageItem.appendHoverText`：删除额外加的 tamed tooltip 行（只留原来的 `info.scguns.mob_guide`）。
+* `CHANGELOG-1.2.3.md` / `-en.md`：删除这条 Viventrum 指南新增说明，不再写进 1.2.3 日志。
+* **未改** `ViventrumPackageItem.use`：用包裹放出已驯服 Viventrum 后，仍由
+  `MobGuideHelper.createGuideBook(...)` 发放指南（指南只能通过使用包裹获得）。
+
+已重编并安装；安装后的 1.2.3 jar 确认指南只有 page1–page5，page6/tamed tooltip 的语言键均不存在。
+SHA-256 `A59332F0ADFB4F9123ED4D0CD6DB2EEDA4ABD6F6293D34570FBA24B0A17B8153`；旧版备份
+`scguns-1.2.3.jar.bak-20261220-1920`。
+
+---
+
+# 96. 1.2.3 更新日志去掉反引号（2026-12-20）
+
+玩家反馈截图：CurseForge 会把 Markdown 行内代码（如 `fancytabsections`）挪到每段末尾，导致句子读不通。
+已将 `CHANGELOG-1.2.3.md` 与 `CHANGELOG-1.2.3-en.md` 中全部反引号去掉（标识符保留为普通文本），
+两份日志现均为 0 个反引号；正文内容不变。历史版本日志未批量改，仅当前 1.2.3 发行说明。
+
+补充：玩家指出「女仆兼容」和 scgun 本体的客户端枪械音量无关。1.2.3 中英文日志已把客户端枪械音量
+拆成单独一条，女仆兼容条目只保留女仆自身的枪械伤害倍率与配置界面换行。
+
+---
+
+# 97. Goety 兼容模组改为 GPL-3.0 并上传 GitHub（2026-12-20）
+
+* 外部工程 `E:\mod\scguns-goety-compat` 的 `LICENSE` 换成与主 mod 完全相同的 GNU GPL v3 文本
+  （SHA-256 `3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986`）；
+  原 MIT 许可（含 Emi / GoodCarnival386 版权行）完整保留为 `LICENSE-MIT`。
+* `gradle.properties`：`mod_license=GPL-3.0-or-later`；重新构建后 jar 内
+  `META-INF/neoforge.mods.toml` 为 `license="GPL-3.0-or-later"`。
+* README 增加许可证说明（GPL-3.0-or-later + MIT 原声明位置），构建说明改为通用的
+  `gradlew build`，`CURSEFORGE.md` 的中英文环境列表都加上 GNU GPL 3.0。
+* 新增 `.gitignore`（忽略 build/.gradle/日志/本地发行副本与 `libs/*.jar`）与 `libs/README.md`；
+  仓库不复述 20MB/98MB 的 compileOnly Goety/scguns jar。
+* 已初始化 git、提交 `9c7d638`（main，34 个文件）并推送到
+  <https://github.com/ELMOSYG/Scorched-Guns-x-Goety-Compat>；远端 license API 识别为 GPL-3.0。
+  重编的 `scguns_goety_compat-1.1.0.jar` 也已覆盖到玩家 mods 与 `E:\mod\dist`。
+
+---
+
+# 98. 新附属：Goety 对村民的敌意行为计入 Ambush 村民声望（2026-12-21）
+
+新工程 `E:\mod\goety-ambush-compat`（mod id `goety_ambush_compat`，1.0.0，GPL-3.0-or-later）。
+Ambush 的声望是数据驱动的，但只监听原版 kill/trade/raid 等信号，识别不了 Goety 的转换/拘禁/袭击；
+所以这部分不能靠数据包区分来源，只能做附属 mod。
+
+## 98.1 覆盖的 Goety 行为
+
+| 行为 | Mixin 入口 | 触发条件 |
+|---|---|---|
+| 仪式把村民 / 流浪商人转化为新刌民、蹂躏者、女巫仆从、术士仆从等 | `ConvertRitual.finish` HEAD | 原 `altar.getConvertEntity` 是 `AbstractVillager`，且施法者是 `ServerPlayer` |
+| 不祥镣铐把村民 / 流浪商人变成囚犯 | `OminousShacklesItem.interactLivingEntity` 的 `ItemStack.shrink` 调用前 | 只走成功路径（目标消失、已 setHasOminousShackles）|
+| 吹袭击号角成功让附近袭击者仆从发起村庄袭击 | `RaidingHorn.finishUsingItem` 的 `SEHelper.addCooldown(...)` 调用前 | 只在 `i > 0` 的真实发起分支 |
+
+每次调用 `FactionReputation.recordActivity(player, ReputationActivity.START_VILLAGE_RAID)`。这是 Ambush 的
+public API，直接复用其已有的 `start_village_raid` 活动：当前仅 `ambush:villager` 配了 **-10**；
+数据包改 `villager.json` 的 `standing.activities.rewards.start_village_raid` 也会同步改变本附属的惩罚。
+不会改其它阵营。
+
+## 98.2 文件 / 构建 / 验证
+
+* 源码 `E:\mod\goety-ambush-compat\src\main\java\top\ribs\goetyambushcompat\`：
+  `VillagerReputationAccess`（调用 Ambush public API）、三个 Mixin、Mixin plugin（goety/ambush 同时存在才应用）。
+  依赖 `libs/goety-3.2.4.jar` 与 `libs/ambush-1.1.10-hotfix.jar`（compileOnly，不打包）。
+* `gradle.bat -p ... build --offline`（Gradle 9.2.1）BUILD SUCCESSFUL；产物
+  `goety_ambush_compat-1.0.0.jar`（6970 B，SHA-256 `6F59A8740F6177976B4ADE9F052B9AEEE1BC459927E7A7A4701CB569EA964DFE`）。
+* 专用服务器烟测（仅 Goety 3.2.4 + Ambush 1.1.10-hotfix + Curios + GeckoLib + 新附属）启动到 Done，
+  日志确认三个 Mixin 均成功注入 (ConvertRitualMixin / OminousShacklesItemMixin / RaidingHornMixin)，
+  无 apply 错误。**未做带真实玩家的转换/拘禁/吹号实机路径测试**（无客户端玩家）；需后续在游戏里验证数值。
+* 已复制到玩家 mods 与 `E:\mod\dist`。
+
+---
+
+# 99. 原生枪手 AI 重做设计记录（仅记录，未实现，2026-12-21）
+
+玩家给出了下一轮枪手 AI 重做的方向，已单独整理到
+[`docs/gunner-ai-redesign.md`](gunner-ai-redesign.md)：
+
+* 持枪 / 装填套用原版弩的持握与上弦姿态，**做左右手镜像**，解决持枪手臂不动的问题。
+* 三档行为：僵尸类（低智商）只近距离射击、不走位；原版猪灵（普通）的后撤；骷髅（高智商）的走位。
+* 加入自研 burst 系统，形成持续的点射循环，解决生物只开几枪就停下来的问题；可复用 `GunBurstPolicy`。
+* 需处理旧 Goal 抢占 MOVE/LOOK 的冲突；现有 5 个 AIType 如何映射到新三档待定。
+* **补充约束（同日）**：生物若本来就有自己的移动/走位逻辑，绝不替换它，只替换攻击行为；三档走位只给没有
+  自己走位逻辑的本体枪手用。攻击 Goal 不设 MOVE/LOOK flag、不调用 navigation/moveControl、不直接改朝向，
+  原 Target Goal 和走位继续由生物自己管；用实体类型标签或附属注册接口显式区分，不靠猜 Goal 列表。
+* 具体目标是 **Goety 的使徒 / 灾厄教父**：
+  - 使徒的 `ApostleBowGoal` 把 MOVE/LOOK 走位与弓蓄力攻击绑在同一个 Goal，`HaveBow()` 不认枪；拿枪后该 Goal
+    不运行，必须改它的攻击分支而不是加新的 GunAttackGoal。
+  - 灾厄教父的 `MinisterRangedGoal` 也自己占 MOVE/LOOK，`performRangedAttack` 按 `hasStaff()` 发 MagicBolt /
+    IllBomb，不看枪；只能在原有远程 Goal 内把「主手持枪时」改成枪攻击，保留其距离控制、施法与警戒行为。
+  - 灾厄教父法杖破碎后会自然拾取地面武器（`HuntingIllagerEntity` 开启 `setCanPickUpLoot(true)`；`hasStaff`
+    时主手会被清空/丢出）。因此用「法杖破碎 → 捡到枪」作为天然进枪路径，只改 `MinisterRangedGoal` 的攻击分支，
+    并阻止 `GunnerMobSpawner.onLivingEquipmentChange` 额外挂通用 `GunAttackGoal`。
+  - 二者不在默认 `#scguns:gunner` 名单，也不会自然持枪。灾厄教父用法杖破碎后的拾枪入口，使徒的获得方式待定。
+* **校正（同日）**：现有 Goety 仆从兼容不是“保留原 Goety goal”的范例。`ServantGunAttackGoal` 自己
+  `setFlags(MOVE,LOOK)`，并在 `tickBowMovement` / `tickCrossbowMovement` / `tickBackawayMovement` 里重写了
+  接近、侧移和后撤（模仿 Goety 原 goal 的参数/节奏）；它没有删除原 goal，只是原 goal 在持枪时不可用。
+  所以它是一套自己写的替换 AI，不是纯攻击层。
+
+**本轮只写文档，没有改代码、没有构建安装。**
+
+---
+
+# 100. COG 小兵潜在卡服记录（2026-12-21，未确认）
+
+玩家 Spark 截图（scguns 1.1.5+1.2.3）：Server thread 2.48%，其中 **CogMinionEntity.tick 0.69%**
+（约 server thread 的 28%）。主要子树是 `Monster.aiStep` 0.58% → `LivingEntity.aiStep` 0.55% →
+`LivingEntity.travel` 0.36% → `handleRelativeFrictionAndCalculateMovement` 0.32% → `Entity.move` 0.29%。
+同图：`ProjectileEntity.tick` 0.41%、`BatGlowberryGoal.canUse` 0.36%、`MobGunFire.fire` 0.20%、
+`SulfurheadEntity.tick` 0.15%、`TraumaUnitEntity.tick` 0.12%。
+
+已核对 `CogMinionEntity.tick`：服务端只有攻击倒计时/一次命中（动画只在客户端），无自定义 travel、无
+每 tick 范围搜索；截图主要是原版移动物理成本。暂判断更像是 **Cog 小兵数量多** 而非单个 tick 有热点。
+可能来源：`cog_minion_biome_modifier` 对 `#c:is_general` 权重 34、每组 1；`treated_brass_raid` 的
+henchman（权重5）；结构里的 cog_minion spawner。尚未统计数量，未改代码、未复现。
+
+附带：`BatGlowberryGoal.canUse` 0.36% 单独热点，每 20 次随机检查会做 17³ `findNearbyGlowBerry`
+方块搜索，蝙蝠多时也值得关注。详细记录见 `docs/known-issues.md` 对应条目。
+
+---
+
+# 101. 撤销结构 / 命令生成生物的枪手豁免（2026-12-21）
+
+> 玩家：当前不会替换结构内的原有生物武器，但 Goety 结构里的灾厄村民全是原版武器，打起来太简单；
+> 已经有不替换 mod 武器的机制了，建议去掉结构豁免。
+
+* 删除 `GunnerMobSpawner.onSpecialSpawn` 开头针对 `MobSpawnType.STRUCTURE` / `COMMAND` 的 early return
+  （原条件 `!GunMobValues.armStructureSpawns`）。
+* 删除 `Config.GunnerMobs.armStructureSpawns` 配置项、`GunMobValues.armStructureSpawns` 字段与对应 init 赋值。
+* 保留 `REINFORCEMENT` 的 early return（僵尸增援仍然不会变成枪手），也保留
+  `replaceVanillaWeapons`（默认只替换原版命名空间武器）、`replaceExistingWeapons=false`
+  （默认不替换其他模组武器）、`replaceExistingArmor=false` 与守卫村民的既有逻辑。
+* 效果：结构/命令生成的 `#scguns:gunner` 生物（包括 Goety 结构的掠夺者/卫道士）重新参与枪手判定；
+  它们手里的原版弩/斧会被换枪，其他 mod 的武器不会被替换。
+* 已同步：`docs/known-issues.md` 的「持枪生物换装会覆盖原本武器」现状、`docs/proposals.md` §5.1 旧说明、
+  1.2.3 中英文更新日志（新增一条「结构或命令生成的生物重新参与枪手判定…」）。
+* `gradlew build` 通过；新 jar 为 19,627,854 B，SHA-256
+  `71833F7A8F1669A1AD17B40E8A70C6DC49609D9BF540D35425256FBB0B6FA5DD`；备份
+  `scguns-1.2.3.jar.bak-20261221-2315`。已确认 class 里无 `armStructureSpawns`、GunnerMobSpawner 无
+  STRUCTURE 分支。未做实机结构刷怪测试。
+
+---
+
+# 102. 原生枪手 AI 重做（2026-12-21）
+
+> 玩家：可以开始修改枪手ai了，这次影响会很大。按 `docs/gunner-ai-redesign.md` 的方向落实原生枪手
+> 的弩姿态、三档走位和新 burst 循环；Goety 使徒/灾厄教父的专属「只换攻击」仍未做。
+
+* **动画**：新增 `client/util/MobGunAnimation`，所有原有 mob 枪姿态 mixin
+  （Humanoid/AbstractZombie/Illager）以及 Hornlin 两个模型改为调用原版
+  `AnimationUtils.animateCrossbowHold/Charge`，按 `getMainArm()` 处理左撇子。新增
+  `MixinPiglinModel` + mixins.json 注册（PiglinModel 在 super 后会重写手臂，必须尾插）。
+  `GunAttackGoal` 换弹开始 `startUsingItem(MAIN_HAND)`，结束/停止 stop，并用 use 状态驱动
+  CROSSBOW_CHARGE；枪 useDuration 比 reloadTimer 短时 reload tick 内自动续上。Goety 命名空间仍跳过通用姿态。
+* **三档**：新增 `GunnerArchetype`，按类型而非旧 AIType 决定走位：
+  - LOW（Zombie 系，ZombifiedPiglin 除外）：接近到 min(枪 idealRange, 10 格) 后停住射击，不侧移不后撤；
+  - HIGH（AbstractSkeleton）：原版 RangedBowAttackGoal 的距离/侧移；
+  - NORMAL（猪灵/僵尸猪灵及默认）：5 格内 `moveControl.strafe(-0.75,0)` 后撤，大于 idealRange 才接近。
+  `GunAttackGoal` 现在 `setFlags(MOVE, LOOK)`，删除旧 TACTICAL 掩体/随机侧移分支；旧 AIType 还用于
+  准确率与 COWARD 恐慌。
+* **自动挂载保护**：`GunnerMobSpawner.reassessWeaponGoal` 在 Guard 分支后只对
+  `#scguns:gunner` 类型添加通用 `GunAttackGoal`；其他 PathfinderMob 拿到枪也不会被强行替换 AI。
+  SC2 自己怪物/Raid boss 的显式 `new GunAttackGoal` 仍照旧。Goety 专有走位仍不在本轮。
+* **burst**：去掉旧 burstAmount/burstTimer/ResetTimer/IntervalTimer。新状态机继续用旧字段名
+  `remainingBursts` + `attackTime`（当前轮余弹 / 距下一发冷却），以兼容 SCExtra 4.1.0.2 的
+  `GunAttackGoalAccessor` 与继承类。每轮大小 `GunBurstPolicy.nextBurstSize`，每发延迟
+  `MobGunFire.fireInterval`，最后一发结束后额外加 `pauseAfterBurst * mobBurstDelayMultiplier`；
+  冷却完条件满足自动下一轮，reload/stop 重置。旧的 `mobFireRateMultiplier` 现在也由
+  MobGunFire.fireInterval 实际读取。
+* **测试**：`gradlew compileJava` 和 `gradlew build` 成功。专用服务器 RCON 测试（world/run 已从
+  `build/gunner-ai-test-backup` 恢复）：`scguns:basker` 僵尸从 12 格接近静止村民到约 9.4 格后停住，
+  约 1.8 s 首次开火，记录到 8、6、5…… 发的连续轮次，轮间约 0.70–0.75 s，12 s 后仍继续；
+  测试期间无新异常。未实测骷髅/猪灵走位（缺玩家目标），也未做实机客户端弩姿态/左撇子目视验收。
+* **SCExtra 启动崩溃修复（23:39 玩家日志）**：最初装的 8D55 构建删除了 `GunAttackGoal` 的
+  `attackTime` / `remainingBursts` 字段。SCExtra 4.1.0.2 的 `GunAttackGoalAccessor` 按字段名
+  读取 `remainingBursts`、`attackTime`、`aimingStabilityTimer`、`isReloading`，启动时 Mixin
+  InvalidAccessorException → 整个 mod state broken（随后 VanillaBackport 的 config tick 异常只是
+  次生崩溃）。已在同一个新状态机上恢复这两个字段名；`AnimatedGunAttackGoal`/`ScrapGuardAttackGoal`
+  直接引用 `attackTime`，`GunnerEntity` 读 `aimingStabilityTimer`，现已全部满足。
+* **PiglinModel Mixin 二次启动崩溃修复（23:46 玩家日志）**：`MixinPiglinModel` 对
+  `PiglinModel` 用 `@Shadow rightArm`，但这些字段声明在父类 `HumanoidModel`，Mixin 不查找继承字段
+  → `InvalidMixinException @Shadow field rightArm was not located`。已把该 mixin 类改成
+  `extends HumanoidModel<Mob>` 直接使用继承字段（与 MixinAbstractZombieModel 同做法）。
+* **实机启动验证**：修完后用 PCL 的 `LatestLaunch.bat` 启动实际模组包，窗口到主菜单并进入单人新世界
+  (`新的世界`)；最新 `latest.log` 无 FATAL / Mixin apply 失败 / scguns 异常（其他模组另有 Options
+  亮度越界警告，与本模组无关）。
+* **产物**：`build/libs/scguns-1.2.3.jar`，19,628,360 B，SHA-256
+  `4A194013402929CF4CE4B2F8AB18C884B2FB15FB562626FB5CF715BDA710A4AC`；
+  已装入 mods（已替换掉崩溃版 CBC；`scguns-1.2.3.jar.bak-20261221-2351` 是 CBC 备份）。
+  详细设计状态已同步 `docs/gunner-ai-redesign.md` 和 1.2.3 中英文更新日志。未提交 GitHub。
+
+---
+
+# 103. 枪手换弹中继续走位/瞄准 + 原生枪手点射收紧（2026-12-22）
+
+> 玩家：换弹期间没有后撤和走位行为，而且不会朝向玩家；普通枪械连发次数建议改为固定 2 到 3 次，
+> 然后间隔再加 10 tick。
+
+* `GunAttackGoal.tick` 调整顺序：`updateMovement` 和 `lookAt(target, 30, 30)` 在 `handleReload`
+  之前执行。只要 canSeeTarget 就每 tick lookAt（不再只限 inRange）；handleReload 删掉开头/每 tick 的
+  `navigation.stop()`，也不再在开始换弹时清空 `strafingTime`。HIGH 换弹继续骷髅侧移，NORMAL 换弹
+  继续 5 格后撤/超距接近，LOW 仍照其三档规则。换弹结束后 aimingStabilityTimer 归零，重新瞄准。
+* 原生 `GunAttackGoal` 改用 `GunBurstPolicy` 的可配置重载：普通（非 BURST）枪
+  `nextBurstSize(gun, random, 2, 3)`，每轮 2–3 发；最后一发正常 fireInterval 之后加
+  `pauseAfterBurst(gun, random, 20, 30)`（再乘现有 mobBurstDelayMultiplier），即比之前 10–20
+  多 10 tick。BURST 枪保留自身 burstAmount/burstCooldown，但额外停顿也走 20–30。
+  改的是原生枪手；`GunBurstPolicy` 默认常量仍是 3–8/10–20，Guard Villagers 未动；女仆仍走自己的
+  `gun_burst_min_shots/...` 配置（默认 3–8 / 4–8 tick）。若玩家也要统一再改。
+* 服务端 RCON 复核：basker 僵尸（target 静止村民 500 HP/抗性 IV）改成 2–3 发轮次后，血量事件约每
+  1.0 s 重新一轮（之前约 0.70–0.75 s），12 s 后还在继续，无异常（日志
+  `build-logs/gunner-ai-reload-move-probe.txt`）。
+* 换弹走位实测：`scguns:basker` 骷髅 AmmoCount=1（reloadTimer=30 tick≈1.5 s），约 0.72 s 第一次命中后，
+  1.5 s 换弹窗口内 x 2.64→3.80→3.68→3.38→3.12 持续变化；1.24 s 把铁傀儡目标从 +X 瞬移到 +Z，
+  yRot 270°→328°→379°→约 0–9°，说明换弹期间仍侧移并转向目标
+  （日志 `build-logs/gunner-ai-reload-move-skeleton-probe.txt`）。测试后 run 已从
+  `build/gunner-ai-test2-backup` 恢复；没有测试猪灵后撤目标（未构造）。
+* `gradlew compileJava` / `gradlew build` 均通过。最终 jar 19,628,464 B，SHA-256
+  `9581A7547DC22951AAA00E37A5612DA41A123EB186E84E6078F6CC1CDAF9DC5A`；已装 mods，备份
+  `scguns-1.2.3.jar.bak-20261222-0004`（上一版 4A19）。已同步 `gunner-ai-redesign.md`、
+  1.2.3 中英文更新日志。未提交 GitHub。
+
+---
+
+# 104. 枪手 AI 游玩反馈修正（2026-12-22，桌面测试结果 6 条）
+
+> 玩家给了 `SCGUN新ai测试结果.txt`：逐发装填空窗太小、普通 AI 换弹后撤、僵尸不朝向、
+> 旧逃跑仍在、SCExtra RRC 失 AI、低伤盾牌无音效/不掉耐久。部分由上一轮改过，以下为核实后修正。
+
+* **逐发装填是 MANUAL，不是 SINGLE_ITEM**（玩家纠错：`SINGLE_ITEM` 是激光/喷火那种一个换弹物品
+  就灌满弹匣的枪）：上一版把 +30 加在 SINGLE_ITEM 上，且 mob 的 MANUAL 换弹只等一次
+  reloadTimer 就把 AmmoCount 写满，导致“只算一次上弹时间”。已改正：
+  `GunAttackGoal.handleReload` 对 MANUAL 每轮只加 `reloadAmount`（至少1）发，每轮重新等
+  `reloadTimer`，并保持 `isReloading` 直到满弹（tick 条件为 `isReloading || ammo<=0`，
+  中间 ammo>0 也不能提前恢复射击）；MANUAL 每装入一发但弹匣未满时 `playMagInSound()` 播一次
+  `ModSounds.MAG_IN`。最后一发装满不播 MAG_IN，原 `finishReload` 的 ITEM_PISTOL_COCK 上膛音
+  保持不变；MAG_FED/SINGLE_ITEM 不改、不播 MAG_IN。玩家随后要求删除 30 tick 完成延迟：
+  现满弹立即 finishReload（cock 音、stopUsing、清 aim），只剩原 MIN_AIM_TIME 10 tick 瞄准。
+  SINGLE_ITEM 与 MAG_FED 恢复单次换满、没有额外30。玩家换弹时间不变。
+* **普通档后撤**：`BACK_AWAY_SPEED=0.375`（原 0.75 的一半）；`isReloading` 时
+  updatePiglinMovement 只按 > idealRange 决定接近/站定，绝不 strafe 后撤。HIGH 骷髅换弹中
+  继续侧移；LOW 仍按原规则。上一轮“换弹中继续走位”对 NORMAL 的回撤行为被本修正否定。
+* **回头朝向**：原来只调 `Mob.lookAt(target,30,30)` 只改 body 的 yRot/xRot，yHeadRot 在
+  LookControl.tick 里会回落，所以僵尸只在 `MobGunFire.rotateToFace` 那一 tick 短暂转头。
+  现在每 tick 同时 `getLookControl().setLookAt(target,30,30)` 和 `lookAt(...)`（只要目标可见）。
+* **删除旧逃跑**：整段 `isPanicked/panickTimer` 分支（COWARD 低血/受击、BLINDED/DEAFENED、
+  `DefaultRandomPos` + speedModifier*1.5 随机跑到远处）已删除；`AIType` 现在只用于准确率。
+  `isPanicked/panickTimer` 两个旧 protected 字段仅留作 ABI，不读不写。`shoot` 里 BLINDED 50%
+  不开枪保留。
+* **SCExtra RRC 失 AI**：上一轮把 `reassessWeaponGoal` 自身按 `#scguns:gunner` 拒了，但
+  SCExtra 的 GunnerEntity.finalizeSpawn 是唯一显式调用者（RRC 的 ScrapGuard/Gargoyle 自己加
+  AnimatedGunAttackGoal；CopperKnight/Oppressor/Scout/Tallman 等依赖它）；拒绝后它们全部无枪 AI。
+  现在 `reassessWeaponGoal` 恢复无门槛；只在自动回调（LivingEquipmentChange、tick<2、
+  EntityJoinLevel）用 `hasGunnerAiOptIn` 限定：GUNNER 类型 / guard / 带 `GunAttackAssigned`。
+  显式调用 reassess 会写 GunAttackAssigned，join 时先记 wasAssigned 再清旧标记后重评，保证
+  模块加载后的模组枪手也能续上。无标记的普通 PathfinderMob 拿枪仍不被自动强挂。
+* **低伤盾牌**：`ProjectileEntity.ProjectileHelper.handleShieldHit` 的 `projectileDamage < 3`
+  早退现在先 `shield.hurtAndBreak(1, living, slot)` + SHIELD_BLOCK 音效，盾碎则 stopUsingItem；
+  不追加 0.5 反伤、不掷盾牌击落概率。该低伤反馈移到非玩家 `gunsBreakMobShields` gate 之前，
+  所以玩家盾牌和 mob 盾牌都会响且掉 1 耐久；真正 ≥3 的 12 耐久/0.5 反伤/disable
+  仍走原来的玩家或开启 gunsBreakMobShields 的路径。
+* 实测：`gradlew compileJava` / `gradlew build` 成功；最终 jar 19,628,722 B，SHA-256
+  `E4BE17FBF0E0572F7329CC6AFD63B98C71D316DECC4346904F985C7CC96C8960`。服务端 RCON 测试
+  （bruiser=MANUAL，reloadTimer=10, maxAmmo=4, reloadAmount=1；骷髅 AmmoCount=1→铁傀儡）：
+  ammo 1→0 @0.512 s，随后 @1.126=1、@1.638=2、@2.201=3、@2.764=4（每轮10 tick），
+  该次探针时还带 30 tick 完成延迟，第一发 @4.807 s；其后按玩家反馈删除该延迟，现满弹立即
+  finishReload，仅 MIN_AIM_TIME 10 tick 瞄准；日志
+  `build-logs/gunner-ai-manual-reload-probe3.txt`。上一版 basker/SINGLE_ITEM 的
+  `gunner-ai-feedback2-*` 时间不能代表逐发装填（已废弃）。已用 PCL LatestLaunch.bat 实启到主菜单，
+  latest.log 无 FATAL/Mixin/scguns 异常（实际启动是在 064D 上做的，最终 3C3E 只把低伤盾牌反馈
+  的 gate 顺序前移）；未用真实玩家操作验证 yHeadRot 可视、低伤盾牌 1 耐久、
+  NORMAL 后撤半速或 SCExtra RRC 实战（代码/静态核对）。测试后 run 从 gunner-ai-test2-backup 恢复。
+* 已安装至 mods；上一版 7193 备份 `scguns-1.2.3.jar.bak-20261222-1431`（更早的 F3CA 备份为
+  `scguns-1.2.3.jar.bak-20261222-1429`）。已同步
+  `gunner-ai-redesign.md` 与 1.2.3 中英文日志。未提交 GitHub。
+
+## 104.1 13:57「数据包损坏」/ pack.mcmeta invalid LOC header
+
+同一份 `latest.log` 只有一次 `Setting user` (13:23)，13:57 的 `Failed to read pack.mcmeta ...
+ZipException: invalid LOC header` 来自**那次已经运行的会话**；13:26 最终 jar 3C3E 是在该会话仍
+运行时覆盖安装的，旧 JVM 的 ZipFS 索引与新 jar 布局对不上。jar 本身未损坏：`zipfile.testzip()`
+返回 None、`pack.mcmeta` 可读、SHA-256 与 build/libs 一致。完全关闭游戏（结束 java 进程）后重新
+启动即可，无需删除存档或数据包。以后换 jar 必须先完全退出该客户端。
+
+
+---
+
+# 105. 枪手 AI 回滚 + opt-in 分流（2026-12-22 15:00，玩家反馈后）
+
+> 玩家：新的 agent 直接替换原有枪手 AI，导致 SCG-extra 的 RRC 生物动画缺失（后撤播放行走动画、
+> 不会持枪），SCgun 本体的持枪生物丢失 AI 且只会近战。玩家想法：**保留原来的 AI，新 AI 只替换指定好的生物。**
+
+* **根因**：12-21/22 的全局 `GunAttackGoal` 重写把所有原有枪手 AI（SCguns 本体 mobs、Raid、SCextra RRC
+  的 `AnimatedGunAttackGoal`/`ScrapGuardAttackGoal` 子类）一起替换；新状态机语义与原
+  `GunAttackGoal` 不同（aimingStabilityTimer/attackTime/burst）；并且 12-22 自动回调 opt-in
+  (`hasGunnerAiOptIn`) 导致 Raid / 重载后的 SCguns 持枪生物不再重新挂回 goal（只近战）。
+* **修复（当前工作树）**：
+  * `src/main/java/top/ribs/scguns/entity/ai/GunAttackGoal.java`：**git checkout HEAD 回滚为原版 AI**。
+  * 新 AI 独立为 `src/main/java/top/ribs/scguns/entity/ai/ArchetypeGunAttackGoal.java`（复制自 12-22
+    三档实现，不继承旧 `GunAttackGoal`；`GunnerArchetype` 保留）。
+  * 新白名单实体标签：`ModTags.Entities.NEW_GUNNER_AI` → `data/scguns/tags/entity_type/new_gunner_ai.json`。
+    默认仅原版三家族：zombie/zombie_villager/husk/drowned、skeleton/stray/wither_skeleton、
+    piglin/piglin_brute/zombified_piglin。**不包含** vindicator/pillager、scguns 本体、RRC、其他 mod 枪手。
+  * `GunnerMobSpawner`：删除 `hasGunnerAiOptIn` 与自动回调门槛，恢复所有持枪 PathfinderMob 在
+    join/equipment/tick<2 调用 `reassessWeaponGoal`（旧行为，修复 Raid/重载丢 AI）；
+    `reassessWeaponGoal` / `equipProgressionGun` 改走 `createGunnerGoal`：白名单 tag → 新
+    `ArchetypeGunAttackGoal`，否则 → 原版 `GunAttackGoal`；`hasGunAttackGoal` 同时识别新旧 goal。
+  * 未动：动画 helper/mixin、GunBurstPolicy、MANUAL 装填、GunnerArchetype、Maid/Goety 兼容；
+    `RaidManager` / SCguns 本体怪 registerGoals 的显式 `new GunAttackGoal` 现在都是原版 AI。
+  * 文档：`docs/gunner-ai-redesign.md` 增 §6；`CHANGELOG-1.2.3.md` 条目已改。
+* **构建/验证**：`gradlew build` 成功；jar 19,637,228 B，SHA-256
+  `A714F1D145A3096AF27AD344C3B6A2F89C626E667C59EC1D8627E42C500B8186`（前16 `A714F1D145A3096A`）。
+  已覆盖客户端 mods / `E:\Server\mods` / `E:\mod\dist`。15:02 用 PCL LatestLaunch 启动并进入世界
+  （Java PID 2332），无 FATAL / InvalidMixin / InvalidAccessor / scguns 异常。
+  **未做真实 RRC/SCguns 战斗目视回归**，待用户测试。
+* 如何指定新 AI 生物：数据包增删 `scguns:new_gunner_ai` 标签（默认见上）。不要恢复全局替换。
+
+
+---
+
+# 106. 枪手 AI 实验放弃 / 回滚至 AI 改动前（2026-12-22 15:16）
+
+> 玩家：“AI 不生效，枪械类敌人实现比较困难，备份并撤销至未变动状态。”
+
+* **决定**：放弃整个原生枪手 AI 重做（#101 结构豁免移除之后的 #102–#105 AI 改动全部不保留），
+  回到 AI 改动前的备份构建。`#101`（移除结构/命令生成生物枪手豁免）也随 A593 回退掉；
+  当前 A593 的 `GunnerMobSpawner` 仍带 `armStructureSpawns=true` 旧行为。
+* **备份**：`E:\modackups\gunner-ai-abandoned-20261222-1515\`
+  - `scguns-1.2.3-A714F1D1-gunner-ai-split.jar`（A714F1D145A3096A，19,637,228 B，最后的 split AI 构建）
+  - `scguns_goety_compat-1.1.0-345C4437.jar`（当前 Goety）
+  - `source-diff-vs-HEAD.patch`（当前工作树全部已跟踪改动，297 KB）
+  - `untracked-files.zip`（30 个未跟踪文件，112 KB，含 ArchetypeGunAttackGoal/GunnerArchetype/MobGunAnimation/GunBurstPolicy/MixinPiglinModel/gunner-ai-redesign.md/datapacks/tools）
+  - `git-status.txt`、`HANDOFF-before-revert.md`、`MODPACK-NOTES-before-revert.md`、`README.txt`
+  - `restored-pre-ai-scguns-1.2.3-A59332F0.jar`（恢复用的 AI 前 jar）
+* **已恢复的运行时**（client mods / `E:\Server\mods` / `E:\mod\dist` / `build\libs\scguns-1.2.3.jar` 四处一致）：
+  - `scguns-1.2.3.jar` **19,628,195 B**，SHA-256 前16 **`A59332F0ADFB4F91`**（完整 SHA-256 `A59332F0ADFB4F9123ED4D0CD6DB2EEDA4ABD6F6293D34570FBA24B0A17B8153`；源文件 `D:\MCJAVA\.minecraft\versions\1.21.1-NeoForge_21.1.265\scguns-1.2.3.jar.bak-20261221-2315`，mtime 12-20 19:19）。
+  - 内容验证：无 `ArchetypeGunAttackGoal` / `GunnerArchetype`；`GunAttackGoal` 含 `burstIntervalTimer`/`panickTimer`
+    原版 AI；内嵌 `maid_compat 1.3.0` (`fbe7940c3ab90d0c`)；`GunnerMobSpawner` 仍含 `armStructureSpawns`。
+  - Goety compat 保持 `345C44378DBDF05A`（12-20 19:48，未改动）；maid 保持 A593 的 1.3.0。
+* **启动验证**：PCL `LatestLaunch.bat`，Java PID 18864（15:17 启动），加载资源/主菜单阶段无
+  `FATAL`/`InvalidMixin`/`NoSuchMethod`/scguns/Goety 错误；仅 Veil(anvilcraft) shader、Realms 等其他模组
+  既有报错。未做游戏内测试。
+* **重要：源码工作树仍是 A714 实验版！** 没有找到 AI 前的完整源码快照（只有 jar 备份）；当前 `src/` 仍含
+  原版 GunAttackGoal + ArchetypeGunAttackGoal + new_gunner_ai tag + 新动画/MobGunAnimation 等 A714 源码。
+  `build/libs` 已被手动放回 A593。**先不要直接 `gradlew build`**，否则会重建 A714 实验 jar（等决定是否 git reset /
+  恢复源码）。要恢复 A714 实验：把备份的 A714 jar 复制回 mods/build/libs；源码用 `source-diff-vs-HEAD.patch` +
+  `untracked-files.zip` 在 HEAD 上恢复。若要源码回到 git HEAD（真正未改动提交状态）会丢失 12-20 后所有未提交改动，
+  需玩家确认。
+* 相关：`docs/gunner-ai-redesign.md` 顶部已加“已放弃/回滚”警示；`E:\mod\HANDOFF.md` 顶部已更新；备份 README
+  见备份目录 `README.txt`。
+
+
+### 附：GitHub 远端核对（2026-12-22 15:30）
+- `git ls-remote origin` 实测：远端 `refs/heads/main` / tag `v1.2.2` = **fb5f05da6834d8ee23cb2cb84de3d08ce243d5fa**（2026-12-16 18:06，“Fix 1.2.2: use projectile's own damage for shield 3-point threshold”）。
+- 本地 `HEAD` = **ffb5a22fe10849b23f38535cbe808c9e1f32344b**（2026-12-19 11:26，1.2.3 的最后提交），比 GitHub 多 **16 个未推送 commit**（1.2.3 的 Fancy Tab、Viventrum、GeckoLib、macerator 等修复）。
+- 12-20 之后的所有工作（包括 A593 的 1.2.3 后续改动、maid 1.3.0、Goety 之外改动、AI 实验）都**未提交**；GitHub 上既没有 A593 对应源码，也没有 AI 实验代码。
+- 因此 fb5f05d 只能当“更早的 1.2.2 干净基线”参考；若把源码重置到 fb5f05d 会丢失本地 1.2.3 的 16 个 commit 以及 12-20 后全部未提交修正，与当前运行时 A593 不匹配。若要源码回到已提交基线，应选本地 `ffb5a22f`（1.2.3），但仍缺 12-20 的未提交改动（maid 1.3.0 等），需要先确认。
+- 远端 16 个本地 commit 从未 push；如需推送/重置需玩家明确指示。
+
+
+---
+
+# 107. 另一 agent 源码回滚核对 + 部署 27481E9A（2026-12-22 22:07）
+
+- 玩家 22:01：“刚刚我让别的 agent 回滚了源码，可以看一下”。
+- 核对：源码在 15:36–15:38 被回滚到 AI 改动前：
+  - 已删除 `ArchetypeGunAttackGoal.java`、`GunnerArchetype.java`、`client/util/MobGunAnimation.java`、
+    `mixin/client/MixinPiglinModel.java`、`data/scguns/tags/entity_type/new_gunner_ai.json`（以及 `ModTags.NEW_GUNNER_AI`、
+    GunnerMobSpawner 的 opt-in/createGunnerGoal/Archetype 引用）；`GunAttackGoal.java` 为原版（`burstIntervalTimer`/
+    `panickTimer`，14:59 我们回滚的版本）；`GunnerMobSpawner` 恢复直接 `new GunAttackGoal` + 原 join/equip reassess，
+    且 `armStructureSpawns`/结构豁免旧行为也恢复（#101 回退）；动画 mixin/Hornlin 模型/ProjectileEntity/GunBurstPolicy
+    也已还原到 AI 前版本。全树搜 `ArchetypeGunAttackGoal|GunnerArchetype|new_gunner_ai|MobGunAnimation|MixinPiglinModel`
+    0 命中。
+  - 另一 agent 的日志：`build-logs/rollback-source-compile.txt`（BUILD SUCCESSFUL 31s）、
+    `build-logs/rollback-source-build.txt`（BUILD SUCCESSFUL 21s）。
+  - 回滚源码构建：`build/libs/scguns-1.2.3.jar` **19,628,203 B**，SHA-256 前16 **`27481E9A15B78670`**，15:38:36。
+- **与 A59332 的差异核对**（A593 vs 2748）：8660 entries 完全相同，仅 8 个 entry 内容有差：
+  `GunnerMobSpawner.class`、`MixinHumanoidModel.class`（javap -c 完全一致，仅调试/行号元数据）、
+  `ProjectileEntity$1/$2/$3`、`HeGrenadeRoundEntity$1`、`MicroJetEntity$1`（匿名内部类调试元数据）、
+  内嵌 maid jar（90 entries 内容 0 差异，仅重打包时间戳/顺序导致 sha 变；同 1.3.0）；
+  `GunAttackGoal.class`/`GunBurstPolicy.class` 字节完全一致。结论：**2748 与 A593 行为等价**，只是由回滚源码重建。
+- 我已把 **2748** 部署到 client mods / `E:\Server\mods` / `E:\mod\dist`（`build\libs` 本来就是它）；四处现在统一
+  `27481E9A15B78670`。A59332 备份仍在 backup 目录；A714 实验备份未动。
+- 启动验证：22:03 首次启动在资源加载阶段被关闭（日志 `Stopping!` → shutdown CME，无 scguns/mixin 错误，属手动/窗口关闭）；
+  22:06 重新启动 Java PID 21488，到 22:07 资源/shader 加载阶段无 `FATAL`/`InvalidMixin`/`NoSuchMethod`/scguns/Goety 错误
+  （仅 Veil/anvilcraft shader、GeckoLib 其他模型动画、Realms 等既有噪声）。**未做战斗目视测试**。
+- 现在源码与 jar 一致，可以正常 `gradlew build`。`docs/gunner-ai-redesign.md` 与 `docs/HANDOFF.md` #102–#106 仍作为
+  历史记录保留（其中 AI 设计已废弃）；`docs/changelogs/CHANGELOG-1.2.3*.md` 里 AI 条目是回滚前改的、没随源码一起
+  还原（源文件历史），如要发版需按当前无 AI 状态改回（A593/2748 jar 内不含 docs 文本）。
+
+
+---
+
+# 108. Goety x Sable Compat：爆炸卡顿 + 瞄准坐标 + Blink 传送世界坐标（2026-12-23 19:46）
+
+> 玩家 12-22：“goety 貌似没有对 sable 进行兼容，法术打在物理结构上会非常卡顿”
+> 玩家 12-23：“goety 没有正确的对 sable 结构进行坐标转换，传送类法术对准物理结构会直接传送到上千万格以外”
+
+## 新建独立 addon `E:\mod\goety-sable-compat`（mod id `goety_sable_compat`, 1.0.0）
+不是 scguns_goety_compat 的一部分；编译依赖 goety-3.2.4.jar（compileOnly），Sable 用反射（无编译依赖）；只有 goety+sable 都加载时 mixin 才应用（GoetySableMixinPlugin）。
+
+### 22:19–22:23 第一版（我）：爆炸暴露计算卡顿
+- `ExplosionSeenPercentMixin`（vanilla Explosion.getSeenPercent，覆盖 Looting/FungusExplosion）+ `SpellExplosionSeenPercentMixin`（Goety SpellExplosion.getSeenPercent）：Sable 加载时不再对每个实体做 3D voxel clip 网格（最多 100+ 次 level.clip / 实体；Sable clip 每次线性扫描所有 sublevel 并 raycast），改用 3 条 main-level DDA 采样（中心/下 1/4/上 1/4），0..1 暴露度；不经过 Sable clip。
+- `IllBombExplosionMixin`：IllBomb 是 Goety 唯一直接调 vanilla Level.explode 的法术（ExplosionInteraction.NONE）；Sable 的 ExplosionMixin 对每个爆炸 ray step 查所有 sublevel 并可能逐块施加刚体冲量。Sable 加载时改用 Goety `ExplosionUtil.lootExplode(... KEEP, REGULAR)`（LootingExplosion 重写了 explode，不走 Sable 的 per-block hook，且 getSeenPercent 走快速路径）。无 Sable 时原始 explode。
+- `FMLCommonSetupEvent` 预加载 Goety 工具类，尽早暴露目标改名/mixin 失败（只对 Sable 加载时）。
+
+### 12-22 23:01–23:15 另一个 agent 加入的 raycast 坐标修复（已并入源码）
+- 问题：Sable `@Overwrite BlockGetter.clip` 对 sublevel 命中返回 plot 坐标（~20,480,000）未转回世界；Goety 直接拿 hit location/BlockPos → 瞄准/传送/爆炸到千万格外，并 force-load 那些区块 → 卡死/崩。
+- 新 `SableRaycastCompat`（反射 Sable：`ClipContextExtension.sable$setDoNotProject(true)` + `Sable.HELPER.projectOutOfSubLevel(Level, Vec3)`）与 `GoetyClipRedirect.clip`（markNoProject → level.clip → post project）。
+- 大量 `@Redirect` 到 Goety 的 `level.clip` 调用点：ISpellRaycastMixin、MobUtilRaycastMixin、BlockFinderRaycastMixin、SpellRaycastMixin（FireBreath/FrostBreath/Illuminate/Blink）、ProjectileRaycastMixin、MiscRaycastMixin 等（见 README 表）。
+- 该 agent 23:15 改了 `ProjectileRaycastMixin.PlayerDetectorMixin` 为 `interface`（之前是 class → @Mixin target type mismatch `PlayerDetector is an interface`，导致 23:06/12-23 13:35 启动 FATAL）；但**未重新 build**；客户端 jar 被改名为 `.disabled`。12-23 16:02 的当前会话未加载 addon。
+
+### 12-23 19:40–19:46 本轮修复/补全（我）
+1. **重新构建**（源已含 PlayerDetector interface 修复）：BUILD SUCCESSFUL；`PlayerDetectorMixin` 正常混入（debug.log 确认）。
+2. **Blink 传送坐标修复**（用户新反馈）：
+   - 根因：`BlinkSpell.findTeleportLocation` 首先调 `MobUtil.rayTrace(Entity, double, boolean)` → `Entity.pick` → `level.clip`。其它 agent 的 MobUtil redirect 列表只有 `rayTrace(Entity)` 等 5 个，**漏了 `(Entity,double,boolean)` 重载**；Sable 返回 plot 坐标 → `pos`/`bbImpact` 在 ~20,480,000 → 传送过去。
+   - `MobUtilRaycastMixin` 新增 `@Inject RETURN` on `rayTrace(Lnet/minecraft/world/entity/Entity;DZ)Lnet/minecraft/world/phys/BlockHitResult;`：`SableRaycastCompat.projectHit(entity.level(), hit)` 将 pick 命中投影回世界（同时覆盖 IgniteSpell/TunnelSpell）。
+   - `SpellRaycastMixin$Blink` 的 3 个 `ServerLevel.clip` redirect 改为 `GoetyClipRedirect.clipWorld`（新 helper：**不** markNoProject，先用 Sable 正常 clip 得到真实结构命中，再 `projectHit` 把 plot 坐标转成世界坐标）。这样 Blink 对准船体时能落在船上（ledge/floor 探测也基于世界坐标 & Sable 结构）。
+   - `GoetyClipRedirect.clipWorld` 新方法；其它非传送 clip 仍走 `clip`（markNoProject，绕过 sublevel，避免额外扫描，坐标即世界主层）。
+   - 保留 SableFastExplosion 的快速爆炸暴露 & IllBomb 替换；无 Sable 时全部原样。
+   - `FMLCommonSetupEvent` warmup 追加加载 `MobUtil`, `BlockFinder`, `PlayerDetector`（验证 mixin 目标）。
+3. 构建/部署：`goety_sable_compat-1.0.0.jar` **40,380 B**，SHA-256 `D6A500B98F2A5101434A27E46A092EA0A5DA01B90F0AF213CD1E2D516109BD86`（前16 `D6A500B98F2A5101`）；已装 client mods（移除 `.disabled`）/ E:\Server\mods / E:\mod\dist；README 同步 `E:\mod\dist\goety_sable_compat-1.0.0-README.md`。
+4. 启动验证：19:44 启动 PID 2504；debug.log 确认 `ISpellRaycastMixin`、`SpellRaycastMixin$Blink`、`SpellExplosionSeenPercentMixin`、`MobUtilRaycastMixin`、`BlockFinderRaycastMixin`、`ProjectileRaycastMixin$PlayerDetectorMixin`、`ExplosionSeenPercentMixin`、`IllBombExplosionMixin` 等混入；无 FATAL/InvalidMixin/NoSuchMethod/NoClassDefFound；19:45–19:46 到主菜单/资源加载阶段（Java PID 2504）。**未在 Sable 船上实机施法/Blink 回归**，需玩家测试；如果 Blink 仍异常，取 latest.log + 法术名 + spark。
+- 源码：`E:\mod\goety-sable-compat`（README 含全部表 & 构建）；注意事项：`projectHit` 只转 location 并重建 BlockPos，未旋转命中方向（对 Blink 无影响；若某法术用方向放置需再改）；`markNoProject` 的普通 raycast 仍不感知 Sable 结构（除 ISpell/Blink/MobUtil.rayTrace(Entity,double,boolean) 外）。
+
+
+### 12-23 19:48 崩溃修复（玩家贴 latest.log）：GoetyClipRedirect 放错 mixin 包 → IllegalClassLoadError
+- 19:48 玩家进世界后触发：`IllegalClassLoadError: top.ribs.goetysablecompat.mixin.GoetyClipRedirect is in a defined mixin package top.ribs.goetysablecompat.mixin.* owned by goety_sable_compat.mixins.json and cannot be referenced directly`（Rendering entity in world / Ticking entity，server+client 双 crash）。
+- 根因：另一 agent 把 helper `GoetyClipRedirect` 放在 `mixin` 包；mixin config 拥有整个包，被混入代码直接引用时 Mixin 拒绝类加载。启动时因为未执行到 redirect 不触发，进世界施法/实体 tick 才炸。
+- 修复：把 `GoetyClipRedirect.java` 移到根包 `top.ribs.goetysablecompat`（`src/main/java/top/ribs/goetysablecompat/GoetyClipRedirect.java`），5 个引用它的 mixin 文件加 import；mixin 包内只剩真正的 mixin 类 + plugin。重新 build。
+- 新 jar：**40,386 B / SHA-256 `F1FEDA3530F1004AF3F3768B39B7D910391896B03924407DDA1D3A26A268DA8B`**（前16 `F1FEDA3530F1004A`），client/server/dist 一致；README 同步。
+- 已启动验证（19:49 PID 17136 到主菜单/资源加载；无 FATAL/InvalidMixin/IllegalClassLoadError/NoSuchMethod）；尚未再进世界实测。
+- 同份 log 的 `ItemStack is missing item capability` 来自 Goety `CSwapFocusTwoPacket.swapFocus`（SoulUsingItemHandler.get）——Goety 自身的换聚晶包错误，与本 addon 无关，也不是这次崩溃的原因。
+
+
+### 12-23 20:04 Blink「穿透结构」修复：SummonPosition 把目标挖到主世界地面以下
+- 玩家反馈：修完崩溃后，瞬闪聚晶不再传送到千万格外，而是**直接不识别 Sable 结构 / 穿透结构**。
+- 根因：BlinkSpell.findTeleportLocation 已能返回投影后的世界坐标（船面），但 `enderTeleportEvent` 随后调用
+  `BlockFinder.SummonPosition(player, target)`：该方法在主世界 `level.getBlockState` 里从目标 y 向下找
+  `blocksMotion()` 的实心块。Sable 船的方块不在主层，主层一路是空气 → 一直挖到船下方的地面（或世界底），
+  然后 `player.teleportTo(groundY)` → 看起来像穿过船掉到下面。
+- 修复：新增 `mixin/BlockFinderSummonPositionMixin`（注册进 mixins.json），@Inject HEAD SummonPosition(Level, Entity,
+  double,double,double)：当 `SableRaycastCompat.isAboveSableStructure` 为 true（同一段从 y+1.5 到 y-4 的下行 clip：
+  主层-only clip vs Sable clip；Sable 命中在更高处/或主层 MISS）时直接返回 `BlockPos.containing(x,y,z)`，保留船面位置；
+  普通地面/无 Sable 回调原逻辑。命中时日志：`Goety x Sable Compat: SummonPosition kept on Sable structure at (...)`。
+- 文件：`src/main/java/top/ribs/goetysablecompat/SableRaycastCompat.java` 增 `isAboveSableStructure`；
+  `src/main/java/top/ribs/goetysablecompat/mixin/BlockFinderSummonPositionMixin.java` 新增；
+  `src/main/resources/goety_sable_compat.mixins.json` 增条目。
+- 构建：**42,577 B / SHA-256 `D741B772BAE08F06C6359E567E523894F9F16EBEEADC7E7DDC718284AA97773C`**（前16 `D741B772BAE08F06`）；已覆盖 client/server/dist + README。
+- 当前游戏 PID 17136 仍加载旧 F1FEDA35，需要完全重启才会用 D741B772；尚未在 Sable 船上再实测。若仍穿透，看 latest.log
+  有无 `SummonPosition kept on Sable structure`：若有则目标位置对但还有什么覆盖；若没有则 findTeleportLocation 没拿到船面（继续查）。
+
+
+### 12-23 20:12 召唤类聚晶「召唤到结构下方世界空间」修复（8A1DD719）
+- 玩家反馈：召唤类聚晶直接在物理结构下方的世界空间召唤，而不是玩家所在的 Sable 结构。
+- 根因：召唤法术先 `BlockFinder.SummonRadius` → 位置已在船面；随后统一调用 `MobUtil.moveDownToGround(servant)`。
+  该函数内部 `MobUtil.rayTrace(entity)`（private，从实体向 minBuildHeight 的 clip）被我们的 MobUtilRaycastMixin redirect 到 `GoetyClipRedirect.clip`（markNoProject，仅主层）→ 穿过船体命中主世界地面 → setPos 到地面 y+1.0625，即船下世界空间。
+  另外 SummonRadius 的随机候选只检查主层 noCollision（船上为空），可能选到船体边缘外的位置。
+- 修复：
+  1. `MobUtilRaycastMixin` 拆成两个 @Redirect：`rayTrace(Entity)` + `rayTraceToAir(Entity,int)` → `GoetyClipRedirect.clipWorld`（Sable 正常命中并投影回世界）；`canPositionBeSeen`/`hasVisualLineOfSight`/`hasLineOfSight` 仍走 `clip`（markNoProject 快路径）。`moveDownToGround` 现在命中船面并 setPos 到世界船面 y。
+  2. 新增 `BlockFinderSummonRadiusMixin`：HEAD of `SummonRadius(BlockPos,Entity,Level,int attempts,int radius)`；Sable 加载时用 `SableRaycastCompat.findSummonPosOnStructure` 只选“下方确实有 Sable 结构”的随机候选（保持 Goety 的 attempts/radius、noCollision、containsAnyLiquid、distToCenterSqr 限制；另 caster 原位置兜底），避免选到船外；找不到则 fall through 原逻辑。`SummonPositionMixin` 仍保留（Blink/Overgrowth 用）。
+- 构建：**44,506 B / SHA-256 `8A1DD7191CEA98249758210649B0527A079EF90A255EA7E83CDBD907FB75AB07`**（前16 `8A1DD7191CEA9824`）；已替换 client/server/dist + README。
+- 20:13 启动 PID 5104：debug 确认 MobUtilRaycastMixin、BlockFinderSummonPositionMixin、BlockFinderSummonRadiusMixin 的 @Inject 都应用；无 FATAL/InvalidMixin/IllegalClassLoadError；到资源加载。尚未在船上实测召唤（等玩家测）。
+
+
+### 12-23 20:29 仆从过远传送失效 + 地面生成法术（雷暴/撕咬等）落到船下修复（6765A9E4）
+- 玩家反馈：仆从过远传送在 Sable 结构上不生效；大多数在地面生成的法术同上（例：雷暴聚晶、撕咬聚晶）。
+- 根因：
+  1. `Summoned$FollowOwnerGoal.isTeleportFriendlyBlock` 用 `WalkNodeEvaluator.getPathTypeStatic`（仅主层）→ 船上主层是空气，永远非 WALKABLE → 仆从过远不传送。
+  2. `IOwned.teleportTowards` / `RaiderServant.teleportTowards` 用 vanilla `LivingEntity.randomTeleport`，内部按主层 getBlockState 向下找地 → 穿船到船下主世界地面。
+  3. `WandUtil.spawnFangs`（撕咬聚晶）、`createMasterFang`（Fang Line/Round）、`spawnSpikes` 自己的主层 `isFaceSturdy` 向下循环 → 船上找不到地面 → 不生成（撕咬聚晶无效）。
+  4. `MobUtil.moveDownToGround`（雷暴聚晶 trap、FlameStrike、IceBouquet、召唤等）已被改 clipWorld，但雷暴等随机偏移 ±16 的 x/z 大多在船体之外 → 仍命中主世界地面。
+- 修复（新增 4 个 mixin + helpers）：
+  * `SableRaycastCompat.sableSurfaceY(level,entity,x,z,maxY,minY)`：main-level-only clip 对比 Sable clip+project，返回 Sable 表面 Y（仅主世界地面时返回 null，回退原逻辑）。
+  * `isSableTeleportFriendlyBlock`：pos 主层空气、无碰撞、Sable 地面在脚下 1 格内 → true。
+  * `SummonedFollowOwnerTeleportMixin`：@Inject HEAD `isTeleportFriendlyBlock(BlockPos)Z`，Sable friendly → true（原逻辑保留）。
+  * `LivingEntityRandomTeleportMixin`：@Inject HEAD `LivingEntity.randomTeleport(DDDZ)Z`；仅 `(this instanceof IOwned)` 且 trueOwner 站在 Sable 结构上时，用 `findSableGroundNear(x, owner.y, z, radius 12)` 贴回 Sable 表面，检查 noCollision/liquid 后 teleportTo；否则原版。
+  * `WandUtilGroundMixin`：HEAD `spawnFangs(...IIIZI)V`、`createMasterFang(...IIIZI)V`、`spawnSpikes(...SpellStat;)V`；用 sableSurfaceY 找到船面后创建 Fangs / MasterFangs / Spike（replicate spike 的 enchant 逻辑）；否则原逻辑。
+  * `MobUtilMoveDownToGroundMixin`：HEAD `MobUtil.moveDownToGround(Entity)`；direct sableSurfaceY 或（owner on structure→radius 16，否则 4）用 `SableRaycastCompat.findSableGroundNear`（反射 getAllIntersecting + SubLevel.boundingBox+BoundingBox3d，把散落 x/z clamp 进结构包围盒再找表面）；成功则 setPos + broadcast + cancel；否则原逻辑。
+  * `SableRaycastCompat.findSableGroundNear` + `ensureStructureIndex`：反射 Sable companion `BoundingBox3d` 构造、`ActiveSableCompanion.getAllIntersecting(Level, BoundingBox3dc)`、`SubLevel.boundingBox()` 及 min/max；失败降级 null 并写一次性警告。
+  * `FMLCommonSetupEvent` warmup 增 `WandUtil`、`Summoned$FollowOwnerGoal`。
+- 构建：**54,272 B / SHA-256 `6765A9E44E61784236C397E13B5CD0C1DA7C8E226D52B3E1D2089F2843355C64`**（前16 `6765A9E44E617842`）；client/server/dist 已替换，README 同步。
+- 20:29 启动 PID 21176：debug 确认 LivingEntityRandomTeleportMixin、SummonedFollowOwnerTeleportMixin、WandUtilGroundMixin、MobUtilMoveDownToGroundMixin、BlockFinderSummonRadiusMixin 全混入；无 FATAL/InvalidMixin/IllegalClassLoadError；到资源加载/主菜单。尚未实机测。
+- 未覆盖：TeethSpell（牙之聚晶）自身主层向上循环未改；其它不走 moveDownToGround/SummonRadius 的自定义地面循环如果仍失效再按具体法术补。
+
+
+---
+
+### 2026-12-23 23:04 记录（未改代码）：枪声恐惧反馈可加“流汗”粒子
+- CurseForge 评论（附近 mob 被无伤击退）确认是 `GunEffectsHandler` 的枪声恐惧：未消音 20 格内 `Animal`/`fleeing_from_guns`/`fleeingEntities`(村民) 被 `knockback`（0.8/0.4/0.2），无伤害；消音不触发；冷却 250ms、25 个最近。
+- 主人建议：给被恐惧影响的 mob 加 **sweat 粒子** 增强反馈，现在看起来有点怪。**仅记录，未改代码**；详见 `docs/proposals.md` 第 6 节。
+- 边界：`shouldEntityFlee` 未排除 `isPlayersAlly`（仅仇恨路径排除），Goety/Iron's 动物类召唤物可能被主人枪声击退，候选后续修。
+
+
+---
+
+# 109. 光束武器爆头与命中反馈修复（2026-12-23 23:24）
+
+> 玩家：扩容/幽灵弹的事先不动；“目前的光束武器的爆头机制和命中反馈缺失了”。
+
+## 根因
+1. **爆头判定是死代码**：`BeamWeaponHandler.calculateBeamDamage` 用的是
+   `hitResult instanceof ExtendedEntityRayTraceResult && isHeadshot()`，但光束的实际命中类型是
+   `BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult`（内部类，无 headshot 字段）。
+   因此 `headShotDamageMultiplier` 永远不会被光束触发。
+2. **命中反馈只发了暴击**：`handleEntityDamage` 只在 `isBeamCritical(...)` 为真时发
+   `S2CMessageProjectileHitEntity`（type 2）；普通命中不发，所以没 hitmarker；爆头即使成立也没有
+   通知客户端，所以 headshot 音效/hitmarker 都没有。
+3. 顺带：暴击在 `calculateBeamDamage` 里滚一次 `getBeamCriticalDamage`，反馈又用 `isBeamCritical`
+   独立滚一次；两次结果可能不一致（伤害暴击但反馈普通，或相反）。
+
+## 修法
+- `BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult` 增加 `headshot` 字段/`isHeadshot()`/
+  `setHeadshot()`。
+- `BeamHandlerCommon` 新增 `createEntityHitResult(...)`，在两处实体命中创建时调用：
+  用 **和弹丸相同的一套爆头判定**：`BoundingBoxManager.getHeadshotBoxes(entity.getType())` 的 head box，
+  `move(bodyBox.getCenter().x, bodyBox.minY, bodyBox.getCenter().z)`；player 未蹲时 +0.0625 高度；
+  `headBox.clip(rayStart, rayEnd)`，miss 时按 `growBoundingBoxAmount` 水平 expand 再试；
+  `headDistance - bodyDistance < 0.5` 才算爆头；命中时返回 head 位置的新 `ExtendedEntityHitResult` + headshot=true。
+  受 `enableHeadShots` 与 `(shooter instanceof Player || mobGunHeadshots)` 门控。
+- `BeamWeaponHandler.handleEntityDamage`：
+  - `headshot = hitResult instanceof ExtendedEntityHitResult e && e.isHeadshot()`；
+  - `critical` 只滚一次（`isBeamCritical`），传给 `calculateBeamDamage(..., critical, headshot)`；
+    `calculateBeamDamage` 用这个布尔乘 crit，headshot 用 `headShotDamageMultiplier`；
+    删除死掉的 `getBeamCriticalDamage` 及 `ExtendedEntityRayTraceResult` import。
+  - `damaged` 后**每次都**发 `S2CMessageProjectileHitEntity`，`hitType = critical ? 2 : (headshot ? 1 : 0)`，
+    与 `ProjectileEntity` 的 type 约定一致。`ClientPlayHandler.handleProjectileHitEntity` 已有逻辑：
+    `playHitMarker(critical || headshot)` + `getHitSound(critical, headshot, player)`；因此普通命中也有
+    hitmarker，爆头有爆头音效+crit 样式 hitmarker，暴击/爆头伤害叠乘且与反馈一致。
+- 未改：AI 光束 `AIGunEvent.performBeamAttack` 是独立路径，仍无暴击/爆头判定（HANDOFF 89.2 已记录）；
+  `BeamMiningManager` 的玻璃穿透/物理/弹药逻辑不变；扩容/幽灵弹数值未动。
+- 未做 Sable 帧转换的 beam 爆头特判：弹丸 headshot 有 `PhysicsStructureHelper` 帧逻辑；光束沿用
+  `getBeamHitResult` 现有世界坐标 rayTrace，head box 按实体 `getBoundingBox()` 世界框计算。
+  若 Sable 结构上的光束爆头仍不触发，需单独把 frame 数学接进来。
+
+## 构建 / 部署
+- `scguns-1.2.3.jar`：**19,629,403 B**，SHA-256 `5556E35CE744D96093A14A2D88D5C263C2FE73C35A83EBE963CE765CD12108A3`
+  （前16 `5556E35CE744D960`）；`gradlew build --offline` BUILD SUCCESSFUL。
+- 已复制 client mods / E:\Server\mods / E:\mod\dist；旧 2748 备份在
+  `E:\mod\backups\beam-headshot-20261223\scguns-1.2.3-pre-beam-headshot.jar`。
+- 当前客户端 PID 10920 仍在运行旧 jar；**必须完全重启**才能加载新 jar。尚未实机打光束验证
+  （需看：普通命中出 hitmarker；爆头出 crit 样式 marker + 爆头音效且伤害 ×1.25；暴击与伤害一致）。
+
+
+---
+
+# 110. 枪声不随距离衰减（怪物/守卫/女仆/枪手）修复（2026-12-23 23:36）
+
+> 玩家：“枪声音效不会随着距离减小”。
+
+## 根因
+- 玩家自己/旁听玩家枪声走 `S2CMessageGunSound` → `ClientPlayHandler.handleMessageGunSound` → `GunShotSound`
+  （`Attenuation.NONE` + 手动按 `gunShotMaxDistance=100` 距离平方衰减），本来是有距离衰减的。
+- **怪物枪声**走 `entity/ai/MobGunFire.playFireSound`（`MobGunFire.fire` 被 GunAttackGoal / GuardGunAttackGoal /
+  女仆等调用）：原来 `float volume = mobGunfireVolume - 0.5F`（默认 8 → 7.5），再
+  `level.playSound(..., SoundEvent.createVariableRangeEvent(sound), SoundSource.HOSTILE, 7.5F, pitch)`。
+  - 原版 `SoundEngine`：`f1 = max(volume,1) * sound.getAttenuationDistance()`（默认 16）⇒ 衰减距离 **120 格**；
+    `channel.setVolume(volume * categoryVolume)`，7.5 的增益直到约 104 格都 >1.0。
+  - 所以近处/远处都又响又远，耳朵里就是“不会随距离减小”。这不是枪声 ogg 的问题，也不是玩家枪声 packet 的问题。
+- 原版 `mix` 里 `SoundSource.HOSTILE` 在 packet 里被 `ClientPlayHandler` 硬编码成 `PLAYERS`（以前只有玩家走 packet，没暴露）。
+
+## 修法
+- `MobGunFire.playFireSound`：不再 `level.playSound(variableRangeEvent, volume 7.5)`；
+  改为向 `gunShotMaxDistance` 范围内玩家发送 `S2CMessageGunSound`：
+  - volume = `clamp(mobGunfireVolume / 8.0F, 0, 1.25)`（默认 8 → 1.0；仍是响度倍率，不是衰减距离）；
+  - category = `SoundSource.HOSTILE`；shooterId = 怪物 id；muzzle=false，reload=false；
+  - radius = `GunModifierHelper.getModifiedFireSoundRadius(stack, Config.SERVER.gunShotMaxDistance)`（消音器/配件仍可缩范围）。
+- `ClientPlayHandler.handleMessageGunSound`：`SimpleSoundInstance` / `GunShotSound` 的 SoundSource 由硬编码
+  `SoundSource.PLAYERS` 改为 `message.getCategory()`；玩家枪仍 PLAYERS，怪物枪保持 HOSTILE（“敌对生物”音量滑块照旧生效）。
+- 这样怪物枪声和玩家枪声共用 `GunShotSound` 的距离衰减曲线（0 格 1.0、50 格 0.25、100 格 0，另乘客户端 gunSoundVolume）。
+- 未改：玩家自己的开火分支（`Attenuation.NONE` relative 自听，无需距离衰减）；`playerGunfireVolume` 仍未被使用（既有）；
+  TurretBlockEntity/EnemyTurretBlockEntity 仍用原版 0.7 音量的固定音效（16 格内线性衰减）；`AIGunEvent` 光束仍无声；
+  gun 音效 ogg 资源与 sounds.json 未动。
+
+## 构建 / 部署
+- `scguns-1.2.3.jar`：**19,630,156 B**，SHA-256 `BB6ACD44250058A142B6342522D988915181A8FEFC693773FC65D13BA8DB438E`
+  （前16 `BB6ACD44250058A1`）；`gradlew build --offline` BUILD SUCCESSFUL。
+- 已复制 client mods / E:\Server\mods / E:\mod\dist；上一版光束爆头 jar `5556E35C` 备份在
+  `E:\mod\backups\beam-headshot-20261223\scguns-1.2.3-beam-headshot-5556E35C.jar`。
+- 客户端还需完全重启；未实机试听（验证：站在不同距离听持枪怪物/守卫/女仆/枪手，近远音量应有明显差别）。
+
+
+---
+
+# 111. 创造模式搜索中文“枪”出现重复枪械物品：Jecharacters 已知 bug + 配置规避（2026-12-24 00:05）
+
+> 玩家反馈：在创造模式搜索“枪”的相关词条时，搜索页会出现多个重复的枪械物品。
+
+## 定位：不是 scguns 注册/创造标签重复
+- `ModCreativeModeTabs`：`SCORCHED_GUNS_TAB` 140 条全唯一（140 个 `ModItems` 常量，逐条 `addItemWithFullAmmo` 一次）；
+  `SCORCHED_ITEMS_TAB` 299 条全唯一；两页无交叉；`SCORCHED_BLOCKS_TAB` 只有方块。
+- 原版 `CreativeModeTabs.SEARCH` 用 `ItemStackLinkedSet.createTypeAndComponentsSet()` 跨页去重；`FullTextSearchTree`
+  的 contents 就是 search tab 的去重集合。`scguns:scorched_guns_tab` 里每把枪只有一份 full-ammo 栈。
+- 没有改 scguns 代码 / jar（当前仍是 BB6ACD44）；其他 mod/脚本也没有往创造标签添加 scguns 枪（扫了 scgextra/scgunsww1/goety compat/KubeJS）。
+
+## 根因：通用拼音搜索 (JustEnoughCharacters) 4.5.30 的 search-tree 替换
+- 已装：`mods\[通用拼音搜索] jecharacters-1.21.1-neoforge-4.5.30.jar`。
+- Jecharacters 的 coremod `targets.json` 的 `suffix` 目标钩了：
+  - `net.minecraft.client.searchtree.SearchTree:plainText(Ljava/util/List;Ljava/util/function/Function;)Lnet/minecraft/client/searchtree/SearchTree;`
+  - `dev.emi.emi.search.EmiSearch:bake()V`
+  - 它把原版 `SuffixArray` 换成 `FakeTree`/`FakeTree2` + PinIn `TreeSearcher`。
+- 原版 `SearchTree.plainText` 会把**同一物品的每一行 tooltip** 当作独立 key `add(item, line)`；中文“枪”会同时命中
+  一把枪的**名称 + 多条 tooltip/描述**，Jecharacters `FakeTree.put` 每行都 `objects.add(item)`，PinIn 返回每个
+  `put` 的下标，**没有去重** ⇒ 同一把枪在搜索结果中出现多份（英文词通常只命中一行，所以看不出问题）。
+  这与上游 issue #190 描述一致（中文搜索导致物品出现多次、可堆叠物品变多个独立物品）：
+  https://github.com/Towdium/JustEnoughCharacters/issues/190 （open）。
+  5.1.0 的 `FakeTree`/`PhonIn TreeSearcher` 仍是 `ArrayList` 逐次 add、`SearcherResults.collect` 不去重 → 仅升级 5.1.0 不是修复。
+- `latest.log` 23:48 还出现 EMI 搜索线程 NPE：`PinIn Accelerator.get ... data is null`（经 `FakeArray.search`），
+  说明该版本 Jecharacters 的 EMI search hook 在本环境也已损坏。
+
+## 规避（只改客户端配置，不删 mod、不重编 scguns）
+- 文件：`D:\MCJAVA\.minecraft\versions\1.21.1-NeoForge_21.1.265\config\jecharacters-extra.json`
+- 备份：同目录 `jecharacters-extra.json.bak-20261224-before-search-fix`
+- `removals` 加入 3 条 target（Jecharacters `ConfigurableTransformer.init` 会跳过这些 target，`JechClassTransformer` 便不再
+  转换对应方法）：
+  - `net.minecraft.client.searchtree.SearchTree:plainText(Ljava/util/List;Ljava/util/function/Function;)Lnet/minecraft/client/searchtree/SearchTree;`
+  - `net.minecraft.class_1129:plainText(Ljava/util/List;Ljava/util/function/Function;)Lnet/minecraft/class_1129;`（intermediary 对应项）
+  - `dev.emi.emi.search.EmiSearch:bake()V`
+- 效果：创造模式搜索与 EMI 搜索回到原版 `SuffixArray`，**中文精确词（如“枪”）和英文仍可搜，且原版按物品去重**；
+  代价：**创造模式 / EMI 的拼音搜索被关掉**（“qiang”/首字母不再匹配），其他 Jecharacters 钩子不动。
+- 需要**完全重启客户端**才生效；服务端没有装 Jecharacters。
+- 未实机验证；验证：重启后创造模式搜“枪”应每个物品只出现一次（不同枪各一次）；搜英文枪名正常。
+- 若不想要这个取舍：把 jecharacters jar 整个移除/改名也可彻底避开（失去所有拼音搜索）；或等上游修复 #190。
+
+
+---
+
+# 112. Goety x Sable Compat：箭矢命中朝向/卡顿 + 原版 TNT 爆炸卡死（2026-12-24 11:30）
+
+---
+
+## 详情
+
+新增两类 vanilla 侧修复（都只在 Sable 加载时生效；`GoetySableMixinPlugin` 仍要求 Goety+Sable 同时存在）：
+
+### 1. 箭矢/TNT 等投射物命中 Sable：世界坐标 + 世界朝向
+- 根因在 Sable 2.0.6 自身：`BlockGetterMixin.clip` 返回 sub-level plot-local 命中点（约 x/z=20,480,000）和 local 面朝向；
+  vanilla `AbstractArrow.tick` 直接 `level.clip`，随后 Sable 自己的 `AbstractArrowMixin` 把箭移到 plot 本地坐标、
+  用 local 位移算朝向；结构移动/箭卡住时出现方向不对 + 反复 tick 卡顿（上游 #1650 / #792 / #635；2.0.7 的 mixin 代码未变）。
+  旧版 compat 没处理 vanilla 箭；`LightProjectileMixin` 之前走 `markNoProject`，Goety 光箭反而穿过了 Sable。
+- 新 `VanillaProjectileRaycastMixin`：
+  - `AbstractArrow.tick` 的 `level.clip` 与 `ProjectileUtil.getHitResult` 的 `level.clip` 都改走
+    `GoetyClipRedirect.clipWorld`（Sable 真实命中 → 投影回世界）。
+  - `SableRaycastCompat.projectHit` 现在同时把命中面的 local normal 用 `getContaining(...)+logicalPose().transformNormal(Vec3)`
+    转成世界朝向（`Direction.getNearest`）；`BlockHitResult` 的 location/direction/blockPos 都是世界空间。
+  - 世界命中后，Sable `AbstractArrowMixin` 里的 `getContaining(level, blockHitResult.getLocation())` 返回 null，走它自己的
+    fallback：箭留在世界坐标，命中位置/朝向正确；不再有 plot 本地箭的卡顿循环。
+  - `ProjectileRaycastMixin$LightProjectileMixin` 从 `clip` 改为 `clipWorld`（Goety LightProjectile 也能命中结构并投影）。
+  - 覆盖：AbstractArrow 系（箭、药箭、光灵箭、三叉戟、Goety 的各类 Arrow 子类；`LightProjectile` 用自身 tick 的 hook）、
+    以及 ProjectileUtil 系（雪球/蛋/末影珍珠/药水/火球等）。
+- 代价：箭命中后留在世界位置，**不再跟随移动中的 Sable 结构**，也不再给结构施加 Sable 的箭矢冲量
+  （Sable 自带的 local-arrow 分支被跳过）；换取正确朝向且不再卡顿。
+
+### 2. 原版 TNT 爆炸绕过 Sable 的逐空气方块 sub-level 扫描
+- 根因在 Sable `mixin.explosion.ExplosionMixin`：注入 vanilla `Explosion.explode`，对爆炸范围内**每个空气方块**
+  调 `Sable.HELPER.getAllIntersecting(level, BoundingBox3d(blockpos))`、遍历 sub-level，并把
+  `blockpos/blockstate/fluidstate` 改成局部坐标状态；TNT 在结构旁爆炸时产生海量查询，还会摸到 plot 存储。
+  旧 compat 的 `ExplosionSeenPercentMixin` 只替换了 `getSeenPercent` 的 100 射线网格，没绕过 `explode` 循环；
+  `IllBombExplosionMixin` 也只覆盖了 Goety IllBomb。
+- 新 `SableTntExplosion` + `VanillaTntExplosionMixin`：重定向 `PrimedTnt.explode` 对 9 参 `Level.explode` 的调用。
+  当 Sable 加载且 `damageCalculator == null` 时，先用 `projectOutOfSubLevel` 把爆心投影到世界（即使 TNT 存储在 sub-level plot 中，也按船的世界位置爆炸）：
+  - 用 `TntExplosion extends Explosion`（复制 vanilla 1.21.1 `explode()` 全文并去掉 Sable 注入；默认 `ExplosionDamageCalculator`、`getDefaultDamageSource`，所以 TNT 仍会伤害点燃者/宠物）；
+  - BlockInteraction 按 vanilla `RULE_TNT_EXPLOSION_DROP_DECAY` 选 `DESTROY_WITH_DECAY`/`DESTROY`；
+  - `explode()` → `finalizeExplosion(false)`（服务端破坏/掉落）→ 给 64 格内玩家发原版 `ClientboundExplodePacket`
+    （用 TntExplosion 自己的 toBlow/hitPlayers/particle/sound getter，保留 TNT 大爆炸粒子、音效和击退）。
+  - 完全绕过 `Explosion.explode`，因此不会触发 Sable 的逐空气方块查询。TNT 在主世界仍正常破坏/伤害/击退/掉落。
+- 代价/边界：所有非 USED_PORTAL 的原版 TNT 都不再对 Sable 结构施加冲量或破坏结构方块：TNT 在船上也按船的世界位置爆炸（不破坏船体，但不会卡死）；仅带 `USED_PORTAL` damage calculator 的 TNT 保留 Sable 原路径。`MinecartTNT` 及其他爆炸源（苦力怕、床、水晶等）仍走 Sable 原 `ExplosionMixin`。
+
+### 构建 / 部署（2026-12-24 11:30）
+- `goety_sable_compat-1.0.0.jar`：**64,683 B**，SHA-256
+  `23D4172A350CA98DA5A69459C5F503994BC16466104684D6398B2D461BF89486`（前16 `23D4172A350CA98D`）。
+- 已复制 client mods / `E:\Server\mods` / `E:\mod\dist`；旧 6765A9E4 备份在
+  `E:\mod\backups\goety-sable-20261224\goety_sable_compat-1.0.0-pre-arrow-tnt-6765A9E4.jar`。
+- 未实机重启验证（mixin target 已对照 1.21.1 编译字节码核对）；需完全重启客户端+服务端（单人重启一次即可）。
+- 验证：① 朝 Sable 船不同角度射箭/三叉戟/雪球：命中位置与朝向正确，不出现拖影/轨迹循环/卡顿；移动船时箭留在世界。
+  ② 地面靠近 Sable 结构引爆 TNT：主世界正常破坏，不卡死/不加载远 plot 结构；TNT 在船上仍走原路径。
+
+
+---
+
+# 113. CACB（Create-Aeronautics: Compatibility + Bug fixes / fucksable 1.8.0）评估（2026-12-24 11:40）
+
+> 玩家发来 https://modrinth.com/mod/cacb 问是否能修；并且已把 `fuck-sable-1.8.0.jar` 放进客户端 mods（11:36）。
+
+## 是什么 / 现状
+- Modrinth `cacb`，mod id **`fucksable`**，标题 Create-Aeronautics: Compatibility + Bug fixes，MIT，Sable 必选，客户端 optional / 服务端 required，最新 release **1.8.0（2026-11-02）**，203,063 B，SHA-256
+  `7104AD0D3823B02EA047C7043103987476DCBE3230CE323BF2C68D11781BC13D`。1.8.0 changelog 明确适配 **Sable 2.0.6**（本包正是 2.0.6）。
+- 玩家已放客户端 `mods\fuck-sable-1.8.0.jar`；它不在 `E:\Server\mods`。我已把同一个 jar 复制到 `E:\Server\mods` 与 `E:\mod\dist`（server required）。当前客户端 PID 20632 是 11:33 启动的，早于 11:36 安装，所以**还没加载 CACB**，需重启。
+- 当前客户端 11:33 启动的日志里没有 goety_sable_compat 23D4172A 的 mixin 错误（新箭头/TNT mixin 已过启动期）。
+
+## 它不能替代我们刚做的箭头/TNT修复
+- 检查了 `fucksable-1.8.0.jar` 的 `fucksable.mixins.json` 与 66 个 class：**没有** `AbstractArrow`、`ProjectileUtil`、`PrimedTnt`、`Explosion` 的 mixin；没有箭头/投射物方向修复，也没有绕过 Sable `ExplosionMixin` 的逐空气方块 `getAllIntersecting` 循环。因此：
+  - 箭矢方向/卡顿 → 仍靠 `goety_sable_compat` 23D4172A 的 `VanillaProjectileRaycastMixin` + 世界坐标/朝向投影；
+  - 原版 TNT 逐方块扫描卡死 → 仍靠 23D4172A 的 `VanillaTntExplosionMixin` + `SableTntExplosion`。
+- 唯一相关的是 **`clip-ray-length-guard`**（默认开）：HEAD 注入 `BlockGetter.clip`，长度 >1024 格的射线直接返回 miss，防的是“Sable 只投影了 sub-level 内的一端 → 射线长到几百万格，在 BlockGetter.traverseBlocks 卡死”。它是对其他 mod 长射线的兜底，不是方向修复；与我们 `clipWorld`（世界→世界短射线）不冲突。
+- 两者 mixin 目标不重叠：CACB 的 43 个 common + 3 client mixin 不碰 Explosion / SpellExplosion / IllBomb / Goety 类 / PrimedTnt / ProjectileUtil / AbstractArrow；CACB 注入 `BlockGetter.clip` 但 goety-sable-compat 不 mixin BlockGetter。CACB 配置 `priority: 1500`（Sable BlockGetterMixin 1100）按作者设计应与 Sable 2.0.6 共存。
+
+## 它确实值得装：主要修复项（默认开启的）
+- `async-save`（子结构保存改异步 IO，避免存档卡服务器）、`panic-guard`（Rust 原生 panic 前保护，防 JVM 被杀）、`write-flush`（写头前刷盘防存档损坏）、`corrupted-cleanup`（清理损坏 holding chunk 指针）、`plot-holder-guard`（plot chunk holder 不存在时跳过 block update 防崩）、`sublevel-entity-guard`（异常 AABB 导致 SubLevelInclusiveLevelEntityGetter 无限循环卡服）、`clip-ray-length-guard`（>1024 格射线直接 miss）、`block-destroy-coordinate-guard`（整数极限坐标的 setBlock/destroyBlock 导致大量区块加载/卡死）、`entity-lookup-remove-guard`、`player-position-guard`、`light-engine-bounds-guard`、`physics-ticket-guard`、`sublevel-load-log-spam-fix`、`udp-invalid-packet-guard`、`frogport-extract-limit`、`copycats-lift-compat`（包内有 Copycats）、`carryon-compat`（包内有 Carry On）等。可减轻其他 Sable 卡死/崩溃/存档损坏问题。
+- 可选联动：Carry On、Copycats 已装会启用；Aeronautics/Simulated（包内是 create-aeronautics-bundled 的 createpropulsion/Simulated 2.1）按 CACB 的 requiredMods 自动判断（日志里没看到 `simulated` 这个 modid，若 id 不匹配其 Simulated 专属修复可能自动 disabled；以 `/fucksable` 列表为准）；scalablelux/vista/effortless/CTT 本包没装，相关修复自动跳过。
+
+## 注意事项 / 代价
+- **`sublevel-volume-limit` 默认开**：`SubLevelAssemblyHelper.assembleBlocks` HEAD 数方块，超过 **8192 格（约 16×16×32）** 就返回 null，拒绝组装（只影响新组装，不是装载）。如果大飞船组装失败，执行 `/fucksable sublevel-volume-limit off` 或改 `config/fucksable/config.json`。
+- `world-height-override` 默认关（实验性，别开）；`aeronautics-slime-bearfix` 默认关（依赖 bug 的玩法）。
+- CACB 1.8.0 适配 Sable 2.0.6；**不要把 Sable 升 2.0.7**（2.0.7 也没修箭头/爆炸，而且 CACB 适配目标会变）。
+- 客户端当前未重启，`config/fucksable/config.json` 还没生成；重启后用 `/fucksable` 查看各项实际启用状态（缺 mod 的自动 disabled）。
+
+
+---
+
+# 114. 撤销箭矢/投射物世界坐标更改（保留原版 TNT 修复）（2026-12-24 11:42）
+
+> 玩家：“撤销更改，现在箭矢会浮空在世界里”。
+
+- 23D4172A 把 `AbstractArrow.tick` / `ProjectileUtil.getHitResult` 的 `level.clip` 改成 `clipWorld`，并把 `projectHit` 的方向投影到世界。效果是命中点/朝向正确，但箭**留在世界位置**（不跟随结构、不落地），玩家实测浮空，不可接受。
+- 已撤销箭矢/投射物相关更改：
+  - 删除 `mixin/VanillaProjectileRaycastMixin.java`，`goety_sable_compat.mixins.json` 移除两条嵌套 mixin；
+  - `ProjectileRaycastMixin$LightProjectileMixin` 从 `clipWorld` 改回 `GoetyClipRedirect.clip`（markNoProject 主层 clip）；
+  - `SableRaycastCompat.projectHit` 移除命中面方向投影（`getContaining`/`logicalPose`/`directionAvailable` 字段及 `projectDirection`），恢复原 `new BlockHitResult(vec, hit.getDirection(), ...)`；
+  - 保留 `SableRaycastCompat.projectPosition(Level, Vec3)` 供 TNT 投影爆心。
+- **保留** `VanillaTntExplosionMixin` + `SableTntExplosion`（原版 TNT 绕过 Sable `ExplosionMixin`；此前无负面反馈）；**保留** CACB `fuck-sable-1.8.0.jar`（client/server/dist）。
+- 结果：箭矢恢复 Sable 原行为（重新贴合结构，不浮空；Sable #1650/#792 的方向/卡顿可能复现）。要同时修复需另做“保留 Sable local-arrow 贴合、正确转换朝向/速度”的方案，不能用世界命中。
+- 最终 jar：`goety_sable_compat-1.0.0.jar` **61,651 B**，SHA-256
+  `083BC4208E1443665B6C5922967CD76D0FB7AC971B54B7A8FA3C069542E01716`（前16 `083BC4208E144366`）；
+  已换 client / server / dist；上一版 23D4172A 备份 `E:\mod\backups\goety-sable-20261224\goety_sable_compat-1.0.0-arrow-tnt-23D4172A.jar`。当前无 Minecraft 进程；下次启动生效，未实机验证（应不再浮空）。
+
+
+---
+
+# 115. goety_sable_compat 回滚到 6765A9E4（撤销 TNT 与箭矢全部更改）（2026-12-24 11:45）
+
+---
+
+## 详情
+
+玩家：“TNT修复也撤销，我怀疑是服务端的特有bug”。
+
+- 已把 `goety_sable_compat` **完全回滚到 2026-12-23 20:29 的 6765A9E4 版本**（`goety_sable_compat-1.0.0.jar` 54,272 B，SHA-256
+  `6765A9E44E61784236C397E13B5CD0C1DA7C8E226D52B3E1D2089F2843355C64`，前16 `6765A9E44E617842`）：
+  - 删除 `VanillaTntExplosionMixin`、`SableTntExplosion`、`VanillaProjectileRaycastMixin`；
+  - `goety_sable_compat.mixins.json` 移除 `VanillaTntExplosionMixin` 与两条 projectile mixin；
+  - `ProjectileRaycastMixin$LightProjectileMixin` 恢复 `clip`；`SableRaycastCompat` 移除 `projectPosition` 及之前的 `projectDirection`/`getContaining`/`logicalPose` 字段；
+  - 源码 48 个 class 内容与 6765A9E4 备份逐项一致（只有 mixins.json 缩进不同）；直接部署 6765A9E4 原 jar。
+- **保留**：CACB `fuck-sable-1.8.0.jar`（client / `E:\Server\mods` / `E:\mod\dist`），因为它不是这次回滚对象；它服务端 required，并可能对“服务端特有”的 Sable 卡死/实体查询等问题有帮助。若要连 CACB 也移除，请告知。
+- 当前无运行中的 Minecraft。下次启动加载 6765A9E4（无箭头/TNT 自定义钩子）+ CACB（若保留）。
+- 现在箭矢与 TNT 都恢复 `goety_sable_compat` 旧行为：箭矢贴合 Sable 结构（Sable 原生方向/卡顿可能复现）；TNT 走 Sable 原生 `ExplosionMixin`。
+- 备份：083BC420 在 `goety_sable_compat-1.0.0-arrow-only-reverted-083BC420.jar`，23D4172A 在 `goety_sable_compat-1.0.0-arrow-tnt-23D4172A.jar`，都在 `E:\mod\backups\goety-sable-20261224\`。
+- 若“服务端特有 TNT 卡死”仍复现：先确认 `E:\Server\mods\fuck-sable-1.8.0.jar` 已生效（`/fucksable`；`clip-ray-length-guard` 等），再抓服务端 `latest.log`/spark（卡死前后）；需要看是否 dedicated server 上某个 mod 触发的 `getAllIntersecting`/长射线，而不是 integrated server 走同一路径。未实机验证。
+
+
+---
+
+# 116. Ambush 敌人载具清理残留 / Xaero 小地图“残留物理结构”（2026-12-24 14:00）
+
+> 玩家：“我怀疑 ambush 的敌人载具超时清理机制不太正常，疑似有残留，xaero 小地图上能看到残留的物理结构但无法 tp 出来”。
+
+## 关键发现：服务端 Ambush 1.1.10，客户端 1.2.0
+- 客户端 `mods/ambush-1.2.0.jar`：4,050,548 B，SHA-256 `0E076D1A6087133CDD060F2C855E9766F951B11BF01EAAE83EC320DB667480D7`。
+- **`E:\Server\mods` 还是 `ambush-1.1.10.jar`**（3,838,024 B，`A391A2D447E58230...`）——服务端清理逻辑是旧版，客户端版本高没用。
+- Ambush 1.2.0（2026-12-22）changelog 明确：
+  - **Fixed `/ambush clear` leaving AMBUSH ships behind in unloaded chunks.**
+  - **Fixed errors associated with removing stored ships.**
+  - Improved compatibility with Sable 2.0.7（我们仍是 2.0.6，兼容）。
+- 反编译对比确认 1.2.0 新增 `StoredShipSweep` + `sweepOrphanedSubLevels`：
+  - 周期性孤儿扫描已加载的 AMBUSH-stamped sublevel：`ambush_action_id` 存在但 journal 里无记录 → `removeFragmentSubLevel` 移除（captured 船受保护：`encounterOwner` 遇 `ambush_captured` 返回 null）；
+  - `drainRequestedOrphanSweep`（在 `/ambush clear` 清完记录后）用 grace=0 调 `StoredShipSweep`，扫描 Sable 磁盘/holding 存储里带 `ambush_action_id` 但 journal 没记录的已存储子结构，恢复进容器后清掉。1.1.10 没有这套 stored 清理，所以 `/ambush clear` 会留下**未加载区块里的船**。
+- 已把 `E:\Server\mods\ambush-1.1.10.jar` 备份到 `E:\mod\backups\ambush-20261224\ambush-1.1.10.jar`，并替换成客户端同款 **1.2.0**（`E:\Server\mods\ambush-1.2.0.jar`，另放 `E:\mod\dist\ambush-1.2.0.jar`）。服务端需重启，现有 1.1.10 留下的 stored 残留需在 1.2.0 下跑一次 **`/ambush clear`** 触发 orphan/stored sweep（该命令清所有活动遭遇，OP 执行；captured 船不参加 orphan sweep）。
+- 依赖核对：server 有 create 6.0.10、createbigcannons 5.11.7、create-aeronautics-bundled 1.3.3（aeronautics/simulated 1.3.x）、sable 2.0.6；无 Manned Cannons（1.2.0 要求的 Manned Cannons 2.0.2 不适用）；无 goety_ambush_compat 在服务器（仅 dist，不影响）。
+
+## 为什么小地图能看到但 TP 不到
+- 客户端 `SableXaeroMaps` 对 **out of tracking range / parked** 的 Sable sublevel 会保留最后一张图并继续画成 **frozen**（日志：`left tracking while parked; holding its map image at ...`、`[worldmap] sub-level ... drawn frozen (out of tracking range)`；很多条）。这只是地图缓存/冻结图，不代表该坐标真有可交互方块；sublevel 被真正移除时它会记录 `no longer in the level; dropping its map image`（13:55-13:56 日志确实有）。
+- 所以：小地图上的残影**可能**是 1.1.10 清理留下的已存储/停泊 sublevel（真残留，但未加载，所以 /tp 到图上位置看不到），也可能只是 SableXaeroMaps 的 frozen 缓存。以服务端日志/`/ambush` 为准；更新服务端 + `/ambush clear` 后，重新进世界/重启客户端应让被移除的去重。
+
+## 仍疑似存在的 Ambush 上游问题（未改代码；提醒）
+- 反编译 1.2.0 的 `UnattendedShipPolicy` 与 1.1.10 基本一样：`ready()` 用 `ConvoyRuntime.hullBounds(level, entry)`；船体不在加载容器（parked/unloaded）时 `ownedSubLevel` 返回 null → `hullBounds=null` → `nearby(null,...)` 直接返回 true → `unattendedSince=-1`，而且 `SableShipRuntimeAdapter` 的 missing-body 分支在 `UnattendedShipPolicy.ready` 之前就 return；意味着**卸载/停泊状态下的船不会走 unattended 超时 / cleanupAt 超时**。这能解释“超时清理不正常/残留在远处”；1.2.0 主要靠 orphan sweep（已加载）+ `/ambush clear`（stored）补，不是 unattended 自身修好。是否上报 Ambush 作者可选。
+- 当前没有对 Ambush 写 mixin/改代码；只升级了服务端 jar。
+
+## 验证建议
+1. 上传/保留 `ambush-1.2.0.jar` 到真正运行的服务端，重启；客户端已是 1.2.0。
+2. 进服后先 `/ambush clear`（1.2.0），观察服务端日志是否出现 orphan/stored removal 相关告警/调试（`Removed orphaned AMBUSH sub-level` 需 debug 开）/以客户端地图上 frozen 结构是否消失为准；可能需要重新登录刷新 SableXaeroMaps。
+3. 若仍有残留且小地图还显示，抓服务端日志（Ambush 的 `Removed orphaned...`、`orphan ship scan`、`ship cleanup`、`sub-level ...`）与 `/ambush admin inspect`；如只是 Xaero 缓存，重启客户端/重新连接后应清。
+- 未实机验证（远端/第三方服不在本地运行；`E:\Server` 改完未启动）。
+
+
+---
+
+# 117. Spark 服务端 profile 分析（2026-12-24 14:00:52，86.3s / 1251 ticks / ~14.6 TPS）（2026-12-24 14:15）
+
+- 文件：`C:\Users\len\Downloads\profile-2026-12-24_14.00.52.sparkprofile`（6,481,949 B，SHA-256 `40BF7820A508CB886AAE163AF740704684D19819CB823676AD490883B8EF2F30`）；存档 `E:\mod\spark-reports\`；报告 `spark-report-2026-12-24_14.00.52.md`；本地分析 `SparkAnalyze4.java`/`SparkAnalyze5.java`、`analyze4-1400.txt`/`analyze5-1400.txt`。
+- 平台 SERVER NeoForge 21.1.262；elapsed 86.307s，ticks 1251，busy 85,528ms (99%)，均 68.37ms/tick ≈ **14.6 TPS**；两窗口 59,996+25,532ms。采集在 13:54:48 `/ambush clear` 之后。
+- **Ambush 不是这份 profile 的卡顿源**：top-level 归因 684ms (0.8%)；聊天栏 13:54:48 的 `Checking loaded and stored ships` 只存在于 Ambush 1.2.0 → 线上服务器已是 1.2.0（本地 E:\Server 旧 1.1.10 只是旧副本，上一轮已备份并升 1.2.0）。
+- **CACB 1.8.0 已在线**：`dev.fucksable` guard 80ms incl/12ms self、safeTicketUpdate 40ms、FixRegistry 52ms；13:45-46 拦截超大 AABB 1.36E7，14:06:31 拦截 1264 格长射线；开销小，别关。
+- **最大可操作热点：Goety Prisoner 挖矿视线扫描 8,056ms (9.4%)**：`Prisoner.tick` → `BlockFinder.canSeeBlock` 6,896 → `GoetyClipRedirect.clip` 6,696 → `BlockGetter.clip` 5,968 → `originalClip`/`traverseBlocks` 5,856/5,844 → Sable originalClip lambda 5,136。`prisonerMiningSeeBlocks=true, range=4` → 512 块 × 6 方向 = 3,072 短射线/轮/囚徒；canSeeBlock 限 128 格 → CACB >1024 guard 不介入。**建议服务端 config/goety/goety-mobs.toml 设 `prisonerMiningSeeBlocks=false`（或 range 4→2 / 关 prisonerMining），重启；预计省 6.5–8s/86s ≈ +1.5–2 TPS。** compat 的 markNoProject 412ms/projectHit 316ms/resolve 372ms 是小头；大头是 6s vanilla traverse。
+- **第二热点 AnvilCraft**：`FallingSpectralBlockEntity.tick` 3,964ms → EventBus onLand 3,756 → `AnvilEventListener.handleNeoAnvilRecipe` 3,744 → `FishTankRecipes.trigger` 3,052 → `ItemBatchPlan.separate` 2,468；像大量光谱下落方块 + 鱼缸配方。停/减相关装置，或报 AnvilCraft。
+- **Villager**：5,516ms tick / customServerAiStep 3,968；Brain startEachNonRunningBehavior 4,116 / tryStart 2,392；POI/hash 查询；减少村民/工作站。`Mob.serverAiStep` 12,508ms，GoalSelector.tick 6,512ms（NearestAttackableTarget 1,372、AvoidEntity 816、Mowzie 780、Goety SummonTarget 356…）。
+- **Chunk**：tickChunks 10,120ms：NaturalSpawner.spawnForChunk 4,568、ServerLevel.tickChunk 1,836、Sable anyPlayerCloseEnoughForSpawning 1,528 self（总 1,556）、createState 704；可降 simulation-distance 10→6–8。**Block entities** 7,956ms：SmartBlockEntityTicker 1,908、getBlockState 932、AnvilCraft MagneticChute 504/Chute 408/SimpleChute 328/Heliostats 300、Goety OminousPyre 388/WindBlower 188、Hopper 152 等。
+- **Sable** top-level 23.44s (27.4%) 含 Goety originalClip 5.14s；其余 ~18.3s：tickPlotContainer 2.94s、anyPlayer 1.53s、collideRedirect 多节点 4–5s、SubLevelInclusiveLevelEntityGetter、trackSubLevelEntities 0.33等。没看到爆炸/getAllIntersecting/TNT/箭矢热点；GoetyClipRedirect 的 6.7s 全是 Prisoner 短射线。
+- 完整报告见 `E:\mod\spark-reports\spark-report-2026-12-24_14.00.52.md`。
+
+
+---
+
+# 118. Goety 随从堆多了卡顿：优化方案 + AnvilCraft 取舍（2026-12-24 14:40）
+
+> 玩家：“其实我是不想安装铁砧工艺的，因为它的性能表现确实比较差，但服务器玩家想要” / “我发现 goety 的随从堆多了会非常卡顿，有没有什么优化方案 继续”。
+
+## 交付
+- `E:\mod\dist\goety-performance-tuning.md`：基于 14:00 profile 的 Goety 配置优化表 + AnvilCraft 取舍建议。
+- `E:\mod\dist\goety-performance-patch.py`：改服务端 config/goety 的脚本（备份 *.bak-goetyperf；已在 client 配置副本上测试，36 个键，无实际改线上配置）。
+- 没动真实 client/server 配置；由服主在服务端 config 目录执行/手改后重启。
+
+## Goety 结论（profile: goety top-level 16.87s/86.3s = 19.7%）
+- **Prisoner 8.06s**（最大单点）：`prisonerMiningSeeBlocks=true, prisonerMiningRange=4` → `(2*4)^3=512` 块 × 6 方向 = 3072 条短射线/轮/囚徒；`BlockFinder.canSeeBlock` 6.90s → `GoetyClipRedirect.clip` 6.70s → `BlockGetter.traverseBlocks` 5.84s。改服务端 goety-mobs.toml：`prisonerMiningSeeBlocks=false`（推荐）/`prisonerMiningRange=2` / `prisonerMining=false`；预计 -6.5~8s/86s。
+- **随从区块加载**：goety-mobs.toml 默认 6 个 true：`stayingServantChunkLoad`, `guardingServantChunkLoad`, `followingServantChunkLoad`, `blackBeastChunkLoad`, `illagerServantChunkLoadMark`, `illagerServantChunkLoadRaid` → 全 false（保留 `servantTeleport=true`）；减少常驻区块/区块 tick。
+- **Goety 只有 per-type 上限，没有全局总数上限**；默认 zombie/skeleton 32、phantom/vanguard/blackguard/blaze/breeze 16、watchling/blastling/snareling/carrion/flameConstruct/spider 32… 全类型理论总和很大；goety-spells.toml 的推荐 caps 表见 tuning.md（zombie/skeleton 6；16 类→3/2；32 类→4；8 类→2；boundIllager 3；同时可选调大 summonDown）。降低 caps 不会自动移除已有超额仆从；重启生效。Neollager 来自 OminousDecree，不在 caps 表，需单独看生成量。
+- 1.21.1 没有现成 Goety 优化 mod：Goety Optimization 仅 Forge 1.20.1（mcmod 33096）；Bons and Furious 1.21.1 端口没有 Goety servant 修复（其 Goety 控制只在 1.20.1 Forge）。
+- 若配置后仍不够：建议我做小型服务端 addon（全局 owner 上限 24–32 + 对超额/非战斗随从隔 tick 跳过 GoalSelector 的 AI 节流 + `/goetyperf cull`）；需要 Goety mixin 与实测，先做零代码层。
+
+## AnvilCraft 取舍
+- profile 中 anvilcraft 顶层 12.77s（14.9%），但可拆：`FallingSpectralBlockEntity.tick` 3.96s → onLand → `AnvilEventListener.handleNeoAnvilRecipe` 3.74s → `FishTankRecipes.trigger` 3.05s → `ItemBatchPlan.separate` 2.47s（Giant Anvil Shock/动态建筑光谱方块落地 + 鱼缸配方）；另有 AnvilCraft 磁性溜槽/溜槽/SimpleChute/Heliostats 合计约 1.5s、与村民/其他共享负载。不是整个 AnvilCraft 都不可用。
+- 建议：不二选一。先拿 Goety 6–8s；让玩家减少/限制 Fish Tank、Giant Anvil 光谱阵列、大量溜槽；再抓新 profile。AnvilCraft 全卸乐观只省 ~10–13s/86s（且玩家不满）。如仍太重，可后续写只针对 FishTankRecipes/FallingSpectralBlockEntity 的节流 mixin（需实测），或和玩家协商限制特定机器。
+- 修改后需新 profile 验证（尤其 Goety caps/chunk load 的效果）。
+
+
+### 2026-12-24 14:50：Goety 随从 AI 机制补充分析（回应“原作者 AI 机制本身卡”）
+- profile：Goety frame self 1.31s (1.53%)，但 Prisoner.tick 8.06s（canSeeBlock 6.90s，range 4 = 每囚徒 512 块×6 方向=3072 短射线/轮）；Goety self 小但驱动大量 vanilla AI：Mob.serverAiStep 12.51s、GoalSelector.tick 6.51s（canUse 5.29s：NearestAttackableTarget 1.37、AvoidEntity 0.82、Mowzie 0.78、Goety SummonTarget 0.36）、travel 11.01s、Brain 4.87s（villager 3.97）。
+- Goety 给 illager 随从挂了很多 goal：AbstractIllagerServant 的 food/chest/throw/breed/attack-target 等；Prisoner +10 余个（PutLootChest/GetPickChest/TakeFoodChest/Mining/Follow/ReturnGuard/Wander/LookAt）；Neollager 又加 Loom/Avoid/Wander/LookAt。GoalSelector 每 tick 对全部未运行 goal 调 canUse（可能查实体/owner/箱子/视线）→ N 仆从 × 目标数 × 查询。
+- 结论：Prisoner 算法 bug + 每随从完整多层 goal/Brain/寻路/碰撞 + 数量放大；Sable entity getter/collision 再放大。配置层先砍数量/扫描；可做 server-side addon：全局 owner cap + 仅对超额随从节流 GoalSelector.canUse（保留 running goal/nav/teleport）+ /goetyperf cull，尚未实现，等新 profile 后再决定。
+- tuning.md 已追加第 7 节。
+
+
+---
+
+# 120. Prisoner 找不到矿石 → 每 tick 重扫的根因与 1.0.1 修复（2026-12-24 15:10）
+
+> 玩家：“具体问题是囚犯一直找不到矿石，然后重复扫描行为，导致循环卡顿”。
+
+## 根因（已从 Goety 3.2.4 源码/字节码确认）
+`Prisoner.tick`（`E:\mod\upstream\goety-analysis\ally\...\Prisoner.java`）：
+- 635 行：`if (this.blockPosList.isEmpty() || this.updateList > 0)` → 执行 `(2*range)^3` 三重扫描，每块最多 6 个方向 `BlockFinder.canSeeBlock`。
+- 找完一块也没有时，722 行只做 `this.noBlockTick = 100; this.mineTimes = 0;`；**第 635 行条件从不检查 noBlockTick**（它只在 PrisonerPutLootChestGoal 的 canUse 里被读，609-611 只是递减）。
+- 结果：`blockPosList` 始终空 → **每一 tick 都重新扫描整片 512 块 × 6 方向 = 每囚徒每 tick 最多 3,072 条短射线**；`noBlockTick=100` 形同虚设。
+- 另外挖完一次设置 `updateList=5`，之后 5 个 tick 条件都 true → 连续重扫 5 次；`handleGameEvent` 设 updateList=5 也一样。
+- 这解释了 14:00 profile 里的 `Prisoner.tick` 8.056 s → `BlockFinder.canSeeBlock` 6.896 s → `GoetyClipRedirect.clip` 6.696 s → traverseBlocks 5.844 s。
+- **confirm**：`javap -c` 显示 `tick()` 第一个 `List.isEmpty`（ordinal 0）在字节码 525，紧接着 `getfield updateList` 判断，就是 635 行条件；之前的 `blockPosList.isEmpty` 无其他调用。
+
+## 已实现并部署：goety_sable_compat 1.0.1（PrisonerScanMixin）
+- 源码新增 `src/main/java/top/ribs/goetysablecompat/mixin/PrisonerScanMixin.java`；注册到 `goety_sable_compat.mixins.json` 首位。
+- 逻辑：`@Redirect` `Prisoner.tick` 的第一个 `List.isEmpty()`：
+  - 如果 `noBlockTick > 0` 或距上次扫描 < `40 ticks`（2 秒）：清 `updateList=0` 并返回 false → 跳过扫描；
+  - 否则记录本次扫描 tick，按原逻辑返回 empty → 扫描。
+  - 效果：无矿时由每 tick 重扫 → 至少间隔 **100 ticks（5 s，沿用原 noBlockTick）**；任何两次完整扫描之间至少 40 ticks；不再有 updateList=5 的五连扫。保留挖矿/视线检查行为（不再需要为性能关 `prisonerMiningSeeBlocks`）。
+- 版本：`mod_version 1.0.0 → 1.0.1`；jar **`goety_sable_compat-1.0.1.jar` 55,455 B，SHA-256 `17D7578657575F2A04E60B34381CB575EF21AAC7E934D2502D277068F6501966`**（比 6765 多 1183 B，仅新增此 mixin；其余 mixin 不变）。
+- 已部署：`E:\mod\goety-sable-compat\build\libs\goety_sable_compat-1.0.1.jar`、`E:\mod\dist\goety_sable_compat-1.0.1.jar`、客户端 mods（移除 1.0.0 后放 1.0.1）、`E:\Server\mods`（移除 1.0.0 后放 1.0.1）。旧 1.0.0 备份：`E:\mod\backups\goety-sable-20261224\goety_sable_compat-1.0.0-pre-prisonerfix-6765A9E4.jar`（54,272 B / 6765A9E4）；dist 仍保留 1.0.0。
+- **未实测运行**：只完成 Gradle 编译 + 构建 + 字节码/注解检查（`BUILD SUCCESSFUL`；jar 内有 PrisonerScanMixin.class 和 1.0.1 mods.toml）；未在真正服务器启动验证；需要服务端/客户端重启（或上传到线上服）后看 `latest.log` 无 mixin 错误；若 mixin 报错，回滚 1.0.0 并改用配置兜底：`prisonerMiningSeeBlocks=false`（或 `prisonerMining=false`）。
+- **线上服务器是远程的**：本地/ E:\Server 部署不会自动同步；需要把 `goety_sable_compat-1.0.1.jar` 上传到真正的服务端 mods，并建议客户端也同步到 1.0.1（旧 1.0.0 与新服务端版本最好一致）。
+- 备注：当前 client PID 仍在运行未重启；替换磁盘 jar 后下次重启生效。
+
+## 后续验证
+1. 服务端重启后，找无矿的 Prisoner 观察：不再每 tick 6.9 s；`noBlockTick` 100 生效（5 s 一扫）；挖完不再五连扫。
+2. 再抓 Spark profile 看 Goety 是否降到 ~1–2 s 级别；如果仍高，再做 caps/chunk-load 配置层（见 tuning.md）或全局 cap + AI 节流 addon。
+3. 如果不装 1.0.1：`prisonerMining=false` 可完全消掉 8.06 s；`prisonerMiningSeeBlocks=false` 只能去掉射线（仍每 tick 512 次 getBlockState），不能修根因。
+
+
+---
+
+# 121. 炮塔敌对模块锁定玩家 Goety 随从 — 已修（2026-12-24 16:00）
+
+> 玩家：“scgun移植版的炮塔索敌行为貌似一些问题，敌对模块会锁定玩家的goety随从”。
+
+## 原因（不是移植引入，上游 0.5.5 也如此）
+- `TurretBlockEntity.findTarget` 的目标 predicate 只有 `!this.isOwner(entity)`（`isOwner` = UUID 等于炮台主人）以及 hostile module 的 `entity.getType().getCategory() == MobCategory.MONSTER || TURRET_ENEMY_WHITELIST`。
+- Goety 的 `Owned`（Summoned / RaiderServant / Prisoner / AbstractIllagerServant 等）虽然实现 `OwnableEntity`，但实体类型仍是 `MobCategory.MONSTER`。因此炮台主人之外的自己随从，以及同队随从，都会被 `HostileTurretTargetingBlock`（或 Universal 模块）当成敌对怪物锁定。
+- 上游 0.5.5 的 `TurretBlockEntity` predicate 也是同样逻辑，所以这是继承的上游缺陷，不是移植版新增；但在移植版修复即可，无需 Goety 依赖（用 vanilla `OwnableEntity`）。
+- `ShockCoilBlockEntity` 的 HOSTILE 模式此前是 `entity instanceof Monster`，同样会电玩家随从（没有 owner 字段）。
+
+## 已修改（scguns-1.2.3，不升 port_version）
+1. `TurretBlockEntity`（auto/basic/shotgun/sniper 全继承）：
+   - 新增 `isOwnerOrAlly(LivingEntity)`：沿 `OwnableEntity.getOwner()` 链最多 8 层找到根 owner；若根 UUID == 炮台主人 → 保护；否则若主人在线用 `owner.isAlliedTo(current) || current.isAlliedTo(owner)`，主人离线则用 `ownerName` 查 scoreboard team 与 root 的 team 比较。覆盖 Goety Owned / Summoned / RaiderServant / Prisoner，及 vanilla TamableAnimal / 其他 OwnableEntity 宠物。
+   - `findTarget` predicate 末尾加 `!isOwnerOrAlly(entity)`；并加 `!(isHostileTargetingModule && GunAllyHelper.isPlayerOwned(entity))` → **敌对模块不锁定任何玩家拥有的 Goety 随从**（别的玩家的也不打）；Universal 仍只保护主人+同队（其他玩家的随从仍可被 Universal 打）。
+   - `isTargetValid()` 加 `!isOwnerOrAlly(target)`，防止目标中途变为己方/同队后继续锁定。
+   - 仍然保留原有 `isOwner`、TeamLog/EnemyLog、blacklist、hostile MONSTER/TURRET_ENEMY_WHITELIST 过滤；isOwnerOrAlly 放在最后便宜过滤之后，避免对每个候选实体都走 owner 链。
+2. `GunAllyHelper` 新增 `isPlayerOwned(Entity)`：只走 `OwnableEntity` 链（不反射 `getSummoner`，避免热路径抛异常），供 ShockCoil 用。
+3. `ShockCoilBlockEntity.getTargetPredicate` HOSTILE 改为 `entity instanceof Monster && !GunAllyHelper.isPlayerOwned(entity)`（ALL 模式仍 all，未改；PLAYER 只打玩家）。默认无模块时是 HOSTILE → 默认电圈也不会电玩家随从。
+
+## 构建 / 部署
+- 构建成功：`gradlew build --offline` → `build/libs/scguns-1.2.3.jar` **19,631,126 B，SHA-256 `B87CB29EB3DADD52D109B5F4B2FF09E5CB1FBD37D880E82ED0D130666414DA9A`**。
+- 已部署 client mods / `E:\Server\mods` / `E:\mod\dist`（同名替换，port_version 仍 1.2.3）；旧 jar 备份：`E:\mod\backups\turret-ally-20261224\scguns-1.2.3-pre-turret-ally-BB6ACD44.jar`（19,630,156 B / BB6ACD44）。
+- 自检：javap 确认 `TurretBlockEntity` 有 `isOwnerOrAlly` 并在 predicate / isTargetValid 调用、`GunAllyHelper.isPlayerOwned` 在 `TurretBlockEntity` 和 `ShockCoilBlockEntity` 有调用；`verify_installed_jar.py` 仍 292/305（旧 jar 同样 292/305，既有基线，非本次回归）。
+- **未实机测试**：Gradle 编译 + 字节码检查通过；远程线上服需上传新 `scguns-1.2.3.jar`，客户端也换新（当前运行中客户端需重启）。如果线上服务端未同步，还是旧索敌逻辑。
+- 回滚：把 backup 的 BB6ACD44 放回 mods 即可。
+
+## 验证建议
+1. 在炮台旁放 `Hostile Turret Targeting Module`，召唤 Goety 随从（zombie/skeleton/Prisoner/illager）；炮台不应再锁定它们；野生僵尸/苦力怕仍应正常锁定。
+2. Universal 模块：自己/同队随从不应被锁定；其他玩家随从按原规则（可以再确认是否需要也全部排除）。
+3. ShockCoil 默认/HOSTILE 模式：不应电自己 Goety 随从；普通僵尸应正常被电。
+4. 若炮台曾锁定过随从，放下新 jar 重启后，已有 target 在下一次 findTarget/isTargetValid 会清掉。
+
+
+---
+
+# 122. 炮塔索敌兼容 FTB Teams：同队玩家互不锁敌（2026-12-24 16:20）
+
+> 玩家：“建议与FTB团队mod进行兼容，当多个玩家在同一个队伍时不锁敌”。
+
+## 背景
+- 上一轮 `TurretBlockEntity.isOwnerOrAlly` 保护了炮台主人和同 **vanilla scoreboard team** 的玩家/随从，但 FTB Teams 的队伍是它自己的 `TeamManager` 数据（PartyTeam），**不会自动反映到原版 scoreboard team**，所以 FTB 同队玩家仍可能被炮塔锁定（尤其是对方玩家本身，及对方 Goety 随从被 Universal/敌对模块锁定）。
+- 服务器实际装的是 `[FTB 团队] ftb-teams-neoforge-2101.1.12.jar`（mod id `ftbteams`，依赖 ftb-library 2101.1.41）。
+
+## 已实现（scguns-1.2.3，仍不升 port_version）
+- 新增可选 compat 类 `src/main/java/top/ribs/scguns/compat/ftbteams/FTBTeamsCompat.java`：
+  - `isLoaded()` = `ModList.get().isLoaded("ftbteams")`；
+  - `arePlayersInSameTeam(UUID first, UUID second)`：先判 `FTBTeamsAPI.api().isManagerLoaded()`，然后调用 `FTBTeamsAPI.api().getManager().arePlayersInSameTeam(first, second)`；异常时返回 false（可选兼容绝不能破坏炮塔 tick）。
+  - `arePlayersInSameTeam` 比较的是 **effective team**：同一 FTB party 的所有成员共享 PartyTeam id → true；两个不同 solo 玩家各自 PlayerTeam → false；同一玩家 → true。
+  - FTB 的“同盟队伍”不算（用户要求同队；只比较 team id）。
+- `TurretBlockEntity.isOwnerOrAlly`：在沿 `OwnableEntity.getOwner()` 链解析出根 owner 后：
+  ```
+  if (current instanceof Player && ModList.get().isLoaded("ftbteams")
+          && FTBTeamsCompat.arePlayersInSameTeam(this.ownerUUID, current.getUUID())) return true;
+  ```
+  随后照旧做 vanilla `isAlliedTo` / scoreboard team 检查。于是：
+  - 所有 4 种炮塔（共用 TurretBlockEntity）保护 FTB 同队玩家 + 其 Goety 随从（OwnableEntity 根玩家解析）；
+  - Hostile 模块仍然额外排除所有玩家拥有的随从（上一轮）；这次同队玩家本身的 Universal/Player 目标也不再被锁定；
+  - ShockCoil 无 owner 概念，HOSTILE 已排除所有 player-owned，本轮无需额外 FTB 处理。
+- 可选依赖/懒加载：`ModList.get().isLoaded("ftbteams")` 为 true 才首次加载 `FTBTeamsCompat`（照 GuardVillagersCompat 的类加载隔离写法）；`mods.toml` **没有**硬性 ftbteams 依赖，FTB 不在时炮塔仍可运行（只走 vanilla 同队保护）。
+- 构建：把 `ftb-teams-neoforge-2101.1.12.jar` + `ftb-library-neoforge-2101.1.41.jar` 复制到 `libs/` 供 compileOnly（integrationLibs 文件树；不会打进 scguns jar）。源码新增 FTBTeamsCompat.java，`TurretBlockEntity.java` 增加 FTB 检查；`GunAllyHelper` 动的是上一轮 player-owned 检查。
+
+## 新构建 / 部署
+- `build/libs/scguns-1.2.3.jar`：**19,632,370 B，SHA-256 `DA31AD2A931FDD3E304B8ED41816733017DBE84B88BF56202FACDDBFCAFB35C8`**。
+- 已替换 client mods / `E:\Server\mods` / `E:\mod\dist`。
+- 备份：
+  - 上一版（无 FTB）`E:\mod\backups\turret-ally-20261224\scguns-1.2.3-turret-ally-v1-B87CB29E.jar`（B87CB29E…）；
+  - 最初版 `...\scguns-1.2.3-pre-turret-ally-BB6ACD44.jar`（BB6ACD44…）。
+- 构建成功；javap 确认 `FTBTeamsCompat` class 存在、`TurretBlockEntity` 调用 `FTBTeamsCompat.arePlayersInSameTeam`；jar 里无 FTB 类被打包（compileOnly）；未实机验证。远程线上服需上传新 jar，客户端同步并重启。
+- 自检注意：FTB 同队保护依赖目标随从能通过 `OwnableEntity.getOwner()` 解析回玩家（在线玩家正常）；若玩家离线导致 Goety `getOwner()` 返回 null，则 FTB team 查不到该 root，可能仍按原规则；TeamLog/EnemyLog 仍可兜底。
+- 验证：两个玩家加入同一 FTB 队伍（`/ftbteams party create` 或团队界面），玩家 A 的炮塔 hostile/universal 模块旁放玩家 B 的 Goety 随从/玩家 B 本人；应不锁定。不同 FTB 队伍（或退出队伍）应仍按原规则锁定 B（敌对模块只打玩家拥有的随从全部保护；Universal/Player 模块打 B 本人）。
+
+
+---
+
+# 123. FTB Teams 同队保护同步到枪械射弹 / 爆炸射弹 / 炮塔弹 / 光束（2026-12-24 16:40）
+
+> 玩家：“枪械射弹和爆炸射弹建议也同步一下”。
+
+## 范围与实现
+FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAlly`）里；本轮把它加到实际伤害/命中层：
+
+### 公共 helper（`GunAllyHelper`）
+- 新增 `rootPlayer(Entity)`：沿 `Projectile.getOwner()` / `OwnableEntity.getOwner()` 最多 8 层解析根玩家（Goety 随从、原版宠物、枪手弹丸均可）。
+- 新增 `isFtbTeammate(Entity shooter, Entity target)`：两个**不同**根玩家处于同一 FTB effective team 时 true；`ModList.isLoaded("ftbteams")` + `FTBTeamsCompat.arePlayersInSameTeam`（只算同队，不算 FTB 同盟队伍）。同玩家不算 teammate（自己的宠物/随从走原 `isFriendly` / 原项目规则）。
+- 新增 `isFtbTeammate(UUID ownerId, Entity target)`：owner 不在线时用于炮塔弹的 owner UUID。
+- `isFriendly(...)` 开头也调用 `isFtbTeammate` → 连锁闪电（`LightningProjectileEntity`）同步支持 FTB 同队。
+- 性能：只有 FTB Teams 已加载才调用 FTB API；非 Ownable 的普通实体在 `rootPlayer` 里很快返回 null。
+
+### 枪械射弹 / 光束
+- **所有 `ProjectileEntity` 子类**：在 `ProjectileEntity.getHitResult(Entity,Vec3,Vec3)` 开头（server only）加 `if (GunAllyHelper.isFtbTeammate(this.shooter, entity)) return null;`。`getHitResult` 是所有默认/自定义 `findEntityOnPath` / `findEntitiesOnPath` 的公共漏斗（`GuardProjectileHitMixin` 也注明），所以 FTB 同队玩家及其 Goety 随从会被**穿过**：不伤害、不消耗穿透、不阻挡后续弹道。涵盖普通子弹、炮塔弹（自己类另做）、各类特殊弹、Shatter 直击等。
+- **光束武器**：`BeamWeaponHandler.handleEntityDamage` 在原有 `canHarmPlayer` 后加 `if (GunAllyHelper.isFtbTeammate(player, hitEntity)) return;`（hitscan 无 projectile，直接按发射玩家判定）。
+- **炮塔弹 `TurretProjectileEntity`**（AbstractArrow，不走 ProjectileEntity.getHitResult）：
+  - `TurretBlockEntity.fireSingleProjectile/fireCluster` 新增 `assignTurretOwner(projectile)`：设置 `TurretOwnerUUID`；玩家在线时同时 `projectile.setOwner(ServerPlayer)`（之前炮塔弹没有 owner，伤害源 owner=null；现在有正确归属）。
+  - `TurretProjectileEntity` 新增 `isTurretAlly(Entity)`（owner 本身 + FTB 同队玩家/其随从；owner 离线用 UUID 判 FTB），override `canHitEntity` 过滤，`onHitEntity` 顶部兜底 discard，`traceShrapnelRay` 的过滤谓词加 `!isTurretAlly`；`TurretOwnerUUID` 写入 NBT。
+  - 结果：炮塔弹/破片不会伤到炮台主人和 FTB 同队玩家的随从/本人。
+
+### 爆炸射弹
+- `world/ProjectileExplosion.explode()`（基础爆炸类 + `createExplosion`/`createFireExplosion`/`createSoulFireExplosion` 的匿名子类）：实体循环最前 `isFtbTeammate(this.exploder, entity)` → `continue`（不伤害、不击退）；新增 `protected getExploder()` 供子类使用。
+- `effect/RocketExplosion.explode()`（火箭 / 投掷物）：同样 `isFtbTeammate(this.getExploder(), entity)` skip；继承的 `ProjectileExplosion` 循环不执行（override）。`ProjectileEntity.createRocketExplosion` → `RocketExplosion`（火箭/地雷/ThrowableGrenade 等）。
+- `effect/CustomExplosion`：NONE 分支手动循环最前 skip；KEEP/DESTROY 分支走 vanilla `Explosion.explode()`，通过新增 `teammateAwareCalculator(source)` 覆盖 `shouldDamageEntity`（false）、`getKnockbackMultiplier`（0）、`getEntityDamageAmount`（0）→ 对 FTB 同队零伤害/零击退；其它实体委托原 `EntityBasedExplosionDamageCalculator`。同时 HeGrenade 的 block-only `CustomExplosion` 也不会再伤队友。
+- `effect/PlasmaExplosion.finalizeExplosion()` 手动循环加 skip（等离子溅射）。
+- 手动爆炸/溅射循环逐类加 `isFtbTeammate` skip：`HeGrenadeRoundEntity.applyExplosionDamage`、`BouncyGrenadeRoundEntity.applyExplosionDamage`、`FireGrenadeRoundEntity.applyFireDamageAndPlacement`（燃烧伤害/点燃）、`BlazeRodProjectileEntity.triggerMiniExplosion`、`PlasmaProjectileEntity.applySplashDamage`、`ShotballProjectileEntity.applySplashKnockback`、`ShatterRoundProjectileEntity.isValidShrapnelTarget`（破片）、`ProjectileEntity.createFireExplosion/createSoulFireExplosion` 的燃烧循环。
+- 说明：**毒气弹云**（`GasGrenadeRoundEntity`/`SulfurGasCloudEntity`）没有 shooter 归属字段，本轮未做 FTB 过滤（要做得给 gas cloud 加 owner，范围更大）；其它 mod 的爆炸也不在本轮范围。
+
+## 构建 / 部署
+- `build/libs/scguns-1.2.3.jar`：**19,636,018 B，SHA-256 `3DA94B87D9B5D84FB532F0F878F95D702A1B51538AF7AAE66D732AD23329F8F3`**。
+- 已替换 client mods / `E:\Server\mods` / `E:\mod\dist`。`port_version` 仍 1.2.3。
+- 备份（`backups\turret-ally-20261224\`）：上一版 FTB 炮塔 `scguns-1.2.3-turret-ally-ftb-v2-DA31AD2A.jar`（DA31AD2A）；v1 B87CB29E；原始 BB6ACD44。
+- 编译成功；jar 字节码扫描确认 `isFtbTeammate` 出现在 16 个类（含 `ProjectileEntity`、`ProjectileExplosion`、`RocketExplosion`、`CustomExplosion(+$1)`、`PlasmaExplosion`、He/Bouncy/Fire grenade、BlazeRod、PlasmaProjectile、Shotball、Shatter、TurretProjectile、BeamWeaponHandler、GunAllyHelper）；`TurretProjectileEntity` 有 `isTurretAlly`/`canHitEntity`，`CustomExplosion` 有 `teammateAwareCalculator`；未实机验证。远程线上服需上传新 jar，客户端同步并重启。
+- 注意：`ProjectileEntity` 的 FTB 穿越在 server-only（客户端仍可能显示旧命中预测，但服务端无伤害）；炮塔弹的 owner 现场在线时指向玩家，旧存档里已飞行的旧弹无 owner/UUID → 只能按旧规则；新弹都有。FTB 同队判定依赖根玩家解析（OwnableEntity.getOwner）；离线 owner 的 Goety 随从可能解析不到，TeamLog 仍可兜底。
+
+## 验证建议
+1. 同一 FTB 队伍的 A/B：A 用普通子弹/霰射/光束打 B 及其 Goety 随从 → 应无伤害；A 打野生僵尸 → 正常伤害；B 退出队伍 → 恢复伤害。
+2. A 用火箭、HE、燃烧弹、等离子、普通榴弹、Shatter 破片、炮塔弹在 B 及其随从旁边炸 → B/随从无伤害（炮塔弹破片同样）；野生怪仍受伤。
+3. 炮塔主人自己站在炮塔前 → 新炮塔弹不应再伤主人；FTB 队友及其随从也不受伤。
+4. 连锁闪电、电弧类：同队目标不再被链到（`isFriendly` 已加 FTB）。
+
+
+---
+
+# 124. scguns 1.2.5 更新日志 / 版本发布 / 部署（2026-12-24 16:20）
+
+> 玩家：“写一下更新日志，这些都属于 1.2.5 的改动”；“部署完成后需要把源码同步至 github”。
+
+- 版本：`port_version 1.2.3 → 1.2.5`；`mod_version 1.5.0+1.2.3 → 1.5.0+1.2.5`；compat_version 仍 1.5.0。
+- 新更新日志：`docs/changelogs/CHANGELOG-1.2.5.md`、`CHANGELOG-1.2.5-en.md`，包含本轮炮塔/Goety 随从保护、FTB Teams 同队兼容、射弹/爆炸/炮塔弹/光束同步；`CHANGELOG-1.2.3(.md/-en.md)` 中移除了本轮新增条目（1.2.3 保留原有 1.2.3 内容）。
+- `libs/README.md` 增补 `ftb-teams-neoforge-*` / `ftb-library-neoforge-*` 的 compileOnly 说明（测试版本 2101.1.12 / 2101.1.41）；jars 仍受 .gitignore 约束不入库。
+- 构建：`gradlew build --offline` 成功；**`build/libs/scguns-1.2.5.jar` 19,636,018 B，SHA-256 `3BB2149666BE46484C6D78F1BDF54BF2323550AC5DD2512B339E247837F32758`**（manifest version 1.5.0+1.2.5）。
+- 部署：client mods、`E:\Server\mods`、`E:\mod\dist` 已移除 `scguns-1.2.3.jar`，安装 `scguns-1.2.5.jar`。1.2.3 最终版（3DA94B87）备份：`E:\mod\backups\turret-ally-20261224\scguns-1.2.3-final-turret-ally-ftb-3DA94B87.jar`；更早备份仍保留。
+- 源码同步 GitHub：commit/push 到 `origin main`（https://github.com/ELMOSYG/scorched-guns-0.5.5-Unofficial-Port），包含工作区所有当前源码/文档/工具改动、1.2.5 changelog 与版本号；安装日志 `neoforge-*.jar.log` 已加入 .gitignore，不作为源码提交。
+- 先前已说明的未实机验证限制仍适用；远程线上服需上传 `scguns-1.2.5.jar`，客户端同步并重启。

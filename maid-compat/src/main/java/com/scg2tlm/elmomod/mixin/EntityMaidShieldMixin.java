@@ -4,6 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitAttribute;
 import com.scg2tlm.elmomod.SCG2TLMConfig;
 import com.scg2tlm.elmomod.compat.SC2GunCompat;
+import com.scg2tlm.elmomod.compat.GunnerTaskLifecycle;
 import com.scg2tlm.elmomod.compat.Sc2NativeAi;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -85,5 +86,19 @@ public class EntityMaidShieldMixin {
         if (!(maid.level() instanceof ServerLevel)) return;
         if (maid.tickCount % 5 != 0) return;
         Sc2NativeAi.maintain(maid);
+    }
+
+    /**
+     * 枪手工作模式退出时的状态清理入口。
+     *
+     * <p>放在 tick 的 HEAD：如果玩家在上一个 tick 把任务从枪手切成弓/弩，本 tick 的新任务还没跑
+     * 任何行为，此时清掉枪手留下的目标/走位/注视记忆和工作范围，TLM 的弓弩任务就能从干净状态
+     * 开始自己的索敌与走位。不接管、不改写 TLM 的行为阈值。</p>
+     */
+    @Inject(method = "tick", at = @At("HEAD"), remap = false)
+    private void scg2tlm$cleanupAfterGunnerTask(CallbackInfo ci) {
+        EntityMaid maid = (EntityMaid) (Object) this;
+        if (!(maid.level() instanceof ServerLevel)) return;
+        GunnerTaskLifecycle.observe(maid);
     }
 }

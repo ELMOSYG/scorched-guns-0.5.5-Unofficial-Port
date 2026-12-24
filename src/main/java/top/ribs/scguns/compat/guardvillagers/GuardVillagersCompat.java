@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import top.ribs.scguns.Config;
+import top.ribs.scguns.entity.ai.MobGunFire;
 import top.ribs.scguns.item.GunItem;
 
 /**
@@ -65,7 +66,8 @@ public final class GuardVillagersCompat {
 
       try {
          Object held = entity.getClass().getMethod("getMainHandItem").invoke(entity);
-         return held instanceof ItemStack stack && stack.getItem() instanceof GunItem;
+         return held instanceof ItemStack stack && stack.getItem() instanceof GunItem
+            && !MobGunFire.isOsborneRound(stack);
       } catch (Throwable broken) {
          return false;
       }

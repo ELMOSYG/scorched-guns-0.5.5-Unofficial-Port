@@ -560,8 +560,8 @@ public class ClientPlayHandler {
                .play(
                   new SimpleSoundInstance(
                      message.getId(),
-                     SoundSource.PLAYERS,
-                     message.getVolume(),
+                     message.getCategory(),
+                     message.getVolume() * Config.clientOr(Config.CLIENT.sounds.gunSoundVolume).floatValue(),
                      message.getPitch(),
                      mc.level.getRandom(),
                      false,
@@ -579,11 +579,11 @@ public class ClientPlayHandler {
                .play(
                   new GunShotSound(
                      message.getId(),
-                     SoundSource.PLAYERS,
+                     message.getCategory(),
                      message.getX(),
                      message.getY(),
                      message.getZ(),
-                     message.getVolume(),
+                      message.getVolume() * Config.clientOr(Config.CLIENT.sounds.gunSoundVolume).floatValue(),
                      message.getPitch(),
                      message.isReload(),
                      mc.level.getRandom()

@@ -65,4 +65,5 @@ build-logs/*
 
 
 ### Dev run logs (log4j writes these relative to the project root) ###
+neoforge-*.jar.log
 logs/

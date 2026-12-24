@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -159,9 +160,12 @@ public class ShotballProjectileEntity extends ProjectileEntity {
          hitPos.x - 5.0, hitPos.y - 5.0, hitPos.z - 5.0, hitPos.x + 5.0, hitPos.y + 5.0, hitPos.z + 5.0
       );
 
-      for (LivingEntity nearbyEntity : this.level()
-         .getEntitiesOfClass(LivingEntity.class, searchBox, entity -> entity != primaryTarget && entity != this.shooter && entity.isAlive())) {
-         double distance = nearbyEntity.position().distanceTo(hitPos);
+        for (LivingEntity nearbyEntity : this.level()
+                .getEntitiesOfClass(LivingEntity.class, searchBox, entity -> entity != primaryTarget && entity != this.shooter && entity.isAlive())) {
+            if (GunAllyHelper.isFtbTeammate(this, nearbyEntity)) {
+                continue;
+            }
+            double distance = nearbyEntity.position().distanceTo(hitPos);
          if (distance <= 5.0) {
             float distanceFalloff = (float)(1.0 - distance / 5.0);
             Vec3 splashDirection = nearbyEntity.position().subtract(hitPos).normalize();

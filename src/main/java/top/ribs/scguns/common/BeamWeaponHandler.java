@@ -44,8 +44,8 @@ import top.ribs.scguns.network.message.S2CMessageProjectileHitEntity;
 import top.ribs.scguns.network.message.S2CMessageStopBeam;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunModifierHelper;
-import top.ribs.scguns.util.math.ExtendedEntityRayTraceResult;
 import top.ribs.scguns.util.GunAmmo;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public class BeamWeaponHandler {
    private static final Map<UUID, BeamHandler.BeamInfo> activeBeams = new HashMap<>();
@@ -140,16 +140,24 @@ public class BeamWeaponHandler {
    private static void handleEntityDamage(ServerPlayer player, EntityHitResult entityHitResult, Gun modifiedGun, double damageMultiplier) {
       Entity hitEntity = entityHitResult.getEntity();
       if (hitEntity.isAttackable()) {
-         if (hitEntity instanceof Player hitPlayer && !player.canHarmPlayer(hitPlayer)) {
-            return;
-         }
+            if (hitEntity instanceof Player hitPlayer && !player.canHarmPlayer(hitPlayer)) {
+                return;
+            }
+            if (GunAllyHelper.isFtbTeammate(player, hitEntity)) {
+                return;
+            }
 
          ItemStack weapon = player.getMainHandItem();
          if (hitEntity instanceof LivingEntity livingEntity) {
             applyBeamImpactEffects(livingEntity, modifiedGun, player);
          }
 
-         float damage = calculateBeamDamage(weapon, modifiedGun, player, damageMultiplier, entityHitResult);
+         boolean headshot = entityHitResult instanceof BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult extendedHit
+            && extendedHit.isHeadshot();
+         // Roll critical once: the damage multiplier and the hit-feedback packet must describe the
+         // same hit (rolling twice let a critical hit play the ordinary marker/sound and vice versa).
+         boolean critical = isBeamCritical(weapon, modifiedGun, player.level().random, modifiedGun.getProjectile().getDamage());
+         float damage = calculateBeamDamage(weapon, modifiedGun, player, damageMultiplier, entityHitResult, critical, headshot);
          // The shooter's position, not the impact point. 1.21's DamageSource#getSourcePosition reads only the
          // direct entity, never the causing one, and a hitscan beam has no projectile - so with a null direct
          // entity the position is whatever we hand it, and with none at all LivingEntity#hurt finds no
@@ -167,20 +175,22 @@ public class BeamWeaponHandler {
          if (damaged) {
             hitEntity.invulnerableTime = 0;
             applyPostDamageEffects(player, weapon, hitEntity, damageSource);
-            boolean critical = isBeamCritical(weapon, modifiedGun, player.level().random, modifiedGun.getProjectile().getDamage());
-            if (critical) {
-               PacketHandler.getPlayChannel()
-                  .sendToPlayer(
-                     () -> player,
-                     new S2CMessageProjectileHitEntity(
-                        entityHitResult.getLocation().x,
-                        entityHitResult.getLocation().y,
-                        entityHitResult.getLocation().z,
-                        2,
-                        hitEntity instanceof Player
-                     )
-                  );
-            }
+            // Match the projectile hit feedback path: every damaging hit confirms with a hit
+            // marker, and a headshot/critical gets its own sound and damage bonus. Previously the
+            // beam only sent this packet for criticals, so normal hits were completely silent and
+            // headshots never reached the client at all.
+            int hitType = critical ? 2 : (headshot ? 1 : 0);
+            PacketHandler.getPlayChannel()
+               .sendToPlayer(
+                  () -> player,
+                  new S2CMessageProjectileHitEntity(
+                     entityHitResult.getLocation().x,
+                     entityHitResult.getLocation().y,
+                     entityHitResult.getLocation().z,
+                     hitType,
+                     hitEntity instanceof Player
+                  )
+               );
          }
 
          sendBeamImpactEffect(player, entityHitResult.getLocation());
@@ -201,16 +211,19 @@ public class BeamWeaponHandler {
       }
    }
 
-   private static float calculateBeamDamage(ItemStack weapon, Gun modifiedGun, ServerPlayer player, double damageMultiplier, EntityHitResult hitResult) {
+   private static float calculateBeamDamage(ItemStack weapon, Gun modifiedGun, ServerPlayer player, double damageMultiplier,
+                                            EntityHitResult hitResult, boolean critical, boolean headshot) {
       float damage = modifiedGun.getProjectile().getDamage();
       damage = GunModifierHelper.getModifiedDamage(weapon, modifiedGun, damage);
       damage = GunEnchantmentHelper.getAcceleratorDamage(weapon, damage);
       damage = GunEnchantmentHelper.getHeavyShotDamage(weapon, damage);
       damage = GunEnchantmentHelper.getHotBarrelDamage(player, weapon, damage);
-      damage = getBeamCriticalDamage(weapon, modifiedGun, player.level().random, damage);
+      if (critical) {
+         damage *= modifiedGun.getProjectile().getCritDamageMultiplier();
+      }
       damage *= (float)damageMultiplier;
       damage *= ((Double)Config.COMMON.gameplay.globalDamageMultiplier.get()).floatValue();
-      if (hitResult instanceof ExtendedEntityRayTraceResult extendedResult && extendedResult.isHeadshot()) {
+      if (headshot) {
          damage = (float)((double)damage * (Double)Config.COMMON.gameplay.headShotDamageMultiplier.get());
       }
 
@@ -244,16 +257,6 @@ public class BeamWeaponHandler {
 
    private static void sendBeamImpactEffect(ServerPlayer player, Vec3 location) {
       PacketHandler.getPlayChannel().sendToPlayer(() -> player, new S2CMessageBeamImpact(location, player.getUUID()));
-   }
-
-   private static float getBeamCriticalDamage(ItemStack weapon, Gun modifiedGun, RandomSource rand, float damage) {
-      float chance = modifiedGun.getProjectile().getCriticalChance();
-      if (rand.nextFloat() < chance) {
-         float critMultiplier = modifiedGun.getProjectile().getCritDamageMultiplier();
-         return damage * critMultiplier;
-      } else {
-         return damage;
-      }
    }
 
    private static boolean isBeamCritical(ItemStack weapon, Gun modifiedGun, RandomSource rand, float baseDamage) {

@@ -18,6 +18,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.common.Gun;
+import top.ribs.scguns.common.GunBurstPolicy;
 import top.ribs.scguns.common.ReloadType;
 import top.ribs.scguns.entity.ai.AIType;
 import top.ribs.scguns.entity.ai.GunAttackGoal;
@@ -144,6 +145,9 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
    /** Shots fired since the last reload. Drives the magazine directly instead of trusting the gun's NBT. */
    private int shotsSinceReload;
    private int timeUntilShoot;
+   /** Shots left in the current burst; 0 means the next shot starts a new burst. */
+   private int burstRemaining;
+   private LivingEntity lastBurstTarget;
    private boolean reloading;
    private int reloadTick;
 
@@ -180,7 +184,8 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
          return false;
       }
 
-      return this.guard.getMainHandItem().getItem() instanceof GunItem;
+      return this.guard.getMainHandItem().getItem() instanceof GunItem
+         && !MobGunFire.isOsborneRound(this.guard.getMainHandItem());
    }
 
    @Override
@@ -194,6 +199,8 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       this.seeTime = 0;
       this.blockedTicks = 0;
       this.timeUntilShoot = this.aimTicks;
+      this.burstRemaining = 0;
+      this.lastBurstTarget = null;
       // Adopt any reload that was already in progress rather than restarting it from zero - unless the state was
       // written by an older build, in which case it is dropped and a stamp records the format that is now in use.
       CompoundTag data = this.guard.getPersistentData();
@@ -219,6 +226,8 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       this.seeTime = 0;
       this.reloading = false;
       this.reloadTick = 0;
+      this.burstRemaining = 0;
+      this.lastBurstTarget = null;
       this.guard.getNavigation().stop();
       this.updateAimPose(false);
       if (this.guard.isUsingItem()) {
@@ -238,6 +247,10 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       LivingEntity target = this.guard.getTarget();
       if (target == null) {
          return;
+      }
+      if (target != this.lastBurstTarget) {
+         this.lastBurstTarget = target;
+         this.burstRemaining = 0;
       }
 
       ItemStack heldItem = this.guard.getMainHandItem();
@@ -381,7 +394,17 @@ public class GuardGunAttackGoal<T extends PathfinderMob> extends Goal {
       if (MobGunFire.fire(this.guard, target, heldItem, this.accuracyModifier)) {
          this.shotsSinceReload++;
          this.guard.getPersistentData().putInt(TAG_SHOTS, this.shotsSinceReload);
-         this.timeUntilShoot = MobGunFire.fireInterval(heldItem, gun);
+         int interval = MobGunFire.fireInterval(heldItem, gun);
+         if (this.burstRemaining <= 0) {
+            this.burstRemaining = GunBurstPolicy.nextBurstSize(gun, this.guard.getRandom());
+         }
+         this.burstRemaining--;
+         if (this.burstRemaining <= 0) {
+            this.burstRemaining = 0;
+            // Count the burst pause from AFTER this shot's normal cooldown, not concurrently with it.
+            interval += GunBurstPolicy.pauseAfterBurst(gun, this.guard.getRandom());
+         }
+         this.timeUntilShoot = interval;
       } else {
          this.timeUntilShoot = AIM_GATE;
       }

@@ -16,6 +16,11 @@ public class SCG2TLMConfig {
 
     public static final ModConfigSpec.DoubleValue GUN_ACCURACY;
     public static final ModConfigSpec.DoubleValue GUN_RANGE;
+    public static final ModConfigSpec.BooleanValue GUN_BURST_ENABLED;
+    public static final ModConfigSpec.IntValue GUN_BURST_MIN_SHOTS;
+    public static final ModConfigSpec.IntValue GUN_BURST_MAX_SHOTS;
+    public static final ModConfigSpec.IntValue GUN_BURST_MIN_PAUSE_TICKS;
+    public static final ModConfigSpec.IntValue GUN_BURST_MAX_PAUSE_TICKS;
     /** Extra blocks of range while the maid has been hurt recently. */
     public static final ModConfigSpec.DoubleValue HURT_RANGE_BONUS;
     /** How long that bonus lasts after the hit, in ticks. */
@@ -78,6 +83,22 @@ public class SCG2TLMConfig {
 
         BUILDER.comment("Default gun engagement range in blocks");
         GUN_RANGE = BUILDER.defineInRange("gun_range", 64.0, 8.0, 256.0);
+
+        BUILDER.comment(
+                "Enable burst firing for maids. Non-BURST guns fire a random burst of",
+                "gun_burst_min_shots..gun_burst_max_shots shots and then pause for a random",
+                "gun_burst_min_pause_ticks..gun_burst_max_pause_ticks ticks. Authored BURST guns keep their own",
+                "burstAmount/burstCooldown and add the configured random pause on top of burstCooldown.",
+                "Set false to restore the old cadence (only authored BURST guns pause; other guns fire continuously).");
+        GUN_BURST_ENABLED = BUILDER.define("gun_burst_enabled", true);
+        BUILDER.comment("Minimum shots per random burst (non-BURST guns only).");
+        GUN_BURST_MIN_SHOTS = BUILDER.defineInRange("gun_burst_min_shots", 3, 1, 32);
+        BUILDER.comment("Maximum shots per random burst (non-BURST guns only).");
+        GUN_BURST_MAX_SHOTS = BUILDER.defineInRange("gun_burst_max_shots", 8, 1, 32);
+        BUILDER.comment("Minimum extra pause after a burst, in ticks (20 = 1 second). Lower values make automatic guns fire more continuously.");
+        GUN_BURST_MIN_PAUSE_TICKS = BUILDER.defineInRange("gun_burst_min_pause_ticks", 4, 0, 200);
+        BUILDER.comment("Maximum extra pause after a burst, in ticks (20 = 1 second).");
+        GUN_BURST_MAX_PAUSE_TICKS = BUILDER.defineInRange("gun_burst_max_pause_ticks", 8, 0, 200);
 
         BUILDER.comment(
                 "Extra engagement range, in blocks, a gunner maid gets while it has been hurt recently.",

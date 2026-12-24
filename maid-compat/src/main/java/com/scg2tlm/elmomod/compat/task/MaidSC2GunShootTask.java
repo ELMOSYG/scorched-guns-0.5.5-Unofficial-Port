@@ -471,6 +471,8 @@ public class MaidSC2GunShootTask extends Behavior<EntityMaid> {
         // 只清「动画标记」，绝不碰 SCG2TLM$RELOAD 里的换弹状态 ——
         // 否则换弹中途被重启的行为实例会把进度抹掉（这正是「击杀后换弹不生效」的一半原因）。
         NbtHelper.getOrCreateTag(gun).remove("scg2tlm:reloading");
+        // Goety-compat cadence: a new goal starts a fresh burst, never the tail of the previous target's burst.
+        NbtHelper.getOrCreateTag(gun).remove("scg2tlm:burst_shot");
         firingTicks = 0;
         lastFiringSynced = false;
         lastReloadSynced = false;
@@ -626,6 +628,8 @@ public class MaidSC2GunShootTask extends Behavior<EntityMaid> {
                 mem.lostTicks = 0;
                 mem.searchTicks = 0;
                 mem.searching = false;
+                // New target = new burst (matches the Goety servant goal's start()/target switch).
+                NbtHelper.getOrCreateTag(gun).remove("scg2tlm:burst_shot");
             }
 
             boolean canSee = maid.canSee(target);
@@ -956,6 +960,51 @@ public class MaidSC2GunShootTask extends Behavior<EntityMaid> {
         if (radius > 0.0f) {
             maid.restrictTo(BlockPos.of(pos), (int) radius);
         }
+    }
+
+    /**
+     * 离开枪手工作模式时，把枪手任务留下的战斗状态完全还给“新任务”。
+     *
+     * <p>TLM 切换工作模式会重建行为表，但 {@code copyWithoutBehaviors()} 会保留脑内记忆；枪手任务
+     * 写入的 {@code ATTACK_TARGET} / {@code WALK_TARGET} / {@code LOOK_TARGET} 因而会被弓、弩任务
+     * 继承。弓/弩兵会绕过 {@code StartAttacking} 的重新索敌和它的“清空 CANT_REACH…”动作，直接沿用
+     * 枪手锁定的敌人；若这时工作范围租约也没归还，就会按旧的交火范围往前顶，表现为切回弓弩后冲到
+     * 敌人脸上。这里清的是<b>枪手任务自己产生的状态</b>，不干涉新任务的任何 AI 逻辑。</p>
+     */
+    public static void onLeaveGunnerTask(EntityMaid maid) {
+        // 先无条件归还工作范围。正常 stop() 已归还时这里只是 no-op；读档 / 被丢弃的行为没有 stop()
+        // 时，宿主的持久标记仍然是唯一可靠的账本，所以按它还原而不是依赖某次实例的 stop。
+        SCG2TLM$RESTRICT_LEASES.remove(maid);
+        restoreRestriction(maid);
+
+        // 枪手模式私有的跨停实例状态。不能带进弓/弩任务，也不应该影响下一次切回枪手。
+        SCG2TLM$RELOAD.remove(maid);
+        SCG2TLM$SAVED_RELOAD.remove(maid);
+        SCG2TLM$TARGET.remove(maid);
+        SCG2TLM$PENDING.remove(maid);
+        SCG2TLM$LAST_FIRE.remove(maid);
+
+        // 脑内记忆会被 copyWithoutBehaviors 原样复制，是切回弓弩后最直接的污染源。
+        maid.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        maid.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        maid.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+        maid.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        maid.setTarget(null);
+
+        // 清掉枪手走位留下的移动 / 动作收尾状态；新任务随后可正常接管 moveControl 和 navigation。
+        maid.getNavigation().stop();
+        maid.getMoveControl().strafe(0.0F, 0.0F);
+        maid.setSwingingArms(false);
+
+        ItemStack gun = maid.getMainHandItem();
+        if (SC2GunCompat.isSC2Gun(gun)) {
+            CompoundTag tag = NbtHelper.getOrCreateTag(gun);
+            tag.remove("scg2tlm:reloading");
+            tag.remove("scg2tlm:in_combat");
+            tag.remove("scg2tlm:firing");
+            tag.remove("scg2tlm:burst_shot");
+        }
+        ((EntityMaidTaskDataInvoker) maid).invokeSetSyncTaskData(new CompoundTag());
     }
 
     private boolean tryBayonetMelee(EntityMaid maid, ItemStack gun) {

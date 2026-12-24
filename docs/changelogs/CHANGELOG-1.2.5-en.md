@@ -1,0 +1,8 @@
+1.2.5 changes
+
+Fixed
+- Turret targeting: Hostile modules no longer treat any player-owned Goety servant as a target. Universal/Hostile modules also no longer target the turret owner or same-team allies (vanilla scoreboard team or same FTB party) themselves, their Goety servants, or other ownable pets. ShockCoil's default/hostile mode likewise excludes player-owned servants; an already locked target is dropped when it becomes friendly.
+- FTB Teams compatibility: players in the same FTB Teams party are treated as teammates, so turrets no longer target same-team players or their Goety servants. FTB Teams keeps separate party data outside vanilla scoreboard teams; this is now integrated. Only the same party counts, not FTB allied teams.
+- Gun projectiles and beams now follow the same FTB Teams rule: bullets and special rounds pass through teammates and their Goety servants without damage or pierce consumption; beams do not damage same-team players or their servants; chain lightning does not jump to same-team targets.
+- Explosive rounds now follow the same FTB Teams rule: rockets, HE, fire rounds, grenades, plasma, Shatter shrapnel, turret rounds and turret shrapnel no longer damage same-team players or their Goety servants, and do not apply explosion knockback to them. Turret rounds now carry their owner, so the turret owner standing in the line of fire is not hurt by newly fired turret rounds either.
+- Notes: FTB Teams is an optional integration; without it turrets and guns work as before with vanilla team protection. Gas-grenade clouds and explosions created by other mods are outside this pass. TeamLog / EnemyLog remain available.

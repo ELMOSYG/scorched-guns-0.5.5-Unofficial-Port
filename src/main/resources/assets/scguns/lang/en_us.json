@@ -497,12 +497,11 @@
   "info.scguns.turret.shots_per_second": " shots/s",
   "info.scguns.turret.spread": "Spread",
   "info.scguns.viventrum_guide.author": "Asgharian AI Unit",
-  "info.scguns.viventrum_guide.page1": "§l§nViventrum Basics§r\n\nThe Viventrum is a small, mechanical creature that can become a loyal combat companion.\n\n§6Taming Item:§r Diamond (wild only)\n§6Healing Item:§r Repair Kit\n§6Health:§r 24 (Wild), 40 (Tamed)",
+  "info.scguns.viventrum_guide.page1": "§l§nViventrum Basics§r\n\nThe Viventrum is a small, mechanical creature that can become a loyal combat companion.\n\n§6Taming Item:§r Diamond\n§6Healing Item:§r Repair Kit\n§6Health:§r 24 (Wild), 40 (Tamed)",
   "info.scguns.viventrum_guide.page2": "§l§nEquipment§r\n\nViventrums can hold weapons and helmets!\n\n§6Equipping:§r Shift + Right-click with the item you want to equip.\n\n§6Removing:§r Shift + Right-click with an empty hand.",
-  "info.scguns.viventrum_guide.page3": "§l§nBehavior Modes§r\n\n§6Right-click (empty hand):§r\n• Sitting → Following → Patrolling\n\n§cPatrol Mode:§r The Viventrum will guard an area around where you set them to patrol.",
+  "info.scguns.viventrum_guide.page3": "§l§nBehavior Modes§r\n\n§6Right-click (empty hand):§r\n• Sitting → Patrolling → Following\n\n§cPatrol Mode:§r The Viventrum will guard an area around where you set them to patrol.",
   "info.scguns.viventrum_guide.page4": "§l§nDefensive State§r\n\nWhen a tamed Viventrum drops below §c25% health§r, it will automatically curl up defensively.\n\n§6Effects:§r\n• +15 Armor\n• 60% Damage Reduction\n• Cannot attack\n• Stops moving",
   "info.scguns.viventrum_guide.page5": "§l§nArmor Plating§r\n\nMechanical companions can be reinforced with armor plating!\n\n§6Adding Plating:§r Shift + Right-click with Armor Plate (+1 armor) or Heavy Armor Plate (+2 armor).\n\n§6Removing Plating:§r Shift + Right-click with an Axe.\n\n§6Maximum:§r 4 plates total\n\nArmor plates are dropped on death",
-  "info.scguns.viventrum_guide.page6": "§l§nObtaining & Taming§r\n\n§6Package:§r A Viventrum Package releases an already-tamed companion.\n\n§6Wild ones:§r They do not spawn naturally. Only a Spawn Egg (creative) or commands create them; tame with Diamonds (1 in 3 tries).",
   "info.scguns.viventrum_guide.title": "Viventrum Companion Guide",
   "info.scguns.weapon_type": "Type",
   "item.minecraft.lingering_potion.effect.blinding": "Lingering Potion of Blinding",
@@ -1831,6 +1830,5 @@
   "upgrade.scguns.exosuit.power_core": "Power Core",
   "upgrade.scguns.exosuit.rebreather": "Rebreather",
   "upgrade.scguns.exosuit.target_tracker": "Target Tracker",
-  "upgrade.scguns.exosuit.utility_module": "Utility Module",
-  "tooltip.scguns.viventrum_package.tamed": "Releases an already-tamed Viventrum."
+  "upgrade.scguns.exosuit.utility_module": "Utility Module"
 }

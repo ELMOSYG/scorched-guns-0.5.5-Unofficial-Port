@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import top.ribs.scguns.init.ModParticleTypes;
 import top.ribs.scguns.world.ProjectileExplosion;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public class RocketExplosion extends ProjectileExplosion {
    private final float customDamage;
@@ -132,8 +133,11 @@ public class RocketExplosion extends ProjectileExplosion {
       EventHooks.onExplosionDetonate(this.world, this, entities, (double)damageRadius);
       Vec3 explosionPos = new Vec3(this.x, this.y, this.z);
 
-      for (Entity entity : entities) {
-         if (!entity.ignoreExplosion(this)) {
+   for (Entity entity : entities) {
+      if (GunAllyHelper.isFtbTeammate(this.getExploder(), entity)) {
+         continue;
+      }
+      if (!entity.ignoreExplosion(this)) {
             double distance = Math.sqrt(entity.distanceToSqr(explosionPos));
             double maxDamageDistance = (double)this.explosionRadius;
             double maxDistance = (double)this.explosionRadius * 2.0;

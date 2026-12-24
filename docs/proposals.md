@@ -179,7 +179,7 @@ minecraft:chests/trial_chambers/supply
 ## 5. 持枪敌人与整体难度（2026-12-16，仅记录）
 
 **背景**：Scorched Guns 玩的人少，一个主要原因是**难度偏高**。2026-12-16 逐条核实了“持枪敌人”的三类问题。
-以下数值/机制在 0.5.5 原作里就存在（我们只额外加过“结构/命令生成不判枪手”，以及改了枪手连发节奏），
+以下数值/机制在 0.5.5 原作里就存在（我们曾额外加过“结构/命令生成不判枪手”，2026-12-21 已撤销，见 HANDOFF §101），
 **不是移植回归**。本节只记录，未改代码或数据。
 
 ### 5.1 僵尸类持枪 + 增援滚雪球（设定问题 + 机制问题）
@@ -188,6 +188,7 @@ minecraft:chests/trial_chambers/supply
 
 - `GunnerMobSpawner.onSpecialSpawn` 监听 `FinalizeSpawnEvent`：只跳过 `MobSpawnType.STRUCTURE` / `COMMAND`
   （且仅在 `armStructureSpawns=false` 时），**没有排除 `MobSpawnType.REINFORCEMENT`**。
+  > 2026-12-21：`armStructureSpawns` 和 STRUCTURE/COMMAND 豁免已删除，结构也会正常参与枪手判定。
 - `#scguns:gunner` 标签包含：`zombie`、`zombie_villager`、`husk`、`drowned`、`skeleton`、`stray`、
   `wither_skeleton`、`vindicator`、`pillager`、`piglin`、`piglin_brute`、`zombified_piglin`、
   `scguns:hornlin`、`scguns:zombified_hornlin`。
@@ -252,6 +253,9 @@ minecraft:chests/trial_chambers/supply
 构建：`gradle build`（发布时 `port_version=1.2.2`；实现阶段曾用 `1.2.2-dev`）；已装入当前客户端 `mods/`
 （替换 `scguns-1.2.1-coldfix.jar`，旧 jar 备份在 `E:\mod\backups\scguns-1.2.1-coldfix-before-nonplayer-critfix.jar`）
 与 `E:\Server\mods`；服务端临时启动冒烟测试 `Done (10.952s)`。已随 `1.2.2` 正式版发布。
+
+> **2026-12-20 更新**：玩家要求恢复非玩家爆头/暴击，同时保留可关闭配置。`ProjectileEntity` 的硬编码玩家限定已改为
+> `mobGunCrits` / `mobGunHeadshots` 两个默认 `true` 的 `[gameplay]` 配置项（详见 `HANDOFF.md` §89）。
 
 ### 5.3 困难难度：实际约 1.95× 普通，不是 1.5×
 
@@ -442,3 +446,27 @@ minecraft:chests/trial_chambers/supply
 - `damageScalingLevel1/2/3` 默认仍 3.0/5.5/7.0；`singleTargetStab` 模式按设计不乘速度。
 
 **状态**：⇒ 2026-12-16 **4 与 5.1~5.9 均已实现**（`1.2.2` 正式版）；5.1 按作者后续决定改为“保留持枪僵尸 + 僵尸类概率减半 + 增援僵尸不带枪”。
+
+
+## 6. 枪声恐惧反馈：给受影响的附近生物加“流汗”粒子（2026-12-23，仅记录，未实现）
+
+**来源**：2026-12-23 CurseForge 评论 —— “mob take a knockback from shot, nearby mobs take it too without damage”，
+先怀疑是 bug，后确认开枪本身带“枪声恐惧/惊退”效果。玩家反馈这种“无声被推开但不掉血”看起来有点奇怪。
+
+**已确认的行为（不是 bug）**：
+- 未消音开枪时 `GunEffectsHandler.handleGunEffects`（由 `ServerPlayHandler` 开火后调用）对**射手周围**（`unsilencedRange = 20.0`）
+  最近的 25 个 `LivingEntity` 逐一判断 `shouldEntityFlee`：`Animal`、`scguns:fleeing_from_guns` 标签
+  （`minecraft:bee`、`scguns:supply_scamp`）、配置 `fleeingEntities`（默认 `minecraft:villager`）；
+  排除已驯服动物（`TamableAnimal.isTame()` / 已驯服马）和带乘客的实体。
+- 命中后只调 `entity.knockback(strength, -dx, -dz)`，**没有 hurt / 伤害**：普通 0.8、`scguns:heavy` 0.4、
+  `scguns:very_heavy` 0.2。250 ms 冷却；`fireRate < 6` 的枪隔一枪触发；消音枪不触发（`if (!isSilenced)`）。
+- 因此“附近生物被无伤推开”属于设计内的恐惧效果；只有**敌对怪**被无伤击退才不是这条路径（那需要另查）。
+
+**想法（待评估，尚未写代码）**：给被枪声恐惧影响的生物加“流汗”粒子（sweat particles），让玩家一眼看出
+“这是被枪声吓退了，不是伤害技能 / 不同步”；可考虑在 `applyKnockbackEffect` 成功时发一次粒子。
+- 目前没有现成的 sweat 粒子类型，需决定用已有粒子（如 `DRIPPING_WATER` / `FALLING_DRIPSTONE_WATER` 等）还是自定义粒子；
+  注意客户端/服务端同步与性能（每次触发最多 25 个实体、250ms 冷却）。
+- 先只做**视觉反馈**，不要顺手改击退强度/范围；如果要做“恐惧提示”图标/音效另开条目。
+- 另记边界：`shouldEntityFlee` 只排除已驯服动物/带乘客实体，**没有排除 `isPlayersAlly`**；
+  Goety/Iron's 的动物类召唤物可能被主人自己的枪声击退；`isPlayersAlly` 目前只用于敌对仇恨路径。后续可评估是否一并修。
+- 本轮只记录，不改代码。

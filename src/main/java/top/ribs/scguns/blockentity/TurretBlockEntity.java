@@ -34,8 +34,10 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
@@ -57,6 +59,7 @@ import net.minecraft.world.phys.HitResult.Type;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.NotNull;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.block.DamageModuleBlock;
@@ -68,12 +71,14 @@ import top.ribs.scguns.block.ShellCatcherModuleBlock;
 import top.ribs.scguns.block.TurretTargetingBlock;
 import top.ribs.scguns.common.Turret;
 import top.ribs.scguns.common.TurretManager;
+import top.ribs.scguns.compat.ftbteams.FTBTeamsCompat;
 import top.ribs.scguns.entity.projectile.turret.TurretProjectileEntity;
 import top.ribs.scguns.init.ModTags;
 import top.ribs.scguns.item.EnemyLogItem;
 import top.ribs.scguns.item.TeamLogItem;
 import top.ribs.scguns.network.PacketHandler;
 import top.ribs.scguns.network.message.S2CMessageMuzzleFlash;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public abstract class TurretBlockEntity extends BlockEntity implements MenuProvider {
    protected final ResourceLocation turretId;
@@ -321,9 +326,10 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
       }
    }
 
-   protected void fireSingleProjectile(Turret.Ammunition.AmmoType ammoType, Vec3 muzzlePos, Vec3 direction, int damageModifier) {
-      TurretProjectileEntity projectile = this.createProjectile();
-      projectile.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+    protected void fireSingleProjectile(Turret.Ammunition.AmmoType ammoType, Vec3 muzzlePos, Vec3 direction, int damageModifier) {
+        TurretProjectileEntity projectile = this.createProjectile();
+        this.assignTurretOwner(projectile);
+        projectile.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
       double speed = this.config.getCombat().getProjectileSpeed();
       projectile.shoot(direction.x, direction.y, direction.z, (float)speed, 0.0F);
       double finalDamage = this.getDamageForAmmoType(ammoType) + (double)damageModifier;
@@ -353,10 +359,11 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
       boolean isGibbsRound = bulletType.equals("scguns:gibbs_round");
       boolean isShatterRound = bulletType.equals("scguns:shatter_round");
 
-      for (int i = 0; i < pelletCount; i++) {
-         Vec3 spreadDirection = this.applySpread(baseDirection, spreadAngle);
-         TurretProjectileEntity projectile = this.createProjectile();
-         projectile.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+        for (int i = 0; i < pelletCount; i++) {
+            Vec3 spreadDirection = this.applySpread(baseDirection, spreadAngle);
+            TurretProjectileEntity projectile = this.createProjectile();
+            this.assignTurretOwner(projectile);
+            projectile.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
          double speed = this.config.getCombat().getProjectileSpeed();
          projectile.shoot(spreadDirection.x, spreadDirection.y, spreadDirection.z, (float)speed, 0.0F);
          projectile.setBaseDamage(pelletDamage);
@@ -392,9 +399,24 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
       return new Vec3(tempX, tempY, tempZ).normalize();
    }
 
-   protected TurretProjectileEntity createProjectile() {
-      return new TurretProjectileEntity(this.level);
-   }
+    protected TurretProjectileEntity createProjectile() {
+        return new TurretProjectileEntity(this.level);
+    }
+
+    /**
+     * Carry the turret owner onto the projectile: set the live player as the arrow owner when
+     * online (damage attribution), and always remember the UUID so FTB Teams teammate checks
+     * still work if the owner is offline or the arrow outlives the player session.
+     */
+    protected void assignTurretOwner(TurretProjectileEntity projectile) {
+        projectile.setTurretOwner(this.ownerUUID);
+        if (this.ownerUUID != null && this.level instanceof ServerLevel serverLevel) {
+            ServerPlayer owner = serverLevel.getServer().getPlayerList().getPlayer(this.ownerUUID);
+            if (owner != null) {
+                projectile.setOwner(owner);
+            }
+        }
+    }
 
    protected double getDamageForAmmoType(Turret.Ammunition.AmmoType ammoType) {
       double baseDamage = ammoType.getDamage();
@@ -723,8 +745,10 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
                            || entity.getType().getCategory() == MobCategory.MONSTER
                            || entity.getType().is(ModTags.Entities.TURRET_ENEMY_WHITELIST)
                      )
-                     && !entity.getType().is(ModTags.Entities.TURRET_BLACKLIST)
-            );
+    && !entity.getType().is(ModTags.Entities.TURRET_BLACKLIST)
+    && !this.isOwnerOrAlly(entity)
+    && !(finalIsHostileTargetingModule && GunAllyHelper.isPlayerOwned(entity))
+    );
             if (!potentialTargets.isEmpty()) {
                if (this.config.getTargeting().requiresLineOfSight()) {
                   this.target = potentialTargets.stream()
@@ -776,7 +800,7 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
    }
 
    protected boolean isTargetValid() {
-      if (this.target != null && this.target.isAlive() && !this.target.isRemoved()) {
+        if (this.target != null && this.target.isAlive() && !this.target.isRemoved() && !this.isOwnerOrAlly(this.target)) {
          ChunkPos targetChunkPos = new ChunkPos(this.target.blockPosition());
 
          assert this.level != null;
@@ -891,7 +915,54 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
       return false;
    }
 
-   protected boolean isOwner(LivingEntity entity) {
+    /**
+     * True when the candidate is the turret owner, is owned (directly or through an ownership
+     * chain) by that owner, or belongs to the owner's scoreboard team. Goety servants all extend
+     * Owned / implement OwnableEntity, but their entity type is still MONSTER; without this
+     * check a Hostile or Universal targeting module treats the owner's own servants as valid
+     * hostile targets and shoots them.
+     */
+    protected boolean isOwnerOrAlly(LivingEntity entity) {
+        if (this.ownerUUID == null || entity == null) {
+            return false;
+        }
+        Entity current = entity;
+        for (int depth = 0; depth < 8; depth++) {
+            if (this.ownerUUID.equals(current.getUUID())) {
+                return true;
+            }
+            if (!(current instanceof OwnableEntity ownable)) {
+                break;
+            }
+            LivingEntity next = ownable.getOwner();
+            if (next == null || next == current) {
+                break;
+            }
+            current = next;
+        }
+        // FTB Teams keeps party membership outside vanilla scoreboard teams. Resolve the target's
+        // root player above, then let FTB Teams answer whether that player shares the turret
+        // owner's party. Guard the helper class behind the mod-id check (GuardVillagersCompat
+        // pattern) so the FTB API class is never loaded when FTB Teams is not installed.
+        if (current instanceof Player && ModList.get().isLoaded("ftbteams")
+                && FTBTeamsCompat.arePlayersInSameTeam(this.ownerUUID, current.getUUID())) {
+            return true;
+        }
+        if (this.level instanceof ServerLevel serverLevel) {
+            ServerPlayer owner = serverLevel.getServer().getPlayerList().getPlayer(this.ownerUUID);
+            if (owner != null) {
+                return owner.isAlliedTo(current) || current.isAlliedTo(owner);
+            }
+            if (this.ownerName != null) {
+                var ownerTeam = serverLevel.getScoreboard().getPlayersTeam(this.ownerName);
+                var currentTeam = current.getTeam();
+                return ownerTeam != null && currentTeam != null && ownerTeam.getName().equals(currentTeam.getName());
+            }
+        }
+        return false;
+    }
+
+    protected boolean isOwner(LivingEntity entity) {
       return entity.getUUID().equals(this.ownerUUID);
    }
 

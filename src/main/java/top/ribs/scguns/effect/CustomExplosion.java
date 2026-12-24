@@ -17,6 +17,8 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.EntityBasedExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.Explosion.BlockInteraction;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -26,6 +28,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import top.ribs.scguns.entity.projectile.ProjectileEntity;
 import top.ribs.scguns.init.ModDamageTypes;
 import top.ribs.scguns.util.ScEnchants;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public abstract class CustomExplosion extends Explosion {
    final CustomExplosion.CustomBlockInteraction customBlockInteraction;
@@ -63,7 +66,21 @@ public abstract class CustomExplosion extends Explosion {
       CustomExplosion.CustomBlockInteraction customBlockInteraction,
       float knockbackMultiplier
    ) {
-      super(pLevel, pSource, pToBlowX, pToBlowY, pToBlowZ, pRadius + 1.0F, pFire, BlockInteraction.KEEP);
+      super(
+         pLevel,
+         pSource,
+         Explosion.getDefaultDamageSource(pLevel, pSource),
+         teammateAwareCalculator(pSource),
+         pToBlowX,
+         pToBlowY,
+         pToBlowZ,
+         pRadius + 1.0F,
+         pFire,
+         BlockInteraction.KEEP,
+         ParticleTypes.EXPLOSION,
+         ParticleTypes.EXPLOSION_EMITTER,
+         SoundEvents.GENERIC_EXPLODE
+      );
       this.customBlockInteraction = customBlockInteraction;
       this.level = pLevel;
       this.source = pSource;
@@ -72,6 +89,44 @@ public abstract class CustomExplosion extends Explosion {
       this.z = pToBlowZ;
       this.radius = pRadius + 1.0F;
       this.knockbackMultiplier = knockbackMultiplier;
+   }
+
+   /**
+    * The KEEP/DESTROY path delegates to vanilla {@link Explosion#explode()}, which applies its own
+    * entity damage through this calculator. Zero the damage for FTB Teams teammates (and their
+    * Goety servants); all other damage keeps vanilla's entity-based calculation. The custom NONE
+    * path already skips teammates before its manual damage loop.
+    */
+   private static ExplosionDamageCalculator teammateAwareCalculator(@Nullable Entity source) {
+      ExplosionDamageCalculator delegate = source == null
+         ? new ExplosionDamageCalculator()
+         : new EntityBasedExplosionDamageCalculator(source);
+      return new ExplosionDamageCalculator() {
+         @Override
+         public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+            if (GunAllyHelper.isFtbTeammate(source, entity)) {
+               return false;
+            }
+            return delegate.shouldDamageEntity(explosion, entity);
+         }
+
+         @Override
+         public float getKnockbackMultiplier(Entity entity) {
+            if (GunAllyHelper.isFtbTeammate(source, entity)) {
+               return 0.0F;
+            }
+            return delegate.getKnockbackMultiplier(entity);
+         }
+
+         @Override
+         public float getEntityDamageAmount(Explosion explosion, Entity entity) {
+            if (explosion instanceof CustomExplosion customExplosion
+               && GunAllyHelper.isFtbTeammate(customExplosion.source, entity)) {
+               return 0.0F;
+            }
+            return delegate.getEntityDamageAmount(explosion, entity);
+         }
+      };
    }
 
    public void explode() {
@@ -89,8 +144,11 @@ public abstract class CustomExplosion extends Explosion {
          EventHooks.onExplosionDetonate(this.level, this, list, (double)f2);
          Vec3 vec3 = new Vec3(this.x, this.y, this.z);
 
-         for (Entity entity : list) {
-            // Vanilla explosions damage living entities only. The copy in 1.20.1 ran for every entity, which
+   for (Entity entity : list) {
+      if (GunAllyHelper.isFtbTeammate(this.source, entity)) {
+         continue;
+      }
+      // Vanilla explosions damage living entities only. The copy in 1.20.1 ran for every entity, which
             // destroyed experience orbs and modded pickups (the maid mod's power points) that sat in the blast.
             if (entity instanceof LivingEntity && !entity.ignoreExplosion(this)) {
                double d12 = Math.sqrt(entity.distanceToSqr(vec3)) / (double)f2;

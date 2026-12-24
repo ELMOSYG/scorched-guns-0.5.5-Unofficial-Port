@@ -29,7 +29,7 @@ public class GunMobValues {
       elitesEnabled = (Boolean)Config.COMMON.gunnerMobs.eliteSpawning.get();
       eliteChance = (Double)Config.COMMON.gunnerMobs.eliteChance.get();
       armStructureSpawns = (Boolean)Config.COMMON.gunnerMobs.armStructureSpawns.get();
-      replaceVanillaWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceVanillaWeapons.get();
+   replaceVanillaWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceVanillaWeapons.get();
       replaceExistingWeapons = (Boolean)Config.COMMON.gunnerMobs.replaceExistingWeapons.get();
       replaceExistingArmor = (Boolean)Config.COMMON.gunnerMobs.replaceExistingArmor.get();
    }

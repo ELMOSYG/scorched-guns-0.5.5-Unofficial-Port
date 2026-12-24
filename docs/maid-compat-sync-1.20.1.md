@@ -2,7 +2,7 @@
 
 > 给负责 1.21.1 / NeoForge 侧（`scguns-0.5.5` 移植版内置的 `scg2_maid_compat`）的 agent。
 > 本文来自 1.20.1 分支（`E:\mod\SCG2_TLM\forge-1.20.1-47.4.10-mdk`）的实际改动与实测结论。
-> 目标：1.21.1 内置版本（当前 **1.2.3**）与 1.20.1 行为一致，并修掉两个已确认的 bug。
+> 目标：1.21.1 内置版本（当前 **1.3.0**）与 1.20.1 行为一致，并修掉已确认的问题。
 
 ---
 
@@ -11,9 +11,9 @@
 | 项 | 值 |
 |---|---|
 | 1.20.1 分支产物 | `scg2_maid_compat-1.2.1.jar`，**174464 B / SHA-256 前 16 位 `40FB61F69B8DD370` / 2026-11-10 17:30:51** |
-| 1.21.1 内置版本 | `scg2_maid_compat-neoforge-1.21.1-1.2.3`（Jar-in-Jar，位于移植版 `META-INF/jarjar/`）|
-| 1.21.1 已发布更新日志 | 1.2.2（气枪空气、配件槽、马格南归手枪、射程 48/32/20、键名 `rifle_search_radius`）|
-| 建议下一个版本号 | **1.2.4**（本文 1、3 节改完后）|
+| 1.21.1 内置版本 | `scg2_maid_compat-neoforge-1.21.1-1.3.0`（Jar-in-Jar，位于移植版 `META-INF/jarjar/`）|
+| 1.21.1 更新日志 | 已并入 `CHANGELOG-1.2.3.md` / `CHANGELOG-1.2.3-en.md` |
+| 下一个版本号 | **1.3.1** |
 
 > 注意：1.20.1 的配置键 `rifle_magnum_search_radius` 已改名为 `rifle_search_radius`，
 > 与 1.21.1 一致；旧 TOML 里的旧键值会被忽略（重新生成默认值 32）。
@@ -22,28 +22,40 @@
 
 ## 1. 必须改（有 bug / 两边行为不一致）
 
-### 1.1 弓 / 弩女仆被我们的走位逻辑污染（已确认，1.20.1 已修）
+### 1.1 切回弓 / 弩后被枪手模式留下的状态带着贴脸（2026-12-20，1.21.1 已修）
 
-**现象**：弓兵、弩兵会一路冲到敌人脸上再拉弓，不再保持距离。
+**现象**：女仆使用过一次「枪手」工作模式后，再切到弓 / 弩工作模式，会绕过 TLM 自己的走位、直接
+冲到敌人脸上射击。全新召唤的弓 / 弩女仆没有这个问题。
 
-**根因**：`MaidAttackStrafingTaskMixin`（mixin `MaidAttackStrafingTask`）在 `tick` 的 HEAD 处
-**无条件 `ci.cancel()`**，用我们自己的枪械走位替代——而 `MaidAttackStrafingTask` 是 **TLM 弓/弩攻击共用的行为**。
-我们的走位在 `dist > searchRadius()*0.5` 时朝前推进（约 2.5 格），于是中距离一路往上顶。
+**先前走错的修法（不要再使用）**：`MaidAttackStrafingTaskMixin` 覆盖 TLM 弓 / 弩共用的
+`MaidAttackStrafingTask`，后来只加 `isSC2Gun(...)` 门禁；又尝试过把 `getDefaultProjectileRange()`
+改成 `maid.searchRadius()`。两条路都在改 TLM 的弓 / 弩 AI（后者还会把 4 / 1.6 的阈值放大，
+实测有概率贴到 1 格内）。**1.21.1 已整个删除 `MaidAttackStrafingTaskMixin` 及其 mixin 注册，
+不再覆盖 TLM 的走位逻辑，也不改弓 / 弩的任何阈值。**
 
-**修法**（1.20.1 已落地，1.21.1 请照抄）：
+**这次的根因**：枪手任务写进脑内的战斗状态没有在退出任务时清干净，而 TLM 切任务时
+`refreshBrain()` 用 `brain.copyWithoutBehaviors()` 重建行为表，**会原样保留脑内记忆**。
+被弓 / 弩任务继承的包括 `ATTACK_TARGET`（绕过 TLM 的 `StartAttacking`，直接沿用枪手锁定的
+敌人）、`WALK_TARGET` / `LOOK_TARGET`、`CANT_REACH_WALK_TARGET_SINCE`；同时枪手交战时临时
+扩大的工作范围（restriction）租约也可能没归还。结果就是弓 / 弩任务按枪手的旧交战状态和旧范围走位，
+看起来像「切回弓弩后就往敌人脸上冲」。
 
-```java
-@Inject(method = "tick", at = @At("HEAD"), cancellable = true, remap = false)
-private void scg2tlm$onTick(ServerLevel level, EntityMaid maid, long gameTime, CallbackInfo ci) {
-    // 只在手持 SC2 枪械时接管；弓/弩直接 return（不 cancel），让 TLM 原 tick 继续跑
-    if (!SC2GunCompat.isSC2Gun(maid.getMainHandItem())) {
-        return;
-    }
-    ...
-}
-```
+**修法（只清枪手自己的状态，不接管弓 / 弩 AI）**：
 
-**验证**：弓兵/弩兵在 10~20 格保持距离并绕行射击；枪械女仆走位不变。
+1. `GunnerTaskLifecycle.observe(maid)` 由 `EntityMaid#tick` 的 HEAD 调用：记录每名女仆上一 tick 的
+   工作模式；发现从 `scg2_maid_compat:gun_attack` 切到别的任务时，调一次退出清理。
+2. `MaidSC2GunShootTask.onLeaveGunnerTask(maid)`：按女仆持久化的原值归还工作范围，清掉枪手任务的
+   静态换弹 / 目标 / 补搜状态，清 `ATTACK_TARGET`、`WALK_TARGET`、`LOOK_TARGET`、
+   `CANT_REACH_WALK_TARGET_SINCE`，停 navigation / strafe，并移除枪上的 `scg2tlm:` 临时标记。
+3. 不修改 TLM 的 `MaidAttackStrafingTask`、`MaidRangedWalkToTarget` 或任何距离 / 阈值；新任务的下一个
+   AI tick 看到的是干净的脑，由 TLM 自己重新索敌、走位。
+
+**验证（专用服务器，TLM 1.5.3，跟随模式）**：枪手模式对 18 格外的假人开火后切到弩任务，
+原先的 `ATTACK_TARGET` 不再被继承，弩女仆由 TLM 重新索敌，和主人保持约 11~12 格并绕行射击，
+不再进入近战距离；全新弩女仆保持同样的 ~10.5~12 格。弓 / 弩原版行为未改动。
+
+> 1.20.1 侧若也要修这一条，请照同样思路：**不要再保留 / 复刻覆盖 TLM 走位任务的 mixin**；
+> 在枪手任务退出时归还工作范围并清掉它留下的目标 / 走位 / 注视记忆，再去验证「枪手一次 → 弓 / 弩」的切换。
 
 ### 1.2 坐下射击出现「双发扳机」（**用户决定暂不修**，仅保留诊断与修法备查）
 
@@ -105,6 +117,30 @@ if (mob instanceof EntityMaid airMaid && !maidAir(airMaid, gun, true)) {
 
 ---
 
+### 1.4 气枪每发扣费过多（1.20.1 已定位并修好，1.21.1 请自查）
+
+**现象**：一发只该扣 15（枪数据 `projectile.energyUse`），实际扣 165，且其他单发气枪同样。
+
+**1.20.1 已证实的结论**：
+
+- 气瓶的**权威值在缓存的 `AirStorage` 实例里**：`getAirStored(stack)` 走
+  `stack.getCapability(ForgeCapabilities.ENERGY)`，**不读 NBT**。
+  ⇒ **直接写 NBT `AirStored` 不会生效**（实测：写后回读仍是原值，气瓶数值一动不动）。
+  ⇒ 唯一有效的扣法是 `stack.getCapability(ForgeCapabilities.ENERGY).extractEnergy(cost, false)`，
+    与 SC2 玩家路径 `AirSourceHelper.consumeAir` 完全一致。
+- 扣费点必须在**开火前、每发一次**（`performGunAttack` 里、`AmmoCount` 判定之后）。
+  放在 `EntityJoinLevelEvent` 里按弹丸扣，会让霰弹枪一枪扣 N 次 —— 1.21.1 的
+  `MaidProjectileHandler` 目前正是按弹丸扣，**请核对是否已改成按发**。
+- `AirStorage.extractEnergy` **正确支持 `simulate`**（字节码 `ifne` 跳过扣减），
+  所以"只问不扣"（`hasAirForGun` / `cannotFight`）是安全的。
+- 写 `AirStored` 的只有 `AirStorage.updateAirTag`；全 jar 里它的调用方只有
+  `AirSourceHelper.consumeAir(Player)` 和兼容层自己 —— 女仆侧不会漏给别的路径。
+
+**请 1.21.1 自查三点**：① 扣费点是否在弹丸生成事件里（是 → 移到开火前）；② 是否用了 NBT 直写（是 → 改回 capability）；
+③ 实测"满罐 + 单发"的数值差是否等于枪数据 `energyUse`。
+
+---
+
 ## 2. 对齐项（1.20.1 已与 1.21.1 一致，请核对不要回退）
 
 | 项 | 1.20.1 现状 | 备注 |
@@ -128,10 +164,19 @@ if (mob instanceof EntityMaid airMaid && !maidAir(airMaid, gun, true)) {
 
 ## 3. 1.21.1 已有、1.20.1 没有（保持 1.21.1 的现状即可）
 
-1. **Create 背罐**：1.21.1 支持（`BacktankUtil`），1.20.1 未做（没有 Create 依赖）。
-   请**保持支持**，并确认两点：① `getAir` 与 `consumeAir` 操作同一份存储；② 扣费口径与 1.3 一致（每发一次）。
-2. **配置界面文案移入语言文件**：1.21.1 已完成，1.20.1 仍是内联字符串。
-   如果要在 1.20.1 侧也对齐，需要把 `SCG2TLMClothConfig` 里的 `Component.literal(...)` 换成语言键。
+1. **Create 背罐**：1.21.1 支持（`BacktankUtil`），1.20.1 **暂时无法实现**（2026-11-10 决定暂缓）。
+   原因：本机 1.20.1 实例**没有安装 Create**，拿不到 `BacktankUtil.getAir/consumeAir` 的真实签名；
+   盲写反射去「扣空气」风险很大（读得到扣不掉 = 无限空气，比不支持更糟）。
+   已知 0.5.5 里有 `ScorchedGuns.createLoaded` 标志，可作为将来「Create 是否加载」的开关。
+   请**保持 1.21.1 的支持**，并确认两点：① `getAir` 与 `consumeAir` 操作同一份存储；② 扣费口径与 1.3 一致（每发一次）。
+   （若要在 1.20.1 补齐：先装 Create → `javap` 确认签名 → 用 `ScorchedGuns.createLoaded` 网关 + `catch (Throwable)` 的可选机制接入。）
+2. **配置界面文案移入语言文件**：**两边都已完成（2026-11-10）**。
+   1.20.1 直接采用 1.21.1 的 `SCG2TLMClothConfig`，只做了三处 1.20.1 适配：
+   `BuiltInRegistries.SOUND_EVENT` → `ForgeRegistries.SOUND_EVENTS`；删掉 `idle_reload_delay`（1.20.1 分支没有这个配置项，
+   留着会让界面出现一个存不住的值）；`RIFLE_MAGNUM_SEARCH_RADIUS` → `RIFLE_SEARCH_RADIUS`（与 1.21.1 字段名一致）。
+   1.20.1 进一步把 **16 条长 tooltip** 也外部化了：键名 `scg2_maid_compat.config.tip.<字段小写>`，
+   中英各 16 条（两个 lang 文件现在各 **135** 键），`<b>` 统一换成 `§l`/`§r`（`<b>` 在 MC 里不会渲染）。
+   1.21.1 侧仍是内联中文，若要一致，可照抄 1.20.1 的 16 条英文（文件名 `SCG2TLMClothConfig.java` 已无 `Component.literal`）。
 
 ---
 

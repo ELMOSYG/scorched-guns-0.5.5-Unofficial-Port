@@ -1,6 +1,7 @@
 package top.ribs.scguns.entity.ai;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -16,8 +17,11 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.common.Gun;
+import top.ribs.scguns.network.PacketHandler;
+import top.ribs.scguns.network.message.S2CMessageGunSound;
 import top.ribs.scguns.event.GunEventBus;
 import top.ribs.scguns.init.ModEnchantments;
+import top.ribs.scguns.init.ModItems;
 import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunModifierHelper;
@@ -81,6 +85,23 @@ public final class MobGunFire {
    }
 
    /**
+    * Osborne-slug rounds (big_bore / ultra_knight_hawk / whizzbanger) deal 65-88 base damage per hit,
+    * and their custom projectile path is far too strong for mob shooters (a servant or a guard could
+    * delete a whole group with one magazine). They are disabled for every mob firing path; players can
+    * still use them normally through the player gun path.
+    */
+   public static boolean isOsborneRound(ItemStack stack) {
+      if (!(stack.getItem() instanceof GunItem gunItem)) {
+         return false;
+      }
+      Gun gun = gunItem.getModifiedGun(stack);
+      if (gun == null || gun.getProjectile() == null) {
+         return false;
+      }
+      return gun.getProjectile().getItem() == ModItems.OSBORNE_SLUG.get();
+   }
+
+   /**
     * Fires one shot, if the gun has one to fire. Returns whether a shot went off, so the caller's cadence
     * stays in charge of when the next attempt happens.
     */
@@ -96,6 +117,9 @@ public final class MobGunFire {
       Gun gun = gunItem.getModifiedGun(stack);
       if (gun == null || gun.getGeneral() == null) {
          gun = gunItem.getGun();
+      }
+      if (isOsborneRound(stack)) {
+         return false;
       }
 
       rotateToFace(shooter, target);
@@ -152,20 +176,30 @@ public final class MobGunFire {
          return;
       }
 
-      float volume = (Integer)Config.COMMON.gameplay.mobGunfireVolume.get() - 0.5F;
-      float pitch = 0.9F + shooter.level().getRandom().nextFloat() * 0.2F;
-      shooter
-         .level()
-         .playSound(
-            null,
-            shooter.getX(),
-            shooter.getY() + (double)shooter.getEyeHeight(),
-            shooter.getZ(),
-            SoundEvent.createVariableRangeEvent(sound),
-            SoundSource.HOSTILE,
-            volume,
-            pitch
-         );
+      // Do not play this through vanilla Level#playSound: the old mobGunfireVolume - 0.5
+      // (= 7.5 at the default 8) became the vanilla attenuation distance (max(volume, 1) * 16 =
+      // 120 blocks) and stayed above gain 1.0 for ~100 blocks, so a mob's gunshot was just as loud
+      // far away as next to the shooter. Send it through the same S2CMessageGunSound path as
+      // player shots so client GunShotSound applies its distance curve over gunShotMaxDistance.
+      // mobGunfireVolume keeps its 1..10 range with 8 = 1.0x so existing config values still make
+      // sense; it is a loudness multiplier, not an attenuation range.
+      if (!(shooter.level() instanceof ServerLevel serverLevel)) {
+         return;
+      }
+      float volume = Math.max(0.0F, (float)(Integer)Config.COMMON.gameplay.mobGunfireVolume.get() / 8.0F);
+      float pitch = 0.9F + serverLevel.getRandom().nextFloat() * 0.2F;
+      double soundX = shooter.getX();
+      double soundY = shooter.getY() + (double)shooter.getEyeHeight();
+      double soundZ = shooter.getZ();
+      double radius = GunModifierHelper.getModifiedFireSoundRadius(stack, (Double)Config.SERVER.gunShotMaxDistance.get());
+      S2CMessageGunSound message = new S2CMessageGunSound(
+         sound, SoundSource.HOSTILE, (float)soundX, (float)soundY, (float)soundZ, volume, pitch,
+         shooter.getId(), false, false
+      );
+      PacketHandler.getPlayChannel().sendToNearbyPlayers(
+         () -> com.mrcrayfish.framework.api.network.LevelLocation.create(serverLevel, soundX, soundY, soundZ, radius),
+         message
+      );
    }
 
    private static void rotateToFace(Mob shooter, LivingEntity target) {

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.Map.Entry;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.common.Tags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
@@ -32,10 +35,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult.Type;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.common.network.ServerPlayHandler;
 import top.ribs.scguns.init.ModTags;
+import top.ribs.scguns.interfaces.IHeadshotBox;
 
 public class BeamHandlerCommon {
    public BeamHandlerCommon() {
@@ -74,9 +79,8 @@ public class BeamHandlerCommon {
             if (blockHit.getType() == Type.MISS) {
                EntityHitResult entityHit = ServerPlayHandler.rayTraceEntities(world, shooter, currentPos, nextEndVec);
                if (entityHit != null) {
-                  BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult extendedEntityHit = BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult.fromEntityHitResult(
-                     entityHit
-                  );
+                  BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult extendedEntityHit =
+                     createEntityHitResult(world, shooter, entityHit, currentPos, nextEndVec);
                   extendedEntityHit.setDamageMultiplier(remainingDamageMultiplier);
                   return extendedEntityHit;
                }
@@ -88,9 +92,8 @@ public class BeamHandlerCommon {
             if (!isGlassBlock(hitState)) {
                EntityHitResult entityHit = ServerPlayHandler.rayTraceEntities(world, shooter, currentPos, blockHit.getLocation());
                if (entityHit != null) {
-                  BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult extendedEntityHit = BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult.fromEntityHitResult(
-                     entityHit
-                  );
+                  BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult extendedEntityHit =
+                     createEntityHitResult(world, shooter, entityHit, currentPos, blockHit.getLocation());
                   extendedEntityHit.setDamageMultiplier(remainingDamageMultiplier);
                   return extendedEntityHit;
                }
@@ -111,6 +114,57 @@ public class BeamHandlerCommon {
          return BlockHitResult.miss(
             endVec, Direction.UP, new BlockPos(Mth.floor(endVec.x), Mth.floor(endVec.y), Mth.floor(endVec.z))
          );
+      }
+
+      /**
+       * Builds the beam's entity hit and promotes it to a headshot when the bullet's own frame
+       * geometry test hits the target's head box. Mirrors ProjectileEntity#getHitResult's headshot
+       * rule (same head boxes, head may be at most 0.5 blocks behind the body hit, same config
+       * gates) so beam guns share the projectile headshot system instead of silently ignoring it.
+       */
+      private static BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult createEntityHitResult(
+         Level world, Entity shooter, EntityHitResult bodyHit, Vec3 rayStart, Vec3 rayEnd
+      ) {
+         ExtendedEntityHitResult result = ExtendedEntityHitResult.fromEntityHitResult(bodyHit);
+         if (!(bodyHit.getEntity() instanceof LivingEntity living)) {
+            return result;
+         }
+         boolean headshotsAllowed = shooter instanceof Player
+            || (Boolean)Config.COMMON.gameplay.mobGunHeadshots.get();
+         if (!(Boolean)Config.COMMON.gameplay.enableHeadShots.get() || !headshotsAllowed) {
+            return result;
+         }
+         IHeadshotBox<LivingEntity> headshotBox = BoundingBoxManager.getHeadshotBoxes(living.getType());
+         if (headshotBox == null) {
+            return result;
+         }
+         AABB headBox = headshotBox.getHeadshotBox(living);
+         if (headBox == null) {
+            return result;
+         }
+
+         AABB bodyBox = living.getBoundingBox();
+         // Same small player height allowance as the projectile head-box path.
+         if (living instanceof Player && !living.isCrouching()) {
+            bodyBox = bodyBox.expandTowards(0.0, 0.0625, 0.0);
+         }
+         headBox = headBox.move(bodyBox.getCenter().x, bodyBox.minY, bodyBox.getCenter().z);
+
+         Optional<Vec3> headLocal = headBox.clip(rayStart, rayEnd);
+         if (headLocal.isEmpty()) {
+            double grow = (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get();
+            headLocal = headBox.inflate(grow, 0.0, grow).clip(rayStart, rayEnd);
+         }
+         if (headLocal.isPresent()) {
+            double headDistance = rayStart.distanceTo(headLocal.get());
+            double bodyDistance = rayStart.distanceTo(bodyHit.getLocation());
+            if (headDistance - bodyDistance < 0.5) {
+               ExtendedEntityHitResult headshot = new ExtendedEntityHitResult(living, headLocal.get());
+               headshot.setHeadshot(true);
+               return headshot;
+            }
+         }
+         return result;
       }
 
       private static boolean isGlassBlock(BlockState state) {
@@ -301,6 +355,7 @@ public class BeamHandlerCommon {
 
       public static class ExtendedEntityHitResult extends EntityHitResult {
          private double damageMultiplier = 1.0;
+         private boolean headshot;
 
          public ExtendedEntityHitResult(Entity entity, Vec3 location) {
             super(entity, location);
@@ -312,6 +367,14 @@ public class BeamHandlerCommon {
 
          public double getDamageMultiplier() {
             return this.damageMultiplier;
+         }
+
+         public void setHeadshot(boolean headshot) {
+            this.headshot = headshot;
+         }
+
+         public boolean isHeadshot() {
+            return this.headshot;
          }
 
          public static BeamHandlerCommon.BeamMiningManager.ExtendedEntityHitResult fromEntityHitResult(EntityHitResult original) {

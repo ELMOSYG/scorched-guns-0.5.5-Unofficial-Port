@@ -602,6 +602,8 @@ public class Config {
       public final DoubleValue growBoundingBoxAmount;
       public final BooleanValue enableHeadShots;
       public final DoubleValue headShotDamageMultiplier;
+      public final BooleanValue mobGunCrits;
+      public final BooleanValue mobGunHeadshots;
       public final BooleanValue ignoreLeaves;
       public final DoubleValue knockbackStrength;
       public final BooleanValue improvedHitboxes;
@@ -622,6 +624,7 @@ public class Config {
       public final DoubleValue mobFireRateMultiplier;
       public final DoubleValue mobBurstDelayMultiplier;
       public final DoubleValue mobGunDamageMultiplier;
+      public final DoubleValue maidGunDamageMultiplier;
       public final DoubleValue cogBeaconSpawnChance;
       public final DoubleValue physicsStructureImpulse;
       public final DoubleValue physicsStructureMaxSpeed;
@@ -675,6 +678,14 @@ public class Config {
             .define("enableHeadShots", true);
          this.headShotDamageMultiplier = builder.comment("The value to multiply the damage by if projectile hit the players head")
             .defineInRange("headShotDamageMultiplier", 1.25, 1.0, Double.MAX_VALUE);
+         this.mobGunCrits = builder.comment(
+               "Allow non-player shooters (mobs, maids, guards) to roll gun critical hits. Default true restores the 0.5.5 behaviour; set false to restrict critical hits to players."
+            )
+            .define("mobGunCrits", true);
+         this.mobGunHeadshots = builder.comment(
+               "Allow non-player shooters to score headshots and receive the headshot damage bonus. Default true restores the 0.5.5 behaviour; set false to restrict headshots to players. enableHeadShots must also be true."
+            )
+            .define("mobGunHeadshots", true);
          this.ignoreLeaves = builder.comment("If true, projectiles will ignore leaves when checking for collision").define("ignoreLeaves", true);
          this.knockbackStrength = builder.comment(
                "Sets the strength of knockback when shot by a bullet projectile. Knockback must be enabled for this to take effect. If value is equal to zero, knockback will use default minecraft value"
@@ -728,6 +739,11 @@ public class Config {
                "Global multiplier for mob gun damage. 1.0 = normal damage, 0.5 = half damage, 2.0 = double damage. Affects all projectile damage from mobs."
             )
             .defineInRange("mobGunDamageMultiplier", 1.0, 0.01, 100.0);
+         this.maidGunDamageMultiplier = builder.comment(
+               "Damage multiplier for Touhou Little Maid gunfire, independent of the normal mob gun difficulty penalty.",
+               "1.0 = the gun's listed damage, 0.75 = 75% damage. Applies to maid projectiles and beam guns; does not affect melee attacks."
+            )
+            .defineInRange("maidGunDamageMultiplier", 0.75, 0.01, 100.0);
          this.cogBeaconSpawnChance = builder.comment(
                "Chance (0.0 to 1.0) that Cog enemies will spawn a Signal Beacon on death. Set to 0.0 to disable beacon spawning from Cog deaths."
             )
@@ -1218,6 +1234,7 @@ public class Config {
       public final DoubleValue hitSoundVolume;
       public final DoubleValue hitSoundPitch;
       public final DoubleValue impactSoundDistance;
+      public final DoubleValue gunSoundVolume;
 
       public Sounds(Builder builder) {
          super();
@@ -1240,6 +1257,11 @@ public class Config {
             .defineInRange("hitSoundPitch", 1.8, 0.5, 2.0);
          this.impactSoundDistance = builder.comment("The maximum distance impact sounds from bullet can be heard")
             .defineInRange("impactSoundDistance", 32.0, 0.0, 32.0);
+         this.gunSoundVolume = builder.comment(
+               "Client-side volume multiplier for Scorched Guns gun sounds (shots, pre-fire and reloads) from every shooter.",
+               "1.0 = original volume, 0.7 = 70%, 0.0 = silent. Only affects this client."
+            )
+            .defineInRange("gunSoundVolume", 0.7, 0.0, 2.0);
          builder.pop();
       }
    }

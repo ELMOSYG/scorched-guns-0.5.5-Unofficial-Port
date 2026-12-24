@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 
@@ -144,7 +145,10 @@ public class PlasmaProjectileEntity extends ProjectileEntity {
             );
          DamageSource splashSource = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.getShooter());
 
-         for (LivingEntity target : nearbyEntities) {
+        for (LivingEntity target : nearbyEntities) {
+            if (GunAllyHelper.isFtbTeammate(this, target)) {
+                continue;
+            }
             double distance = target.position().distanceTo(center);
             if (!(distance > 2.0)) {
                float distanceRatio = (float)(distance / 2.0);

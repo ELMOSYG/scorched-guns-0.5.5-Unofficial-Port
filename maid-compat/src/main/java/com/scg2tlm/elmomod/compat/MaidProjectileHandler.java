@@ -65,8 +65,9 @@ public class MaidProjectileHandler {
             return;
         }
 
-        if (!projectile.getPersistentData().contains("AIDamageScale")) return;
-        projectile.getPersistentData().putFloat("AIDamageScale", 1.0f);
+        // AIGunEvent has already written the maid-specific gun damage multiplier into AIDamageScale.
+        // Do not overwrite it with 1.0: maids skip the non-player difficulty penalty, but they still
+        // use their own configured gun damage multiplier (default 0.75).
     }
 
     @SubscribeEvent

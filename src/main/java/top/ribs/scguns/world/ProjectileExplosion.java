@@ -25,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import top.ribs.scguns.util.ScEnchants;
+import top.ribs.scguns.util.GunAllyHelper;
 
 public abstract class ProjectileExplosion extends Explosion {
    private static final ExplosionDamageCalculator DEFAULT_CONTEXT = new ExplosionDamageCalculator();
@@ -127,8 +128,11 @@ public abstract class ProjectileExplosion extends Explosion {
       EventHooks.onExplosionDetonate(this.world, this, entities, (double)radius);
       Vec3 explosionPos = new Vec3(this.x, this.y, this.z);
 
-      for (Entity entity : entities) {
-         if (!entity.ignoreExplosion(this)) {
+   for (Entity entity : entities) {
+      if (GunAllyHelper.isFtbTeammate(this.exploder, entity)) {
+         continue;
+      }
+      if (!entity.ignoreExplosion(this)) {
             double strength = Math.sqrt(entity.distanceToSqr(explosionPos)) / (double)radius;
             if (!(strength > 1.0)) {
                double deltaX = entity.getX() - this.x;
@@ -184,4 +188,9 @@ public abstract class ProjectileExplosion extends Explosion {
    }
 
    protected abstract float getEntityDamageAmount(Entity var1, double var2);
-}
+
+   /** The projectile (or other source entity) that caused this explosion, for friendly-fire checks. */
+   protected Entity getExploder() {
+      return this.exploder;
+   }
+   }

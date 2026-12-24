@@ -1,4 +1,5 @@
 package top.ribs.scguns.entity.projectile;
+import top.ribs.scguns.util.GunAllyHelper;
 
 
 import top.ribs.scguns.util.ScEnchants;
@@ -340,8 +341,11 @@ public class BouncyGrenadeRoundEntity extends ProjectileEntity {
       List<Entity> entities = world.getEntitiesOfClass(Entity.class, searchBox);
       DamageSource damageSource = ModDamageTypes.Sources.projectile(world.registryAccess(), sourceEntity, this.getShooter());
 
-      for (Entity entity : entities) {
-         if (!ExplosionHelper.ignoresExplosion(entity)) {
+        for (Entity entity : entities) {
+            if (GunAllyHelper.isFtbTeammate(sourceEntity, entity)) {
+                continue;
+            }
+            if (!ExplosionHelper.ignoresExplosion(entity)) {
             double distance = Math.sqrt(entity.distanceToSqr(explosionPos));
             if (!(distance >= (double)damageRadius)) {
                float damageMultiplier = 1.0F - (float)(distance / (double)damageRadius);

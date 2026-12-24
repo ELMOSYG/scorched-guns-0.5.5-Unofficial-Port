@@ -2,6 +2,8 @@ package top.ribs.scguns.mixin.client;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -22,16 +24,8 @@ import top.ribs.scguns.item.GunItem;
  * Poses a mob's arms around the gun it is holding.
  *
  * <p>Vanilla does exactly this for the crossbow: {@code HumanoidModel.ArmPose.CROSSBOW_HOLD} sets the arms near
- * -90 degrees and then adds the head rotation on top, which is what makes a crossbow follow a target up and down
- * instead of always pointing level. This mixin is the same idea for guns, with per-family rest angles because
- * skeletons, piglins and witches do not hold their arms the same way.</p>
- *
- * <p>Two problems in the previous version are fixed here. The angles were fixed, so a gun only ever pointed
- * straight ahead no matter where the target was. And while crouching it added {@code +0.4} radians to both arms:
- * that constant comes from vanilla's own crouch handling, where it stops <i>hanging</i> arms from sinking into the
- * body, but on an arm already raised to -90 degrees it pressed the barrel into the floor. That sign is inverted
- * here, and the crouch pose is in any case only used while reloading now (see {@code GuardGunAttackGoal}), where a
- * lowered muzzle is what the pose should look like.</p>
+ * -90 degrees and then adds the head rotation on top. This mixin is the same idea for guns, with per-family rest
+ * angles for skeletons, piglins and witches.</p>
  */
 @Mixin({HumanoidModel.class})
 public abstract class MixinHumanoidModel {
@@ -60,6 +54,13 @@ public abstract class MixinHumanoidModel {
          if (mainHand.getItem() instanceof GunItem) {
             // Zombies and illagers are drawn by their own models, which this mixin does not touch.
             if (!(entity instanceof Zombie) && !(entity instanceof AbstractIllager)) {
+               // Goety's skeleton servants (and other Goety humanoids) are driven by the Goety
+               // compat addon's own arm poses. Leave every goety-namespace mob to Goety.
+               ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+               if (typeId != null && "goety".equals(typeId.getNamespace())) {
+                  return;
+               }
+
                this.applyGunHoldingPose(mob);
             }
          }
@@ -101,15 +102,8 @@ public abstract class MixinHumanoidModel {
          offRoll = 0.0F;
       }
 
-      // The whole point: the arms follow the head, so the gun tracks a target above or below the mob the way a
-      // crossbow does. The head rotation is already relative to a body that faces the target.
       float headPitch = this.head.xRot;
       float headYaw = this.head.yRot;
-
-      // No crouch compensation at all. Vanilla's crouch pose tips the body and the arm hierarchy with it, so
-      // adding the constant made the barrel dive at the floor and inverting it swung the barrel at the sky: the
-      // arm is already at -90 degrees, and the value vanilla uses (+0.4) exists for arms that hang at zero. The
-      // crouch is only used while reloading anyway (GuardGunAttackGoal), where a lowered muzzle is correct.
       float crouchCompensation = 0.0F;
 
       this.rightArm.visible = true;

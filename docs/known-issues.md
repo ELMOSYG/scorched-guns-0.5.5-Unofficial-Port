@@ -294,10 +294,12 @@ public static boolean useIsUnrestricted(LivingEntity entity) {
 3. 加一个通用配置（类似守卫那条），默认“只给空手或原版武器的生物发枪”；
 4. 结构生成器（如 Iron's Spells 的 spawner）可以在自己的怪上打标签，让本模组跳过。
 
-**现状（1.2.1 起缓解）**：结构或命令摆放的生物直接跳过，不再被标记为持枪生物；自然生成的怪默认只替换空手或原版武器、只在空槽放护甲。守卫村民的代码换装路径已删除，枪械只由战利品表提供。
-需要旧行为（每个被标记的怪都发枪/换甲）的整合包可以在配置的持枪生物段打开“允许替换已有武器 / 允许替换已有护甲”。
-仍存在的缺口：如果某些怪出生时主手为空但确实带着别的 mod 的重要装备逻辑（例如靠 NBT 记录的武器），目前没有逐
-生物白名单，只能靠数据包把该生物移出 `gunner_mobs.json` 或继续用配置关掉替换。
+**现状（2026-12-21 更新）**：已撤销「结构 / 命令生成的生物不做枪手判定」的豁免（删除 `armStructureSpawns`）。
+结构的灾厄村民等现在也会正常掷枪手，不会再因为整片结构全是原版武器而让难度过低。
+能否换枪仍由 `replaceVanillaWeapons` / `replaceExistingWeapons` 决定：默认只替换原版命名空间的武器（空手
+也可以），其他 mod 的武器、法器和任务物品仍保留；护甲默认只填空槽。守卫村民的代码换装路径仍已删除。
+剩下唯一的缺口是某些怪出生时主手为空但带着别的重要装备逻辑（比如靠 NBT 记录的武器），没有逐生物白名单；
+只能从 `gunner_mobs.json` 移出该生物类型，或让整合包关闭替换。
 
 ## [原作] 贯穿弹的穿透在飞行途中接近无限
 
@@ -406,3 +408,32 @@ Curios）时是否复现、相关视频或截图。**状态**：⇒ 第 1 条已
 **需要的取证**：模组列表、`latest.log`、是否只在举盾时不可见、单机/服务器、只装 scguns + 前置时是否复现。
 
 **状态**：⇒ 已记录，等待报告者信息；暂不改代码。
+
+## [未确认] COG 小兵 tick 占用偏高（疑似数量堆积）
+
+**来源**：2026-12-21 玩家 Spark 截图（`scguns 1.1.5+1.2.3`，取样里 Server thread 2.48%）。
+
+**截图里的占用**（占总样本）：
+
+- `CogMinionEntity.tick` **0.69%**，约是该样本 Server thread 的 28%
+- 其下主要是 `Monster.aiStep` 0.58%、`LivingEntity.aiStep` 0.55%、`LivingEntity.travel` 0.36%、
+  `handleRelativeFrictionAndCalculateMovement` 0.32%、`Entity.move` 0.29%，还有 `serverAiStep` 0.19%
+- 同一张图另有 `ProjectileEntity.tick` 0.41%、`BatGlowberryGoal.canUse` 0.36%、`MobGunFire.fire` 0.20%、
+  `SulfurheadEntity.tick` 0.15%、`TraumaUnitEntity.tick` 0.12%
+
+**已核对**：`CogMinionEntity.tick` 服务端额外逻辑只有攻击倒计时（攻击时递减，到 6 时命中一次）；
+动画只在客户端。它没有自定义 travel/寻路/大范围搜索；截图的大头是原版 `LivingEntity.travel` → `Entity.move`
+物理移动。也就是说目前没有看到像 Goety 厨师那样的一条“每 tick 扫全配方表”的固定昂贵路径；
+更像 Cog 小兵同时存活数量多，把普通的逐实体移动成本放大了。
+
+可能的数量来源：自然生成 `cog_minion_biome_modifier.json`（`#c:is_general`，weight **34**，每组 1）
+、`treated_brass_raid` 的 henchman（weight 5）、结构里的 cog_minion spawner。尚未统计世界中实体数，
+也没有确认是哪一种来源。
+
+另：`BatGlowberryGoal.canUse` 0.36% 是独立热点——它每 20 次随机检查触发一次 17×17×17 的
+`findNearbyGlowBerry` 方块扫描，蝙蝠多时也要留意，但和 COG 小兵无关。
+
+**待取证 / 下一步**：用 Spark 看 `scguns:cog_minion` 实体数量；比较清掉/不刷小兵时是否消失；
+若是数量问题，再评估自然生成权重/结构刷怪笼/袭击增援的上限，不要先改 tick 逻辑。
+
+**状态**：⇒ 仅记录，未改代码、未复现。

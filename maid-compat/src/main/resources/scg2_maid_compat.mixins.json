@@ -19,7 +19,6 @@
     "EntityMaidTaskDataInvoker",
     "GunAttackGoalMixin",
     "GunnerMobSpawnerMixin",
-    "MaidAttackStrafingTaskMixin",
     "MaidPickupEntitiesTaskMixin",
     "PolarGeneratorBlockEntityMixin",
     "ProjectileEntityMixin",

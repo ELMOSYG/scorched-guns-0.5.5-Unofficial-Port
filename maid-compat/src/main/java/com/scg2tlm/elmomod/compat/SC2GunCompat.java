@@ -66,6 +66,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.controller.Animat
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import top.ribs.scguns.common.Gun;
+import top.ribs.scguns.common.GunBurstPolicy;
 import top.ribs.scguns.common.Gun.WeaponType;
 import top.ribs.scguns.common.GripType;
 import top.ribs.scguns.init.ModTags;
@@ -439,15 +440,46 @@ public final class SC2GunCompat {
         // 不代跑的话电热自动炮的女仆热量恒定，射速惩罚永远停在当前那档（用户报的现象）。
         onEnergyGunFired(gun);
 
-        int bursts = general.getBurstAmount();
-        if (bursts > 1) {
-            int shotInBurst = NbtHelper.getOrCreateTag(gun).getInt("scg2tlm:burst_shot");
-            shotInBurst++;
-            if (shotInBurst >= bursts) {
-                NbtHelper.getOrCreateTag(gun).putInt("scg2tlm:burst_shot", 0);
-                return Math.max(general.getBurstCooldown(), rate * 2);
+        // Goety-compat burst cadence, now configurable for maids. Automatic and other non-BURST guns
+        // fire a short burst (default 3-8 shots) and pause (default 4-8 ticks) AFTER the last shot's
+        // normal cooldown has elapsed. Authored BURST guns keep burstAmount and burstCooldown plus the
+        // configured extra pause, also after that cooldown. Line-infantry volleys use their own interval.
+        if (!isLineInfantryGun(gun)) {
+            Gun burstGun = modifiedGun != null ? modifiedGun : gunItem.getGun();
+            CompoundTag tag = NbtHelper.getOrCreateTag(gun);
+            if (SCG2TLMConfig.GUN_BURST_ENABLED.get()) {
+                int burstLeft = tag.getInt("scg2tlm:burst_shot");
+                if (burstLeft <= 0) {
+                    burstLeft = GunBurstPolicy.nextBurstSize(
+                            burstGun, maid.getRandom(),
+                            SCG2TLMConfig.GUN_BURST_MIN_SHOTS.get(),
+                            SCG2TLMConfig.GUN_BURST_MAX_SHOTS.get());
+                }
+                burstLeft--;
+                if (burstLeft <= 0) {
+                    tag.putInt("scg2tlm:burst_shot", 0);
+                    int pause = GunBurstPolicy.pauseAfterBurst(
+                            burstGun, maid.getRandom(),
+                            SCG2TLMConfig.GUN_BURST_MIN_PAUSE_TICKS.get(),
+                            SCG2TLMConfig.GUN_BURST_MAX_PAUSE_TICKS.get());
+                    // The burst pause starts after this shot's normal fire cooldown. Using max(rate, pause)
+                    // here made the pause invisible on slow semi-automatic guns whose rate exceeded it.
+                    return rate + pause;
+                }
+                tag.putInt("scg2tlm:burst_shot", burstLeft);
+            } else if (general.getBurstAmount() > 1) {
+                // Config off: restore the old pre-Goety-cadence maid behaviour. Only authored BURST
+                // guns still spend their own burstAmount / burstCooldown; other guns fire continuously.
+                int shotInBurst = tag.getInt("scg2tlm:burst_shot");
+                shotInBurst++;
+                if (shotInBurst >= general.getBurstAmount()) {
+                    tag.putInt("scg2tlm:burst_shot", 0);
+                    return Math.max(general.getBurstCooldown(), rate * 2);
+                }
+                tag.putInt("scg2tlm:burst_shot", shotInBurst);
+            } else {
+                tag.remove("scg2tlm:burst_shot");
             }
-            NbtHelper.getOrCreateTag(gun).putInt("scg2tlm:burst_shot", shotInBurst);
         }
 
         return rate;
