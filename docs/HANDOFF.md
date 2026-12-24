@@ -10766,3 +10766,21 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 部署：client mods、`E:\Server\mods`、`E:\mod\dist` 已移除 `scguns-1.2.3.jar`，安装 `scguns-1.2.5.jar`。1.2.3 最终版（3DA94B87）备份：`E:\mod\backups\turret-ally-20261224\scguns-1.2.3-final-turret-ally-ftb-3DA94B87.jar`；更早备份仍保留。
 - 源码同步 GitHub：commit/push 到 `origin main`（https://github.com/ELMOSYG/scorched-guns-0.5.5-Unofficial-Port），包含工作区所有当前源码/文档/工具改动、1.2.5 changelog 与版本号；安装日志 `neoforge-*.jar.log` 已加入 .gitignore，不作为源码提交。
 - 先前已说明的未实机验证限制仍适用；远程线上服需上传 `scguns-1.2.5.jar`，客户端同步并重启。
+
+
+---
+
+# 125. 1.2.5 更新日志补漏：光束爆头/反馈、非玩家枪声衰减及其他未列改动（2026-12-24 16:35）
+
+> 玩家：“非玩家生物枪声音效减小和激光武器爆头缺失和反馈修复，建议检查一下还有没有其他的改动没写”。
+
+对 `ffb5a22f..e108630a` 全部源码/handler 差异与 HANDOFF #86–#124 逐项核对，补入 1.2.5 的遗漏条目：
+1. **#109 光束武器爆头与命中反馈**：`ExtendedEntityHitResult.headshot` + `createEntityHitResult` 与弹丸同套 head box 判定；`calculateBeamDamage` 使用 headshot 倍率；暴击只掷一次；每次 `damaged` 都发 `S2CMessageProjectileHitEntity`（type 0/1/2，普通命中也有 hitmarker，爆头有爆头音效+crit marker）。非玩家光束爆头受 `mobGunHeadshots`/`enableHeadShots` 控制。AI 光束独立路径仍无爆头/暴击（原 HANDOFF #109 已注）。
+2. **#110 非玩家枪声距离衰减**：`MobGunFire.playFireSound` 从 `Level.playSound(volume 7.5, HOSTILE)` 改为 `S2CMessageGunSound`，volume=`mobGunfireVolume/8`（默认 8→1.0x），category=HOSTILE，radius 按消音器/配件修改的 `gunShotMaxDistance`；`ClientPlayHandler` 使用 `message.getCategory()` 与 `gunSoundVolume`，怪物/守卫/女仆/枪手与玩家共用 `GunShotSound` 距离曲线。
+3. **Osborne 弹对非玩家禁用**：`MobGunFire.isOsborneRound`（big_bore / ultra_knight_hawk / whizzbanger）在 `MobGunFire.fire`、`GuardGunAttackGoal.canUse`、`GuardVillagersCompat.isGuardGunUser`、`GunnerMobSpawner.assignGun`、`GuardEquipmentMixin` 全部拦住非玩家枪手；玩家路径正常。1.2.3 日志未写。
+4. **非玩家光束伤害倍率统一**：`AIGunEvent.getGunDamageMultiplier` — 女仆走 `maidGunDamageMultiplier`（默认 0.75），其它非玩家走 difficulty × `mobGunDamageMultiplier`；修掉警卫/掠夺者光束按玩家全额伤害、高于同枪子弹的问题。1.2.3 日志只写了女仆伤害倍率。
+5. **连锁闪电友伤**：`LightningProjectileEntity` 各搜索/跳转循环与 `GunAllyHelper.isFriendly`（射手/同主人宠物与 Goety 随从/同队/Guard Villagers/同类 Monster·Tamable）已加，1.2.3/1.2.5 日志此前均未写。
+6. **Goety 人形随从持枪姿势**：`MixinHumanoidModel` 对 `goety:` 命名空间实体直接 return，不再叠加 SCguns 通用持枪摆臂（交给 Goety 兼容模组）；避免手臂重叠。此前日志未写。
+7. **Viventrum 指南恢复（#95）**：移除错误的“获取与驯服”页、包裹提示，并恢复 page3 行为顺序“坐下 → 巡逻 → 跟随”；1.2.3 日志未提。
+- 已核对：`mobGunHeadshots`/`mobGunCrits`、`maidGunDamageMultiplier`、`gunSoundVolume`、burst 节奏、女仆 1.3.0、结构/命令枪手、GeckoLib 修复、macerator、模型/结构池/音效、撕裂/硫中毒伤害标签等均已在 1.2.3 日志中，无需重复。`bypasses_*` 标签删除/改名属“撕裂/硫中毒受保护与抗性影响”的同项。`GunMobValues` 仅缩进；guard 装备变更为 Osborne 禁配（已纳入第 3 条）。
+- 更新 `CHANGELOG-1.2.5.md` / `CHANGELOG-1.2.5-en.md`（追加上述条目，中文 11 条 + 说明，英文对应）；只改文档，jar 不变（`scguns-1.2.5.jar` 仍是 19,636,018 B / `3BB21496…`，client/E:\Server\mods/dist 已部署）。下一步 commit/push 文档到 GitHub。
