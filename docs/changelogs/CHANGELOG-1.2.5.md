@@ -1,6 +1,7 @@
 1.2.5 更新
 
 修复
+- 修复读取旧数据 / 结构模板中显式 `minecraft:air`（或 count=0）物品槽时，`scguns-nbt` 每个空槽都报 `Could not decode an item stack: Item must not be minecraft:air` 的问题：此前误以为 `ItemStack.OPTIONAL_CODEC` 会接受显式 air，实际上它只把空的 map 当作 optional；现在 `NbtHelper.itemFromTag` 在解码前先识别显式 air / 零数量槽，静默按空槽处理，真实解析错误仍会记录。
 - 修复炮塔在客户端也模拟开火导致的问题：炮塔瞄准显示仍由客户端计算，但开火、消耗弹药与生成子弹现在只在服务端执行；同时补齐客户端 FTB Teams 队伍读取、Goety/宠物 owner UUID 解析和炮塔 owner 同步。此前服务端已正确把 FTB 队友的随从判为友方而不开火，但客户端仍朝它瞄准并消耗自己那份弹药，出现无开火音效、无伤害、幽灵弹药/幽灵子弹。
 - 光束武器爆头与命中反馈：玩家光束现在与弹丸使用同一套头部判定，命中头部时正确触发爆头伤害倍率（headShotDamageMultiplier，默认 1.25）并显示对应爆头音效/hitmarker；命中反馈不再只在暴击时发送，普通命中也会收到反馈包；暴击只判定一次，暴击/爆头伤害与客户端反馈保持一致。非玩家光束爆头受 mobGunHeadshots 与 enableHeadShots 控制。
 - 非玩家枪声音效：怪物、守卫、女仆与持枪随从的枪声改走与玩家枪声相同的 GunShotSound 距离衰减曲线（默认 gunShotMaxDistance 100 格），远处枪声不再和近处一样响；mobGunfireVolume 现在表示响度倍率（默认 8 = 1.0x），声音分类保留为 HOSTILE，消音器等配件仍可缩短可听范围。

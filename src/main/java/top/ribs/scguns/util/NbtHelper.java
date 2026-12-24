@@ -177,9 +177,11 @@ public final class NbtHelper {
      * {@code NbtOps} instead. Unknown items decode to an empty stack, matching the
      * old behaviour of returning an empty stack for unparsable data.
      *
-     * <p>Decoding uses {@link ItemStack#OPTIONAL_CODEC}, so legacy data that stores an explicit
-     * {@code minecraft:air} slot (or a count of 0) reads back as {@link ItemStack#EMPTY} instead of
-     * being reported as an error.</p>
+     * <p>Legacy data that stores an explicit {@code minecraft:air} slot (or a count of 0) is
+     * recognised before decoding and reads back as {@link ItemStack#EMPTY} without a log entry.
+     * {@link ItemStack#OPTIONAL_CODEC} by itself is not enough: it only makes an <b>absent/empty</b>
+     * map optional, so a present air id is still validated by the strict {@code ITEM_NON_AIR_CODEC}
+     * and fails with "Item must not be minecraft:air".</p>
      */
     public static ItemStack itemFromTag(@Nullable CompoundTag tag) {
         return itemFromTag(tag, registryAccess);
@@ -190,19 +192,39 @@ public final class NbtHelper {
         if (tag == null || tag.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        // OPTIONAL_CODEC rather than CODEC: the strict one rejects minecraft:air and counts outside
-        // [1;99], which is exactly what legacy (1.20.1) container and inventory data contains. It made
-        // every world load print "Item must not be minecraft:air" once per such slot and drop the item.
-        // The optional codec decodes those to ItemStack.EMPTY, which is what this method already returns
-        // for unusable data, while genuine errors are still reported below.
+        // Legacy containers/inventories (and Sable/Ambush ship templates) can contain an explicit
+        // {id:"minecraft:air"} or a zero-count slot instead of an omitted slot. OPTIONAL_CODEC only
+        // covers an absent/empty map; a present air id still goes through ITEM_NON_AIR_CODEC and
+        // produces "Item must not be minecraft:air". Those slots are simply empty, not errors.
+        if (isEmptyStackTag(tag)) {
+            return ItemStack.EMPTY;
+        }
         var result = ItemStack.OPTIONAL_CODEC.parse(ops(provider), tag);
         if (result.error().isPresent()) {
+            if (result.error().get().message().contains("minecraft:air")) {
+                return ItemStack.EMPTY;
+            }
             LOGGER.error("Could not decode an item stack ({}); treating it as empty: {}",
                 describe(provider),
                 result.error().get().message());
             return ItemStack.EMPTY;
         }
         return result.result().orElse(ItemStack.EMPTY);
+    }
+
+    /**
+     * Explicit empty-slot representations written by legacy/1.20.1-format or template data.
+     * {@code count} is the 1.21 field name; {@code Count} is the 1.20.1 field name kept in some
+     * migrated NBT.
+     */
+    private static boolean isEmptyStackTag(CompoundTag tag) {
+        if ("minecraft:air".equals(tag.getString("id"))) {
+            return true;
+        }
+        if (tag.contains("count") && tag.getInt("count") <= 0) {
+            return true;
+        }
+        return !tag.contains("count") && tag.contains("Count") && tag.getInt("Count") <= 0;
     }
 
     /**

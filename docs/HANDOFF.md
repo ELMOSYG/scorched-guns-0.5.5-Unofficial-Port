@@ -10813,3 +10813,29 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 已替换 client mods / `E:\Server\mods` / `E:\mod\dist`；旧 1.2.5（3BB21496）备份：`E:\mod\backups\turret-clientfix-20261224\scguns-1.2.5-pre-turret-clientsync-3BB21496.jar`。
 - 编译成功；字节码确认 `TurretBlockEntity` 有 isClientSide 门控/resolveRootOwnerId、`FTBTeamsCompat` 有 `isClientManagerLoaded/getClientManager/getKnownPlayerTeams`、`GunAllyHelper` 有 `getOwnerId/getOwnerUUID/getPlayerByUUID`。**未实机验证**；远程服务端必须重新上传本 jar 并重启，客户端也要用新 jar 重启（旧服务端/旧客户端仍会复现）。
 - 验证：FTB 同队 A/B，A 炮塔（敌对模块）旁放 B 的 Goety 随从 / 普通僵尸 —— 随从不应被瞄准/开火，僵尸正常被瞄准开火；弹药不减少/不出现幽灵物品；A 用普通攻击/光束/爆炸仍正常。若仍出现，先确认服务端日志/模组列表实际加载的是新 hash 的 1.2.5，而不是旧 3BB21496。
+
+
+---
+
+# 127. 服务端 Ambush 事件日志：scguns-nbt 空气物品槽解析报错 + Sable 加载票据 Pointer null（2026-12-24 22:30）
+
+## 日志时间线
+- 22:26:25 Ambush 命令 `ambush:_pillager_plane_skeleton_gunships_skirmish`，22:26:34–22:29:09 多艘 Sable 船 assembled。
+- 22:26:29–22:30:19 Sable 反复 `Pointer is null for Sub-level loading ticket. This shouldn't happen- we won't be able to load the sub-level in on the next world load.`（约 28 次）；22:26:35 Ambush `Microstructure cleanup waiting ... reason=swivel_source ... children=1`。
+- 22:26:41–22:29:38 `服务器负载过高` 警告。
+- 22:30:19 保存 sub-levels；22:30:29–30 多个 `Worker-Main` 打印约 25 条 `scguns-nbt: Could not decode an item stack (with registry access); treating it as empty: Item must not be minecraft:air`。
+- 22:31:56 `lithostitched: No starting jigsaw scgextra:rrc_warship_back found`；spark 统计超时。
+
+## scguns-nbt 空气槽报错（已修；1.2.5 重新打包）
+- 根因：`NbtHelper.itemFromTag` 之前以为 `ItemStack.OPTIONAL_CODEC` 会接受显式 `{id:"minecraft:air"}`，其实 `ExtraCodecs.optionalEmptyMap(ItemStack.CODEC)` 只把**缺失/空 map** 变 optional；显式 air id 仍进入严格 `ITEM_NON_AIR_CODEC`，报 `Item must not be minecraft:air`。`itemFromTag` 本身已经以 EMPTY 返回，但每个槽都打 ERROR。
+- 触发数据：Sable/Ambush 船模板 / 旧容器数据里显式空气槽（或 count 0）；不是配置清理、也不是 Sable 自身。`itemFromTag` 的调用方包括 GunBench/GunShelf/MineUnit/SupplyScamp/AmmoBox/Gun 等。
+- 修法：`NbtHelper.itemFromTag` 解码前调用新增 `isEmptyStackTag(tag)`：`id == "minecraft:air"`、`count <= 0`、或 legacy `Count <= 0`（`count` 缺失时）直接返回 `ItemStack.EMPTY`，不记日志；错误信息仍含 `minecraft:air` 的兜底也静默返回空。真实解码错误继续 `LOGGER.error`。doc 注释同步修正。
+- 重打包 `build/libs/scguns-1.2.5.jar`：**19,637,489 B，SHA-256 `13F62FF0CE14105E50FC7820BB180F0928EFC0861A178C3632BBF3FE2967E8A1`**（版本仍 1.5.0+1.2.5；只多 222 B）。
+- 旧 75168032 备份：`E:\mod\backups\scguns-nbt-air-20261224\scguns-1.2.5-pre-nbtair-75168032.jar` 与 `scguns-1.2.5hotfix-pre-nbtair-75168032.jar`。
+- 已替换：`E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务端需要上传新 jar 并重启**（当前线上仍是旧 75168032 时仍会报这些 scguns-nbt 错误）。
+- 未实机验证；编译成功。运行后 22:30 类型的 scguns-nbt 报错应消失，且旧显式 air 槽仍按空槽处理；真正损坏的 NBT 仍会打印。
+
+## 其它问题（非 scguns；只记录，未改）
+- **Sable Pointer null**：来源 `SubLevelTicketsSavedData.save`（Sable 2.0.6）：tickets 保存时 `ServerSubLevel.getLastSerializationPointer()` 为 null，跳过 pointer 字段并报错 → 该 sub-level 下次世界加载时无法加载。由 Ambush 动态组船/清理期间创建票据触发，属于 Sable/Ambush 兼容问题；建议把带时间线的日志反馈给两者。`Microstructure cleanup waiting ... swivel_source ... children=1` 与 Ambush 清理等待一致，可能相关。
+- **服务器负载过高**：本次没有新的 Spark profile，无法确认热点；按 18:54–18:55 的客户端 17 次 stall 和 17:04 的 Spark（17.3 s/35 s 在 AnvilCraft `DeflectionRingBlockEntity.findFirstRing`），Ambush 骷髅/炮舰齐射时很可能再次命中同一 deflection-ring DDA 路径。需要服务器端 `/spark` 采样或新 profile 才能确认；若热点不同再单独查。
+- `lithostitched: No starting jigsaw scgextra:rrc_warship_back`：`scgextra` 结构池缺少起始模板（内容/版本问题）；`AttributeMap` 的 `forge:entity_gravity` / `forge:step_height_addition` 是旧属性名；均非 scguns。
