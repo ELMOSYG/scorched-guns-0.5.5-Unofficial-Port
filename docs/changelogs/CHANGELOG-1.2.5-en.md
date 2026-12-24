@@ -1,6 +1,7 @@
 1.2.5 changes
 
 Fixed
+- Fixed legacy/template item slots that explicitly store `minecraft:air` (or count 0) spamming `scguns-nbt: Could not decode an item stack: Item must not be minecraft:air` on world save/load. `ItemStack.OPTIONAL_CODEC` only makes an absent/empty map optional, not an explicit air id; `NbtHelper.itemFromTag` now recognises those empty-slot forms before decoding and returns `ItemStack.EMPTY` silently, while real decode errors are still logged.
 - Beam weapons now use the same head-hit test as projectiles: a player beam headshot applies headShotDamageMultiplier (default 1.25) and shows the headshot sound/hitmarker. Hit feedback is no longer sent only on critical hits; every damaging hit now receives the feedback packet, and criticals are rolled once so damage and client feedback agree. Non-player beam headshots are gated by mobGunHeadshots and enableHeadShots.
 - Non-player gun sounds now use the same GunShotSound distance attenuation curve as player gunshots (gunShotMaxDistance, default 100 blocks), so distant mob/guard/maid/gunner shots no longer sound as loud as close ones. mobGunfireVolume is now a loudness multiplier (default 8 = 1.0x), the category remains HOSTILE, and muzzle accessories/silencers can still shorten the audible range.
 - Osborne-slug guns (big_bore / ultra_knight_hawk / whizzbanger) are no longer handed to non-player shooters (mobs, maids, guards, raiders, etc.); players can still use them. This stops servants/guards from clearing groups with a magazine of high-damage Osborne rounds.
