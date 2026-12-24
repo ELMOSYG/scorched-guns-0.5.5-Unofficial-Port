@@ -67,8 +67,10 @@ import top.ribs.scguns.network.message.S2CMessageBulletTrail;
 import top.ribs.scguns.network.message.S2CMessageGunSound;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunModifierHelper;
+import top.ribs.scguns.util.PhysicsStructureHelper;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.ribs.scguns.util.ShieldHelper;
+import top.ribs.scguns.ScorchedGuns;
 
 public class ServerPlayHandler {
    public ServerPlayHandler() {
@@ -289,26 +291,56 @@ public class ServerPlayHandler {
       BeamWeaponHandler.stopBeam(player);
    }
 
-   public static EntityHitResult rayTraceEntities(Level world, Entity shooter, Vec3 startVec, Vec3 endVec) {
-      endVec.subtract(startVec).normalize();
-      double maxDistance = startVec.distanceTo(endVec);
-      AABB searchArea = new AABB(startVec, endVec).inflate(1.0);
-      Entity closestEntity = null;
-      Vec3 hitVec = null;
-      double minDistance = maxDistance;
+    public static EntityHitResult rayTraceEntities(Level world, Entity shooter, Vec3 startVec, Vec3 endVec) {
+        double maxDistance = startVec.distanceTo(endVec);
+        AABB searchArea = new AABB(startVec, endVec).inflate(1.0);
+        Entity closestEntity = null;
+        Vec3 hitVec = null;
+        double minDistance = maxDistance;
+        // A beam starts in world space, but Sable keeps the entity boxes (and the clip result) of a
+        // physics structure in that structure's own frame. Calling entityBB.clip(worldRay) for a
+        // target on a Sable ship therefore misses, and the world-space search box has to be handed
+        // to Sable's inclusive getter rather than being built from a local-frame hit point.
+        Object fromFrame = ScorchedGuns.physicsStructuresLoaded
+            ? PhysicsStructureHelper.frameAt(world, startVec)
+            : null;
 
-      for (Entity entity : world.getEntities(shooter, searchArea, entityx -> !entityx.isSpectator() && entityx.isPickable() && entityx.isAlive())) {
-         AABB entityBB = entity.getBoundingBox().inflate(0.3);
-         Optional<Vec3> optionalHit = entityBB.clip(startVec, endVec);
-         if (optionalHit.isPresent()) {
-            double distance = startVec.distanceTo(optionalHit.get());
-            if (distance < minDistance) {
-               minDistance = distance;
-               closestEntity = entity;
-               hitVec = optionalHit.get();
+        for (Entity entity : world.getEntities(shooter, searchArea, entityx -> !entityx.isSpectator() && entityx.isPickable() && entityx.isAlive())) {
+            Vec3 rayStart = startVec;
+            Vec3 rayEnd = endVec;
+            Object toFrame = ScorchedGuns.physicsStructuresLoaded
+                ? PhysicsStructureHelper.frameOf(entity)
+                : null;
+            if (ScorchedGuns.physicsStructuresLoaded && fromFrame != toFrame) {
+                Vec3 convertedStart = PhysicsStructureHelper.betweenFrames(startVec, fromFrame, toFrame);
+                Vec3 convertedEnd = PhysicsStructureHelper.betweenFrames(endVec, fromFrame, toFrame);
+                if (convertedStart == null || convertedEnd == null) {
+                    continue;
+                }
+                rayStart = convertedStart;
+                rayEnd = convertedEnd;
             }
-         }
-      }
+
+            AABB entityBB = entity.getBoundingBox().inflate(0.3);
+            Optional<Vec3> optionalHit = entityBB.clip(rayStart, rayEnd);
+            if (optionalHit.isPresent()) {
+                Vec3 worldHit = optionalHit.get();
+                if (toFrame != null) {
+                    // The clip ran in the target's structure frame; impact particles, hit markers
+                    // and the beam end point all need the world-space point.
+                    Vec3 projected = PhysicsStructureHelper.projectHitToWorld(world, worldHit);
+                    if (projected != null) {
+                        worldHit = projected;
+                    }
+                }
+                double distance = startVec.distanceTo(worldHit);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestEntity = entity;
+                    hitVec = worldHit;
+                }
+            }
+        }
 
       return closestEntity != null ? new EntityHitResult(closestEntity, hitVec) : null;
    }

@@ -38,9 +38,11 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult.Type;
 import top.ribs.scguns.Config;
+import top.ribs.scguns.ScorchedGuns;
 import top.ribs.scguns.common.network.ServerPlayHandler;
 import top.ribs.scguns.init.ModTags;
 import top.ribs.scguns.interfaces.IHeadshotBox;
+import top.ribs.scguns.util.PhysicsStructureHelper;
 
 public class BeamHandlerCommon {
    public BeamHandlerCommon() {
@@ -76,6 +78,13 @@ public class BeamHandlerCommon {
          for (double remainingDamageMultiplier = 1.0; distanceTraveled < maxDistance; distanceTraveled = currentPos.subtract(startVec).length()) {
             Vec3 nextEndVec = currentPos.add(direction.scale(maxDistance - distanceTraveled));
             BlockHitResult blockHit = world.clip(new ClipContext(currentPos, nextEndVec, Block.COLLIDER, Fluid.NONE, shooter));
+            // Sable's BlockGetter#clip returns a hit on a sub-level in that sub-level's local plot
+            // coordinates. currentPos is in world space; passing the local hit straight into the
+            // world-space entity query built a 20,000,000-block AABB, which Sable aborts (and logs).
+            // Project the impact point back to world space before every distance/ray use; the block
+            // position itself stays correct for getBlockState/mining because the sub-level lives in
+            // the same Level at its plot coordinates.
+            blockHit = projectBlockHitToWorld(world, blockHit);
             if (blockHit.getType() == Type.MISS) {
                EntityHitResult entityHit = ServerPlayHandler.rayTraceEntities(world, shooter, currentPos, nextEndVec);
                if (entityHit != null) {
@@ -117,6 +126,21 @@ public class BeamHandlerCommon {
       }
 
       /**
+       * Projects a block hit on a Sable sub-level from the structure's local frame into world space,
+       * keeping the block position/face untouched. Main-level hits are returned unchanged.
+       */
+      private static BlockHitResult projectBlockHitToWorld(Level world, BlockHitResult hit) {
+         if (!ScorchedGuns.physicsStructuresLoaded || hit == null || hit.getType() == Type.MISS) {
+            return hit;
+         }
+         Vec3 worldLocation = PhysicsStructureHelper.projectHitToWorld(world, hit.getLocation());
+         if (worldLocation == null || worldLocation.equals(hit.getLocation())) {
+            return hit;
+         }
+         return new BlockHitResult(worldLocation, hit.getDirection(), hit.getBlockPos(), hit.isInside());
+      }
+
+      /**
        * Builds the beam's entity hit and promotes it to a headshot when the bullet's own frame
        * geometry test hits the target's head box. Mirrors ProjectileEntity#getHitResult's headshot
        * rule (same head boxes, head may be at most 0.5 blocks behind the body hit, same config
@@ -148,18 +172,52 @@ public class BeamHandlerCommon {
          if (living instanceof Player && !living.isCrouching()) {
             bodyBox = bodyBox.expandTowards(0.0, 0.0625, 0.0);
          }
+
+         // The body/head boxes above are in the target entity's own frame. On a Sable structure
+         // that is the plot-local frame, while rayStart/rayEnd are world-space; convert the ray to
+         // the target frame exactly as ProjectileEntity#getHitResult does before clipping.
+         Vec3 rayStartLocal = rayStart;
+         Vec3 rayEndLocal = rayEnd;
+         Object toFrame = ScorchedGuns.physicsStructuresLoaded
+            ? PhysicsStructureHelper.frameOf(living)
+            : null;
+         if (toFrame != null) {
+            Object fromFrame = PhysicsStructureHelper.frameAt(world, rayStart);
+            if (fromFrame != toFrame) {
+               Vec3 convertedStart = PhysicsStructureHelper.betweenFrames(rayStart, fromFrame, toFrame);
+               Vec3 convertedEnd = PhysicsStructureHelper.betweenFrames(rayEnd, fromFrame, toFrame);
+               if (convertedStart != null && convertedEnd != null) {
+                  rayStartLocal = convertedStart;
+                  rayEndLocal = convertedEnd;
+               }
+            }
+         }
+         Vec3 bodyHitLocal = bodyHit.getLocation();
+         if (toFrame != null) {
+            Vec3 convertedBody = PhysicsStructureHelper.betweenFrames(bodyHitLocal, null, toFrame);
+            if (convertedBody != null) {
+               bodyHitLocal = convertedBody;
+            }
+         }
          headBox = headBox.move(bodyBox.getCenter().x, bodyBox.minY, bodyBox.getCenter().z);
 
-         Optional<Vec3> headLocal = headBox.clip(rayStart, rayEnd);
+         Optional<Vec3> headLocal = headBox.clip(rayStartLocal, rayEndLocal);
          if (headLocal.isEmpty()) {
             double grow = (Double)Config.COMMON.gameplay.growBoundingBoxAmount.get();
-            headLocal = headBox.inflate(grow, 0.0, grow).clip(rayStart, rayEnd);
+            headLocal = headBox.inflate(grow, 0.0, grow).clip(rayStartLocal, rayEndLocal);
          }
          if (headLocal.isPresent()) {
-            double headDistance = rayStart.distanceTo(headLocal.get());
-            double bodyDistance = rayStart.distanceTo(bodyHit.getLocation());
+            double headDistance = rayStartLocal.distanceTo(headLocal.get());
+            double bodyDistance = rayStartLocal.distanceTo(bodyHitLocal);
             if (headDistance - bodyDistance < 0.5) {
-               ExtendedEntityHitResult headshot = new ExtendedEntityHitResult(living, headLocal.get());
+               Vec3 headLocation = headLocal.get();
+               if (toFrame != null) {
+                  Vec3 projectedHead = PhysicsStructureHelper.projectHitToWorld(world, headLocation);
+                  if (projectedHead != null) {
+                     headLocation = projectedHead;
+                  }
+               }
+               ExtendedEntityHitResult headshot = new ExtendedEntityHitResult(living, headLocation);
                headshot.setHeadshot(true);
                return headshot;
             }

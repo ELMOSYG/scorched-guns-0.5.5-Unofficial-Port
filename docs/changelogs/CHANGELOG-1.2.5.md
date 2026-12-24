@@ -1,6 +1,7 @@
 1.2.5 更新
 
 修复
+- 修复光束武器命中 Sable 物理结构时触发 `Sable: Aborting entity get for abnormally large AABB` 的兼容问题：Sable 的 `BlockGetter#clip` 返回的是 sub-level 局部坐标（plot 约 2048 万格）的 `BlockHitResult`，`BeamMiningManager.getBeamHitResult` 把它直接与世界坐标的 beam 起点拼成 AABB 去做实体查询。现在先把 Sable 局部命中点投影回世界坐标再做 beam 实体射线检测；实体命中与爆头盒计算也按目标实体所在的 Sable frame 转换射线，返回的命中点统一为世界坐标，光束对 Sable 结构 / 实体与特效位置恢复正确，不再刷 20M 格 AABB 错误。
 - 修复读取旧数据 / 结构模板中显式 `minecraft:air`（或 count=0）物品槽时，`scguns-nbt` 每个空槽都报 `Could not decode an item stack: Item must not be minecraft:air` 的问题：此前误以为 `ItemStack.OPTIONAL_CODEC` 会接受显式 air，实际上它只把空的 map 当作 optional；现在 `NbtHelper.itemFromTag` 在解码前先识别显式 air / 零数量槽，静默按空槽处理，真实解析错误仍会记录。
 - 修复炮塔在客户端也模拟开火导致的问题：炮塔瞄准显示仍由客户端计算，但开火、消耗弹药与生成子弹现在只在服务端执行；同时补齐客户端 FTB Teams 队伍读取、Goety/宠物 owner UUID 解析和炮塔 owner 同步。此前服务端已正确把 FTB 队友的随从判为友方而不开火，但客户端仍朝它瞄准并消耗自己那份弹药，出现无开火音效、无伤害、幽灵弹药/幽灵子弹。
 - 光束武器爆头与命中反馈：玩家光束现在与弹丸使用同一套头部判定，命中头部时正确触发爆头伤害倍率（headShotDamageMultiplier，默认 1.25）并显示对应爆头音效/hitmarker；命中反馈不再只在暴击时发送，普通命中也会收到反馈包；暴击只判定一次，暴击/爆头伤害与客户端反馈保持一致。非玩家光束爆头受 mobGunHeadshots 与 enableHeadShots 控制。

@@ -10839,3 +10839,29 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - **Sable Pointer null**：来源 `SubLevelTicketsSavedData.save`（Sable 2.0.6）：tickets 保存时 `ServerSubLevel.getLastSerializationPointer()` 为 null，跳过 pointer 字段并报错 → 该 sub-level 下次世界加载时无法加载。由 Ambush 动态组船/清理期间创建票据触发，属于 Sable/Ambush 兼容问题；建议把带时间线的日志反馈给两者。`Microstructure cleanup waiting ... swivel_source ... children=1` 与 Ambush 清理等待一致，可能相关。
 - **服务器负载过高**：本次没有新的 Spark profile，无法确认热点；按 18:54–18:55 的客户端 17 次 stall 和 17:04 的 Spark（17.3 s/35 s 在 AnvilCraft `DeflectionRingBlockEntity.findFirstRing`），Ambush 骷髅/炮舰齐射时很可能再次命中同一 deflection-ring DDA 路径。需要服务器端 `/spark` 采样或新 profile 才能确认；若热点不同再单独查。
 - `lithostitched: No starting jigsaw scgextra:rrc_warship_back`：`scgextra` 结构池缺少起始模板（内容/版本问题）；`AttributeMap` 的 `forge:entity_gravity` / `forge:step_height_addition` 是旧属性名；均非 scguns。
+
+
+---
+
+# 128. 光束命中 Sable 物理结构触发 `Aborting entity get for abnormally large AABB`（2026-12-24 22:40，已修 1.2.5 重打包）
+
+## 日志栈
+- 22:40:17 Server thread ERROR [Sable]: `Aborting entity get for abnormally large AABB: AABB[1139.847,128.259,-658.514] -> [2.0481033677952867E7,255.916,2.051172675E7]`
+- 调用链：`SubLevelInclusiveLevelEntityGetter.get`（AABB.getSize()>100000 时 abort）← `Level.getEntities` ← **scguns `ServerPlayHandler.rayTraceEntities:300`** ← `BeamHandlerCommon$BeamMiningManager.getBeamHitResult:93` ← `BeamWeaponHandler.handleBeamWeapon:65` ← `ServerPlayHandler.handleShoot:103`。
+- 典型的 Sable 局部 frame（plot 起点约 20,480,000）与主世界坐标（1139,-658）混用；不是客户端/Sable 故障。
+
+## 根因
+- Sable 2.0.6 `BlockGetterMixin.clip` 对 sub-level 的命中返回 `BlockHitResult` 的 location/blockPos 都在 **sub-level 局部 plot 坐标**（~2.048E7），`BeamMiningManager.getBeamHitResult` 却把 `currentPos`（世界坐标）与 `blockHit.getLocation()`（局部坐标）传给 `ServerPlayHandler.rayTraceEntities`；`new AABB(start,end).inflate(1)` 变成 20M 格，Sable 的实体 getter 按设计 abort（size>100000）并打印 ERROR。
+- 另外 `rayTraceEntities` 只用世界射线与 `entity.getBoundingBox().clip(start,end)` 比较，而 Sable 实体框在实体自己的 frame；`createEntityHitResult` 的爆头盒同样使用世界射线 + 局部框；即使 AABB 不炸，光束对 Sable 实体也打不中，且返回的局部命中点会导致光束终点/粒子位置错乱。
+
+## 修法（scguns）
+1. `BeamHandlerCommon.BeamMiningManager.getBeamHitResult`：每次 `world.clip` 后调用 `projectBlockHitToWorld(world, blockHit)` —— 用 `PhysicsStructureHelper.projectHitToWorld`（Sable `projectOutOfSubLevel`）把命中 location 投影到世界坐标，保留原 blockPos（用于 getBlockState / 采矿，blockPos 在 plot 里仍可访问）；glass 穿透循环的 `currentPos` 也回到世界坐标；最终 `ExtendedBlockHitResult` 的 location 为世界坐标（beam 终点/impact 特效正确）。
+2. `ServerPlayHandler.rayTraceEntities`：删除无效的 normalize 行；对每个候选实体取 `PhysicsStructureHelper.frameOf(entity)`，如与世界 beam 起点 frame 不同则 `betweenFrames` 把射线转到目标 frame 再 clip；命中后 `projectHitToWorld` 转回世界坐标用于距离/返回 `EntityHitResult`。`getEntities` 的搜索 AABB 仍用世界坐标（Sable getter 会转进各 sub-level 查实体）。
+3. `BeamHandlerCommon.createEntityHitResult`：爆头/身体盒计算按目标 Sable frame 转换 rayStart/rayEnd，local body/head 命中再 project 回世界坐标；main-level 实体过程不变。
+- 未改 Sable 代码；未做运行时实机验证。编译 `compileJava` 通过。
+
+## 构建/部署
+- 新 `build/libs/scguns-1.2.5.jar`：**19,638,668 B，SHA-256 `27BD24001D9C8A309F1AD6C3DA50F9C1BA40AC49A7EC099A4FB1BD277DEB798C`**（版本仍 1.5.0+1.2.5）。
+- 旧 13F62FF0 备份：`E:\mod\backups\scguns-beam-sable-20261224\scguns-1.2.5-pre-beam-sable-13F62FF0.jar`。
+- 已替换 `E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传新 jar 并重启**。
+- 验证点：对着 Sable 船体射光束（非玻璃方块）不再出 `Aborting entity get for abnormally large AABB`；光束的终点/impact 位置在命中点（不是 20M 坐标）；对着 Sable 船上的实体射光束能正常判定命中，爆头 box 与主世界一致。
