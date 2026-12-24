@@ -10784,3 +10784,32 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 7. **Viventrum 指南恢复（#95）**：移除错误的“获取与驯服”页、包裹提示，并恢复 page3 行为顺序“坐下 → 巡逻 → 跟随”；1.2.3 日志未提。
 - 已核对：`mobGunHeadshots`/`mobGunCrits`、`maidGunDamageMultiplier`、`gunSoundVolume`、burst 节奏、女仆 1.3.0、结构/命令枪手、GeckoLib 修复、macerator、模型/结构池/音效、撕裂/硫中毒伤害标签等均已在 1.2.3 日志中，无需重复。`bypasses_*` 标签删除/改名属“撕裂/硫中毒受保护与抗性影响”的同项。`GunMobValues` 仅缩进；guard 装备变更为 Osborne 禁配（已纳入第 3 条）。
 - 更新 `CHANGELOG-1.2.5.md` / `CHANGELOG-1.2.5-en.md`（追加上述条目，中文 11 条 + 说明，英文对应）；只改文档，jar 不变（`scguns-1.2.5.jar` 仍是 19,636,018 B / `3BB21496…`，client/E:\Server\mods/dist 已部署）。下一步 commit/push 文档到 GitHub。
+
+
+---
+
+# 126. 炮塔友方检测在服务器"不生效" / 幽灵弹药：客户端也在模拟开火 + owner 解析不足（2026-12-24 18:10）
+
+> 玩家：“在服务器的炮塔友方检测不生效，带有敌对目标模块的炮塔会尝试攻击仆从，但是没有开火音效，也无法造成伤害，弹药会出现幽灵物品”。
+
+## 根因
+- `AutoTurretBlock` / `BasicTurretBlock` 的 `getTicker` 无条件返回 `TurretBlockEntity::tick` → **客户端也执行整套 turret tick**（`findTarget`、`updateYaw/Pitch`、`fireWeapon`）。
+- 服务器侧 `isOwnerOrAlly` 生效后，对 FTB 同队随从不再开火；但 **客户端无法正确判定友方**：
+  - `FTBTeamsCompat.arePlayersInSameTeam` 只读 `FTBTeamsAPI.api().isManagerLoaded()`（服务端 manager；远程客户端没有），未走 `getClientManager()` 的客户端队伍快照；
+  - `TurretBlockEntity.isOwnerOrAlly` / `GunAllyHelper.rootPlayer` 依赖 `OwnableEntity.getOwner()`；远程客户端上 Goety `Owned.getTrueOwner()` 用客户端实体 id 查 owner，owner 不在客户端实体追踪范围内时返回 null → 找不到根玩家/队伍；
+  - 服务器 `setOwner` 只写字段没有 `setChanged()`，放置瞬间客户端可能未及时拿到 OwnerUUID。
+- 结果：**客户端仍锁定仆从 → `fireWeapon` 在客户端执行**：`level.playSound(null, …)` 在 ClientLevel 的语义下不发声（客户端只播本地 player 的声音）；客户端 `findAndConsumeAmmo` 消耗客户端同步的弹药副本（与服务器不一致）并客户端本地生成幽灵弹/幽灵物品。服务器判定友方、不开火 → 无伤害、无开火音效。整体就是客户端预测与服务端不一致。
+
+## 修法（1.2.5 重打包，版本号不变）
+1. `TurretBlockEntity.tick`：`fireWeapon` 加 `!this.level.isClientSide` 门控；`fireWeapon` 开头再加客户端 return。客户端仍执行 `findTarget/updateYaw/updatePitch` 仅用于瞄准显示，**不再消耗弹药/生成子弹/本地开火**。开火音效、子弹与伤害只由服务端决定。
+2. `GunAllyHelper`：新增 `resolveRootOwnerId(Entity)`：`Projectile.getOwner()` / `OwnableEntity.getOwner()` 链，owner 实体不在时通过 `getOwnerId()`（Goety） / `getOwnerUUID()`（原版可驯服）反射拿到 UUID；`isFtbTeammate` 与 `isPlayerOwned` 均改用 UUID 解析；`isPlayerOwned` 还支持 FTB Teams known-player（在线/离线）识别，修复 owner 不在实体追踪范围/离线时 hostile 模块友方过滤失效。
+3. `FTBTeamsCompat`：`arePlayersInSameTeam` 服务端走 `TeamManager`，远程客户端走 `getClientManager()` + `KnownClientPlayer.teamId()` 比较（含 isValid / teamId 非空检查）；新增 `isKnownPlayer(UUID)`（server `getKnownPlayerTeams().containsKey` / client `getKnownPlayer().isPresent`）。
+4. `TurretBlockEntity.isOwnerOrAlly`：循环后增加 `resolveRootOwnerId` 对比 ownerUUID / FTB 同队；vanilla team 检查从仅 ServerLevel 扩展到客户端（`level.getPlayerByUUID` + `level.getScoreboard().getPlayersTeam`），根玩家不在时用 ownerId 找实体；客户端/服务端一致。
+5. `TurretBlockEntity.setOwner` 末尾 `setChanged()` → `sendBlockUpdated`，保证 OwnerUUID/OwnerName 同步给客户端，客户端瞄准模拟用同一套 owner/队检测。
+- 仍未改：毒气云无 shooter 归属；其他 mod 爆炸不在范围；无实机验证。
+
+## 构建 / 部署
+- 重打包 `build/libs/scguns-1.2.5.jar`：**19,637,267 B，SHA-256 `75168032D11CD1ABE93D4287C8950455E4AE0BBD36800C7E73003B872E06C47A`**（版本仍 1.5.0+1.2.5；比 3BB21496 多 1,249 B）。
+- 已替换 client mods / `E:\Server\mods` / `E:\mod\dist`；旧 1.2.5（3BB21496）备份：`E:\mod\backups\turret-clientfix-20261224\scguns-1.2.5-pre-turret-clientsync-3BB21496.jar`。
+- 编译成功；字节码确认 `TurretBlockEntity` 有 isClientSide 门控/resolveRootOwnerId、`FTBTeamsCompat` 有 `isClientManagerLoaded/getClientManager/getKnownPlayerTeams`、`GunAllyHelper` 有 `getOwnerId/getOwnerUUID/getPlayerByUUID`。**未实机验证**；远程服务端必须重新上传本 jar 并重启，客户端也要用新 jar 重启（旧服务端/旧客户端仍会复现）。
+- 验证：FTB 同队 A/B，A 炮塔（敌对模块）旁放 B 的 Goety 随从 / 普通僵尸 —— 随从不应被瞄准/开火，僵尸正常被瞄准开火；弹药不减少/不出现幽灵物品；A 用普通攻击/光束/爆炸仍正常。若仍出现，先确认服务端日志/模组列表实际加载的是新 hash 的 1.2.5，而不是旧 3BB21496。

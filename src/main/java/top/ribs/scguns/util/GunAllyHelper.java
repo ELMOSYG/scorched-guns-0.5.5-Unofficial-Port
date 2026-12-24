@@ -79,12 +79,12 @@ public final class GunAllyHelper {
         if (shooter == null || target == null || !ModList.get().isLoaded("ftbteams")) {
             return false;
         }
-        Player shooterPlayer = rootPlayer(shooter);
-        Player targetPlayer = rootPlayer(target);
-        if (shooterPlayer == null || targetPlayer == null || shooterPlayer == targetPlayer) {
+        UUID shooterOwner = resolveRootOwnerId(shooter);
+        UUID targetOwner = resolveRootOwnerId(target);
+        if (shooterOwner == null || targetOwner == null || shooterOwner.equals(targetOwner)) {
             return false;
         }
-        return FTBTeamsCompat.arePlayersInSameTeam(shooterPlayer.getUUID(), targetPlayer.getUUID());
+        return FTBTeamsCompat.arePlayersInSameTeam(shooterOwner, targetOwner);
     }
 
     /**
@@ -96,37 +96,67 @@ public final class GunAllyHelper {
         if (ownerId == null || target == null || !ModList.get().isLoaded("ftbteams")) {
             return false;
         }
-        Player targetPlayer = rootPlayer(target);
-        if (targetPlayer == null || targetPlayer.getUUID().equals(ownerId)) {
+        UUID targetOwner = resolveRootOwnerId(target);
+        if (targetOwner == null || targetOwner.equals(ownerId)) {
             return false;
         }
-        return FTBTeamsCompat.arePlayersInSameTeam(ownerId, targetPlayer.getUUID());
+        return FTBTeamsCompat.arePlayersInSameTeam(ownerId, targetOwner);
     }
 
-    /** Resolve the root player through projectile owner and OwnableEntity ownership links. */
-    private static Player rootPlayer(Entity entity) {
+    /**
+     * Resolve the root owner UUID through projectile ownership, OwnableEntity.getOwner(), and
+     * owner-UUID accessors. The UUID fallback is important on a remote client: Goety's
+     * OwnableEntity.getOwner() uses the synced owner entity id and returns null when that owner is
+     * outside the client's entity tracking range, while getOwnerId() (Goety) / getOwnerUUID()
+     * (tame animals) still carries the synced UUID. The server can also have the owner offline;
+     * the UUID still lets FTB Teams identify the party. Returns null for an unowned entity.
+     */
+    public static UUID resolveRootOwnerId(Entity entity) {
         Entity current = entity;
         for (int depth = 0; depth < 8 && current != null; depth++) {
             if (current instanceof Player player) {
-                return player;
+                return player.getUUID();
             }
+            Entity next = null;
             if (current instanceof Projectile projectile) {
-                Entity owner = projectile.getOwner();
-                if (owner == null || owner == current) {
-                    return null;
-                }
-                current = owner;
+                next = projectile.getOwner();
+            } else if (current instanceof OwnableEntity ownable) {
+                next = ownable.getOwner();
+            }
+            if (next != null && next != current) {
+                current = next;
                 continue;
             }
-            if (current instanceof OwnableEntity ownable) {
-                LivingEntity owner = ownable.getOwner();
-                if (owner == null || owner == current) {
-                    return null;
+            UUID directOwner = ownerUuidFromAccessors(current);
+            if (directOwner != null) {
+                return directOwner;
+            }
+            // Keep parity with rootOwner's Iron's Spells / summoner-API fallback.
+            try {
+                Object summoner = current.getClass().getMethod("getSummoner").invoke(current);
+                if (summoner instanceof Entity entitySummoner && entitySummoner != current) {
+                    current = entitySummoner;
+                    continue;
                 }
-                current = owner;
-                continue;
+            } catch (ReflectiveOperationException | SecurityException ignored) {
+                // No summoner API: this is the end of the ownership chain.
             }
             return null;
+        }
+        return null;
+    }
+
+    /** Read a basic owner UUID without needing the owner entity to be loaded. */
+    private static UUID ownerUuidFromAccessors(Entity entity) {
+        for (String methodName : new String[]{"getOwnerId", "getOwnerUUID"}) {
+            try {
+                Object value = entity.getClass().getMethod(methodName).invoke(entity);
+                if (value instanceof UUID uuid) {
+                    return uuid;
+                }
+            } catch (ReflectiveOperationException | SecurityException ignored) {
+                // Try the next conventional accessor.
+            }
         }
         return null;
     }
@@ -171,20 +201,21 @@ public final class GunAllyHelper {
      * {@link #rootOwner(Entity)} on every candidate entity during a block-entity tick.
      */
     public static boolean isPlayerOwned(Entity entity) {
-        Entity current = entity;
-        for (int depth = 0; depth < 8 && current != null; depth++) {
-            if (current instanceof Player) {
-                return true;
-            }
-            if (!(current instanceof OwnableEntity ownable)) {
-                return false;
-            }
-            LivingEntity owner = ownable.getOwner();
-            if (owner == null || owner == current) {
-                return false;
-            }
-            current = owner;
+        if (entity == null) {
+            return false;
         }
-        return false;
+        if (entity instanceof Player) {
+            return true;
+        }
+        UUID ownerId = resolveRootOwnerId(entity);
+        if (ownerId == null) {
+            return false;
+        }
+        // Online/loaded player entity (server or integrated singleplayer authority).
+        if (entity.level() != null && entity.level().getPlayerByUUID(ownerId) != null) {
+            return true;
+        }
+        // Offline/far owner: FTB Teams' known-player map carries the team/player data by UUID.
+        return ModList.get().isLoaded("ftbteams") && FTBTeamsCompat.isKnownPlayer(ownerId);
     }
 }

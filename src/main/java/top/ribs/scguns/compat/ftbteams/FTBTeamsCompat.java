@@ -4,6 +4,7 @@ import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import net.neoforged.fml.ModList;
 
 import java.util.UUID;
+import java.util.Objects;
 
 /**
  * Optional FTB Teams compatibility for turret ally checks.
@@ -38,10 +39,61 @@ public final class FTBTeamsCompat {
         }
         try {
             var api = FTBTeamsAPI.api();
-            return api.isManagerLoaded() && api.getManager().arePlayersInSameTeam(first, second);
+            if (api == null) {
+                return false;
+            }
+            if (api.isManagerLoaded()) {
+                return api.getManager().arePlayersInSameTeam(first, second);
+            }
+            // On a remote client the dedicated-server team manager does not exist; use the synced
+            // client team snapshot instead. KnownClientPlayer.teamId() is the effective team id
+            // (party team for party members, personal team for solo players), so comparing it gives
+            // the same result as TeamManager#arePlayersInSameTeam on the server.
+            if (api.isClientManagerLoaded()) {
+                var clientManager = api.getClientManager();
+                if (clientManager == null || !clientManager.isValid()) {
+                    return false;
+                }
+                var firstPlayer = clientManager.getKnownPlayer(first);
+                var secondPlayer = clientManager.getKnownPlayer(second);
+                if (firstPlayer.isEmpty() || secondPlayer.isEmpty()) {
+                    return false;
+                }
+                UUID firstTeam = firstPlayer.get().teamId();
+                UUID secondTeam = secondPlayer.get().teamId();
+                return firstTeam != null && Objects.equals(firstTeam, secondTeam);
+            }
         } catch (Throwable ignored) {
             // Optional integration: a half-initialised/absent manager must never break turret ticks.
+        }
+        return false;
+    }
+
+    /**
+     * Whether FTB Teams knows this UUID as a player. Server: the TeamManager's known-player map
+     * (includes offline players); client: the synced KnownClientPlayer list. Used to recognise an
+     * owner UUID that was read from a Goety servant without the owner entity being loaded.
+     */
+    public static boolean isKnownPlayer(UUID playerId) {
+        if (playerId == null) {
             return false;
         }
+        try {
+            var api = FTBTeamsAPI.api();
+            if (api == null) {
+                return false;
+            }
+            if (api.isManagerLoaded()) {
+                return api.getManager().getKnownPlayerTeams().containsKey(playerId);
+            }
+            if (api.isClientManagerLoaded()) {
+                var clientManager = api.getClientManager();
+                return clientManager != null && clientManager.isValid()
+                    && clientManager.getKnownPlayer(playerId).isPresent();
+            }
+        } catch (Throwable ignored) {
+            // Optional integration: never let a half-initialised manager break gameplay logic.
+        }
+        return false;
     }
 }

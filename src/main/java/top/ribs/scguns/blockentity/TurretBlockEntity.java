@@ -188,9 +188,9 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
                this.returningToScanPitch = false;
                this.updateYaw();
                this.updatePitch();
-               if (this.cooldown <= 0 && this.isReadyToFire()) {
-                  this.fireWeapon(damageModifier);
-               }
+            if (!this.level.isClientSide && this.cooldown <= 0 && this.isReadyToFire()) {
+                this.fireWeapon(damageModifier);
+            }
             } else {
                this.idleTicks++;
                if (this.idleTicks < 60) {
@@ -266,8 +266,15 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
 
    protected abstract boolean isPowered(BlockState var1);
 
-   protected void fireWeapon(int damageModifier) {
-      Turret.Ammunition.AmmoType ammoType = this.findAndConsumeAmmo();
+    protected void fireWeapon(int damageModifier) {
+        // Turret target acquisition also runs on the client for the visual aim, but firing,
+        // ammo consumption and projectile spawning are server-only. Letting the client call this
+        // consumed the client's synced ammo copy and created ghost rounds when the server's ally
+        // filter correctly declined to fire at a teammate's Goety servant.
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        Turret.Ammunition.AmmoType ammoType = this.findAndConsumeAmmo();
       if (ammoType != null) {
          this.fire(ammoType, damageModifier);
          this.cooldown = this.config.getCombat().getCooldown();
@@ -940,24 +947,42 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
             }
             current = next;
         }
-        // FTB Teams keeps party membership outside vanilla scoreboard teams. Resolve the target's
-        // root player above, then let FTB Teams answer whether that player shares the turret
-        // owner's party. Guard the helper class behind the mod-id check (GuardVillagersCompat
-        // pattern) so the FTB API class is never loaded when FTB Teams is not installed.
-        if (current instanceof Player && ModList.get().isLoaded("ftbteams")
-                && FTBTeamsCompat.arePlayersInSameTeam(this.ownerUUID, current.getUUID())) {
+        // Resolve the target's root owner by UUID as well: on a remote client Goety's
+        // OwnableEntity.getOwner() returns null when the owner is outside entity tracking range,
+        // while the synced owner UUID is still available. The UUID path keeps the client's visual
+        // targeting aligned with the server's ally filter (and works for offline FTB teammates).
+        UUID targetOwnerId = GunAllyHelper.resolveRootOwnerId(entity);
+        if (targetOwnerId != null) {
+            if (this.ownerUUID.equals(targetOwnerId)) {
+                return true;
+            }
+            // FTB Teams keeps party membership outside vanilla scoreboard teams. Guard the helper
+            // class behind the mod-id check (GuardVillagersCompat pattern) so the FTB API class is
+            // never loaded when FTB Teams is not installed.
+            if (ModList.get().isLoaded("ftbteams")
+                    && FTBTeamsCompat.arePlayersInSameTeam(this.ownerUUID, targetOwnerId)) {
+                return true;
+            }
+        }
+        if (this.level == null) {
+            return false;
+        }
+        Entity teamCandidate = current;
+        if (!(teamCandidate instanceof Player) && targetOwnerId != null) {
+            Player targetOwnerPlayer = this.level.getPlayerByUUID(targetOwnerId);
+            if (targetOwnerPlayer != null) {
+                teamCandidate = targetOwnerPlayer;
+            }
+        }
+        Player ownerPlayer = this.level.getPlayerByUUID(this.ownerUUID);
+        if (ownerPlayer != null
+                && (ownerPlayer.isAlliedTo(teamCandidate) || teamCandidate.isAlliedTo(ownerPlayer))) {
             return true;
         }
-        if (this.level instanceof ServerLevel serverLevel) {
-            ServerPlayer owner = serverLevel.getServer().getPlayerList().getPlayer(this.ownerUUID);
-            if (owner != null) {
-                return owner.isAlliedTo(current) || current.isAlliedTo(owner);
-            }
-            if (this.ownerName != null) {
-                var ownerTeam = serverLevel.getScoreboard().getPlayersTeam(this.ownerName);
-                var currentTeam = current.getTeam();
-                return ownerTeam != null && currentTeam != null && ownerTeam.getName().equals(currentTeam.getName());
-            }
+        if (this.ownerName != null) {
+            var ownerTeam = this.level.getScoreboard().getPlayersTeam(this.ownerName);
+            var currentTeam = teamCandidate.getTeam();
+            return ownerTeam != null && currentTeam != null && ownerTeam.getName().equals(currentTeam.getName());
         }
         return false;
     }
@@ -986,10 +1011,13 @@ public abstract class TurretBlockEntity extends BlockEntity implements MenuProvi
       return this.recoilPitchOffset;
    }
 
-   public void setOwner(ServerPlayer player) {
-      this.ownerUUID = player.getUUID();
-      this.ownerName = player.getName().getString();
-   }
+    public void setOwner(ServerPlayer player) {
+        this.ownerUUID = player.getUUID();
+        this.ownerName = player.getName().getString();
+        // Make sure the client copy receives OwnerUUID/OwnerName right after placement; the
+        // client-side aim simulation needs the owner id to apply the same ally checks as the server.
+        this.setChanged();
+    }
 
    public String getOwnerName() {
       return this.ownerName;
