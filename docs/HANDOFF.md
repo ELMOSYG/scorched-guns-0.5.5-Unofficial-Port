@@ -10895,3 +10895,38 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 27BD2400 备份：`E:\mod\backups\scguns-shulker-seat-20261225\scguns-1.2.5-pre-shulker-seat-27BD2400.jar`。
 - 已替换 `E:\mod\dist\scguns-1.2.5.jar` / `scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传并重启**。
 - 验证点：对 Ambush 末地船/自己 Sable 船坐垫上的 Shulker 射光束：能正常造成伤害/击杀；不再在日志看到 20,479,xxx 20,487,xxx 的 `lithostitched`/结构生成或极远区块加载；主世界 Shulker 仍会正常传送（无 Sable 时行为不变）。
+
+
+---
+
+# 129.1 更正（2026-12-25 14:00）：命中的是掠夺者，不是潜影贝
+
+玩家明确：**当时命中的生物是掠夺者（Pillager），不是潜影贝**；单人存档测试正常，服务器测试崩溃。#129 的 Shulker 推断不适用于本次 Pillager 案例；`ShulkerSableTeleportGuardMixin` 仅作为通用的 Sable Shulker 防护保留（不撤销），真正修复见 #130。
+
+---
+
+# 130. 光束命中 Sable 坐垫上的掠夺者 → 掠夺者寻路/随机漫步在 plot 局部坐标加载远区块（2026-12-25 14:07）
+
+## 现象/证据
+- 玩家：从 Sable 物理结构外光束命中结构内 Create 坐垫上的**掠夺者**后，开始加载极远处区块导致服务器崩溃；单人正常，服务器崩溃。
+- 13:47:03 `lithostitched`: `Couldn't find template pool reference: minecraft: (Jigsaw block location: 20479367, 16, 20487490)`（Sable plot 局部坐标 ~20.48M）；13:47:20 `No starting jigsaw scgextra:rrc_warship_back...`；spark 超时。→ 主世界世界生成在 plot 坐标被触发。
+
+## 根因（掠夺者被光束命中后的原版 AI）
+1. 光束 `handleEntityDamage` 伤害坐垫上的掠夺者；掠夺者 `hurt` 后立刻将玩家设为目标（HurtByTargetGoal，`GunEffectsHandler` 也会 aggro）。
+2. 掠夺者的原版 `RangedCrossbowAttackGoal.tick`（`PathNavigation`）：目标在攻击距离外/尚未看清时调用 `this.mob.getNavigation().moveTo(livingentity, speed)` → `PathNavigation.createPath(Entity)` → `createPath(Set<BlockPos>,...)` → `new PathNavigationRegion(level, blockpos±followRange)`；`blockpos = this.mob.blockPosition()` 对 Sable 居民是 **plot 局部坐标 ~20.48M**，region 查询未加载的主世界 chunk → 普通 worldgen/lithostitched 结构生成 → 级联加载远区块/崩溃。
+3. 同时 `RandomStrollGoal.canUse()` → `DefaultRandomPos.getPos()` 在 `noActionTime` 因受伤重置后会采样局部坐标附近的方块（`GoalUtils.hasMalus` 等），同样可能触发远区块读取。
+4. Ambush 自家乘员有 `AirshipCrewNavigationMixin`（`usesShipFrame` + `mob.isPassenger()` 返回 null），但普通/非 Ambush 标签的坐垫掠夺者没有；本次 scguns 侧加通用 Sable 乘客守卫（不依赖 Ambush 标签）。
+5. 单人“正常”可能只是没有在 plot 坐标生成到 lithostitched 结构（`scgextra:rrc_warship`）或世界生成不同；服务器世界在该区域触发结构生成而崩溃。根本仍是局部坐标的寻路/方块采样。
+
+## 修法（scguns 侧）
+- 新增 `SablePassengerPathGuardMixin`（`@Mixin(PathNavigation.class)`）：注入 `createPath(Set;IZIF)` HEAD；若 `mob.isPassenger()` 且 `mob` 或 `vehicle` 在 Sable frame（`PhysicsStructureHelper.frameOf`）→ `cir.setReturnValue(null)`，不创建 PathNavigationRegion/路径。
+- 新增 `SablePassengerStrollGuardMixin`（`@Mixin(RandomStrollGoal.class)`）：注入 `canUse` HEAD；同条件 → 返回 false，避免 `DefaultRandomPos` 局部方块采样。
+- 条件只针对 **Sable frame 内的乘客**；非乘客、Sable 甲板船员（Ambush 自己的 `AirshipCrewNavigationMixin` 仍可处理）和主世界生物不受影响。`ShulkerSableTeleportGuardMixin` (#129) 保留为补充防护。
+- 未改光束伤害/命中；掠夺者仍正常受伤/死亡/被光束命中。
+- 编译 `compileJava` 成功；未实机验证。
+
+## 构建/部署
+- 新 `build/libs/scguns-1.2.5.jar`：**19,642,273 B，SHA-256 `03DCB0076169CEE4909E161480D00DF59C8DFC5D7A5276E2E4F23EB40D6604DE`**（版本仍 1.5.0+1.2.5）。
+- 旧 EA959F76 备份：`E:\mod\backups\scguns-pillager-path-20261225\scguns-1.2.5-pre-pillager-path-EA959F76.jar`。
+- 已替换 `E:\mod\dist\scguns-1.2.5.jar` / `scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传新 jar 并重启**。
+- 验证点：对 Ambush/自己 Sable 船上坐垫的掠夺者射光束：掠夺者正常受伤/死亡；不再在日志出现 20,479,xxx / 20,487,xxx 的 lithostitched/结构生成或极远区块加载；主世界普通掠怒者/其他非乘客生物 AI 不变。

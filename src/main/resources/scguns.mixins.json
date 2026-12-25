@@ -20,7 +20,9 @@
     "common.LootItemRandomChanceWithEnchantedBonusConditionMixin",
       "common.CopycatParticleMixin",
       "common.CopycatLevelEventMixin",
-      "common.ShulkerSableTeleportGuardMixin"
+      "common.ShulkerSableTeleportGuardMixin",
+      "common.SablePassengerPathGuardMixin",
+      "common.SablePassengerStrollGuardMixin"
   ],
   "client": [
     "client.MobGunSwingMixin",

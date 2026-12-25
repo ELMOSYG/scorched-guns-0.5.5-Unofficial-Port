@@ -1,6 +1,7 @@
 1.2.5 更新
 
 修复
+- 修复光束命中 Sable 物理结构内坐垫上的掠夺者（Pillager）后触发极远区块生成 / 服务器卡死：掠夺者受伤后立刻获得玩家目标，原版 `RangedCrossbowAttackGoal` 调用 `PathNavigation.moveTo → createPath` 在 Sable plot 局部坐标（~20,480,000）周围创建 `PathNavigationRegion` 寻路；`RandomStrollGoal` 也会在局部坐标采样候选方块，导致主世界在世界生成器里生成极远处区块（`lithostitched` 结构等）。新增 `SablePassengerPathGuardMixin`（Sable frame 内/乘坐 Sable 载具的乘客 `PathNavigation.createPath` 返回 null）与 `SablePassengerStrollGuardMixin`（跳过其 `RandomStrollGoal.canUse`）；非乘客、主世界生物不变。
 - 修复光束从 Sable 物理结构外命中结构内坐在 Create 坐垫上的 Shulker（如 Ambush 末地船的坐垫炮手）时触发极远处区块生成/服务器卡死：光束没有直接实体（`directEntity=null`），`Shulker.hurt` 会在低血量时调用 `teleportSomewhere()`，而 Sable 中的 Shulker 位于 plot 局部坐标（~20,480,000），传送搜索 `isEmptyBlock/noCollision/findAttachableSurface` 用局部坐标加载并生成主世界区块、触发 `lithostitched` 结构生成。新增 `ShulkerSableTeleportGuardMixin`：位于 Sable frame 或乘坐在 Sable 载具上的 Shulker 不再执行 `teleportSomewhere`（返回 false），主世界中的 Shulker 行为不变；光束可正常伤害坐垫上的 Shulker，不再触发远区块加载。
 - 修复光束武器命中 Sable 物理结构时触发 `Sable: Aborting entity get for abnormally large AABB` 的兼容问题：Sable 的 `BlockGetter#clip` 返回的是 sub-level 局部坐标（plot 约 2048 万格）的 `BlockHitResult`，`BeamMiningManager.getBeamHitResult` 把它直接与世界坐标的 beam 起点拼成 AABB 去做实体查询。现在先把 Sable 局部命中点投影回世界坐标再做 beam 实体射线检测；实体命中与爆头盒计算也按目标实体所在的 Sable frame 转换射线，返回的命中点统一为世界坐标，光束对 Sable 结构 / 实体与特效位置恢复正确，不再刷 20M 格 AABB 错误。
 - 修复读取旧数据 / 结构模板中显式 `minecraft:air`（或 count=0）物品槽时，`scguns-nbt` 每个空槽都报 `Could not decode an item stack: Item must not be minecraft:air` 的问题：此前误以为 `ItemStack.OPTIONAL_CODEC` 会接受显式 air，实际上它只把空的 map 当作 optional；现在 `NbtHelper.itemFromTag` 在解码前先识别显式 air / 零数量槽，静默按空槽处理，真实解析错误仍会记录。
