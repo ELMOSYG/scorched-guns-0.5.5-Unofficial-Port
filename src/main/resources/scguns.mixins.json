@@ -18,8 +18,9 @@
     "common.LivingEntityLootBonusMixin",
     "common.EnchantedCountIncreaseFunctionMixin",
     "common.LootItemRandomChanceWithEnchantedBonusConditionMixin",
-    "common.CopycatParticleMixin",
-    "common.CopycatLevelEventMixin"
+      "common.CopycatParticleMixin",
+      "common.CopycatLevelEventMixin",
+      "common.ShulkerSableTeleportGuardMixin"
   ],
   "client": [
     "client.MobGunSwingMixin",

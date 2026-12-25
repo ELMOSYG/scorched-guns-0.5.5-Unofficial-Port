@@ -10865,3 +10865,33 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 13F62FF0 备份：`E:\mod\backups\scguns-beam-sable-20261224\scguns-1.2.5-pre-beam-sable-13F62FF0.jar`。
 - 已替换 `E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传新 jar 并重启**。
 - 验证点：对着 Sable 船体射光束（非玻璃方块）不再出 `Aborting entity get for abnormally large AABB`；光束的终点/impact 位置在命中点（不是 20M 坐标）；对着 Sable 船上的实体射光束能正常判定命中，爆头 box 与主世界一致。
+
+
+---
+
+# 129. 光束命中 Sable 结构内坐垫上的 Shulker → 极远区块生成/卡死（2026-12-25 13:47）
+
+## 玩家报告
+“从物理结构外命中物理结构内部的坐垫上的敌人会直接开始加载极远处的区块导致游戏崩溃……这个是光束类武器的bug”。
+- 13:47:03 `lithostitched`: `Couldn't find template pool reference: minecraft: (Jigsaw block location: 20479367, 16, 20487490)` —— 20,479,367/20,487,490 正是 Sable plot 局部坐标（≈20.48M）。
+- 13:47:20 `lithostitched`: `No starting jigsaw scgextra:rrc_warship_back found in start pool scgextra:rrc_warship`；spark 超时。说明主世界 worldgen 正在 Sable plot 坐标处被触发，加载/生成极远区块。
+
+## 根因链
+1. Ambush 末地船（`_ender_hoverplatform_ship.json`、`_end_patrol_cannon_ship.json` 等）在 `create:*_seat` 坐垫上生成 `minecraft:shulker` 乘员（`seat: true, crew: true`；Ambush 还把 `minecraft:shulker` 加入 `sable:retain_in_sub_level`，所以它是 plot 局部坐标的居民）。
+2. 光束命中该 Shulker：`BeamWeaponHandler.handleEntityDamage` 的 `ModDamageTypes.Sources.projectile(..., directEntity=null, player, player.position())` 没有直接实体（不是 `AbstractArrow`）。原版 `Shulker.hurt` 的封闭免疫只对 `source.getDirectEntity() instanceof AbstractArrow` 生效，于是光束能伤害 Shulker；当血量 <50% 且有 1/4 概率（`Shulker.hurt` 第 447–448 行）就调用 `teleportSomewhere()`。光束高频重复伤害（`invulnerableTime=0`）让其很快触发。
+3. `Shulker.teleportSomewhere()` 以 `this.blockPosition()`（Sable plot 局部坐标约 20.48M）为中心，`level.isEmptyBlock/noCollision/findAttachableSurface` 做方块/碰撞查询 → 这些 Level 查询在尚未加载的 plot 区块触发**普通世界生成**；`lithostitched` 在 20.48M 生成 `scgextra:rrc_warship` 等结构 → 级联加载远区块/卡死。
+4. Ambush 自带 `SeatedShulkerTeleportMixin`（只在带 `ambush_owned`+`ambush_ship_seated_crew`、仍为 passenger 且 `occupiedSubLevel` 非空时阻止）；对非 Ambush 标签、已脱离座位但仍处于 plot frame 的 Shulker 不覆盖，所以 scguns 侧再加不依赖标签/frame 的守卫。
+
+## 修法
+- 新增 `top.ribs.scguns.mixin.common.ShulkerSableTeleportGuardMixin`（注册到 `scguns.mixins.json` mixins）：
+  - `@Inject(method="teleportSomewhere", at=HEAD, cancellable=true)`
+  - 若 `ScorchedGuns.physicsStructuresLoaded` 且 `PhysicsStructureHelper.frameOf(self) != null` 或 `frameOf(self.getVehicle()) != null` → `cir.setReturnValue(false)`，不执行局部坐标传送搜索。
+  - 主世界 Shulker 完全不受影响；只禁止 Sable frame（含乘坐 Sable 载具）中的 Shulker 的 `teleportSomewhere`。
+- 不改光束伤害/命中逻辑；Shulker 仍会正常受伤、死亡。
+- 未实机验证；`compileJava` 成功；下一次构建会加载该 mixin（MixinPlugin 对所有非 guardvillagers 前缀返回 true）。
+
+## 构建/部署
+- 新 `build/libs/scguns-1.2.5.jar`：**19,639,816 B，SHA-256 `EA959F76DDD685F0AEEC5A0DE68B969BA1C081797850CFA2393D1CD2014D9F99`**（版本仍 1.5.0+1.2.5）。
+- 旧 27BD2400 备份：`E:\mod\backups\scguns-shulker-seat-20261225\scguns-1.2.5-pre-shulker-seat-27BD2400.jar`。
+- 已替换 `E:\mod\dist\scguns-1.2.5.jar` / `scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传并重启**。
+- 验证点：对 Ambush 末地船/自己 Sable 船坐垫上的 Shulker 射光束：能正常造成伤害/击杀；不再在日志看到 20,479,xxx 20,487,xxx 的 `lithostitched`/结构生成或极远区块加载；主世界 Shulker 仍会正常传送（无 Sable 时行为不变）。
