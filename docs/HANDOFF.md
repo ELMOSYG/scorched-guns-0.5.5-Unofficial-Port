@@ -11019,3 +11019,9 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 分发：`E:\mod\dist\scguns-1.2.6.jar`。
 - 旧 1.2.5 临时包（8F9EC956）备份：`E:\mod\backups\scguns-1.2.6-release-20261227\scguns-1.2.5-pre-release-8F9EC956.jar`。
 - 未实机验证 1.2.6；1.2.6 所载 Sable 修复的实机验证点见 #131/#132。
+
+
+## 1.2.6 CurseForge 更新日志精简（2026-12-27 13:44）
+- 玩家反馈：1.2.6 的更新日志条目太长，尤其 `Sable: Aborting entity get for abnormally large AABB` 这种词条 CurseForge 会放到最后；要求尽量简短。
+- `CHANGELOG-1.2.6.md` / `-en.md` 改为 4 条短句：光束 Sable 坐垫（掠夺者/Shulker）远区块、未装 Sable 电击线圈崩溃、电击子弹 Sable 敌人远区块、光束命中 Sable 异常 AABB（仅留引号内原错误名，不再用长 inline code/实现细节）；技术细节保留在 HANDOFF #131/#132 与源码注释。
+- jar 不变（C494FB34...，文档变更不需要重建/重新部署）。
