@@ -61,6 +61,14 @@ BRIDGES = {
     "src/main/java/top/ribs/scguns/compat/SablePhysicsBridge.java": "dev.ryanhcode",
 }
 
+# The one safe in-tree reference to a bridge outside its guarded methods: the nested holder
+# class in PhysicsStructureHelper. That class is verified separately and only linked on the
+# first `Sable.BRIDGE` read, which every helper method does only after checking the flag.
+BRIDGE_HOLDER_LINES = {
+    "src/main/java/top/ribs/scguns/util/PhysicsStructureHelper.java":
+        "static final SablePhysicsBridge BRIDGE = SablePhysicsBridge.INSTANCE;",
+}
+
 IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([A-Za-z0-9_.*]+)\s*;")
 SIGNATURE_USE = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\b")
 
@@ -164,7 +172,7 @@ def referrers(target_simple, source_root):
             if not name.endswith(".java"):
                 continue
             path = pathlib.Path(base) / name
-            if path.name == target_simple:
+            if path.name == target_simple or path.stem == target_simple:
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             if target_simple in text:
@@ -222,15 +230,23 @@ def check_source():
 
     # Every bridge must be reached only from behind its flag.
     for key in BRIDGES:
-        simple = pathlib.Path(key).name
+        # Referrers name the Java class, not its source file (the old .name version searched
+        # for "SablePhysicsBridge.java" and therefore never found a single caller).
+        simple = pathlib.Path(key).stem
         for path, lines_hit in referrers(simple, SOURCE):
             text = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            rel = path.relative_to(ROOT).as_posix()
             for line_number in lines_hit:
-                if IMPORT.match(text[line_number - 1]):
+                stripped = text[line_number - 1].strip()
+                if (IMPORT.match(text[line_number - 1])
+                        or stripped.startswith("*") or stripped.startswith("/*")
+                        or stripped.startswith("//")):
+                    continue
+                if BRIDGE_HOLDER_LINES.get(rel, "\0") in text[line_number - 1]:
                     continue
                 if not guard_on_same_method(text, line_number - 1):
                     problems.append("%s:%d reaches %s with no ScorchedGuns flag guard in sight"
-                                    % (path.relative_to(ROOT).as_posix(), line_number, simple))
+                                    % (rel, line_number, simple))
                 break
 
     return problems
@@ -319,6 +335,28 @@ def selftest():
     path.write_text(call, encoding="utf-8")
     if signature_uses(path.read_text(encoding="utf-8").splitlines(), {"BacktankUtil": "com.simibubi"}):
         failures.append("a vanilla-typed local was wrongly reported as a signature use")
+
+    # The regression after the original Sable crash fix: a direct, fully-qualified call to
+    # SablePhysicsBridge from an ordinary class's tick method (ShockCoilBlockEntity did this)
+    # bypassed the guarded PhysicsStructureHelper. The old `.name` lookup searched for
+    # "SablePhysicsBridge.java" and never found a single referrer, so it reported 0 problems.
+    call_site = ("package q;\n"
+                 "public class DirectBridgeCall {\n"
+                 "   void tick(Object level) {\n"
+                 "      Object p = top.ribs.scguns.compat.SablePhysicsBridge.toWorld(level, null, null);\n"
+                 "   }\n"
+                 "}\n")
+    scratch_src = scratch / "src" / "q"
+    scratch_src.mkdir(parents=True, exist_ok=True)
+    direct = scratch_src / "DirectBridgeCall.java"
+    direct.write_text(call_site, encoding="utf-8")
+    refs = referrers("SablePhysicsBridge", scratch / "src")
+    if not any(p.name == "DirectBridgeCall.java" and hits for p, hits in refs):
+        failures.append("an unguarded direct call to a bridge class was not found")
+    lines = call_site.splitlines()
+    bridge_line = next((i for i, line in enumerate(lines) if "SablePhysicsBridge" in line), -1)
+    if bridge_line >= 0 and guard_on_same_method(lines, bridge_line):
+        failures.append("a direct bridge call with no ScorchedGuns guard was treated as guarded")
 
     # And the real tree must be clean, or the rules above are measuring nothing.
     real = check_source()

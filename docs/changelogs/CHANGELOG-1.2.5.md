@@ -18,3 +18,5 @@
 - 枪械射弹与光束同步 FTB Teams 同队规则：同一 FTB 队伍的玩家之间，子弹/特殊弹会穿过队友及其 Goety 随从，不造成伤害、不消耗穿透；光束武器命中同队玩家或其随从时不造成伤害；连锁闪电不会跳到同队目标。
 - 爆炸射弹同步 FTB Teams 同队规则：火箭、HE、燃烧弹、普通榴弹、等离子、Shatter 破片、炮塔弹及其破片等爆炸/溅射伤害不再伤到同队玩家及其 Goety 随从，也不对其产生爆炸击退；炮塔弹补上 owner 归属，炮塔主人站在弹道上也不会再被新发射的炮塔弹误伤。
 - 说明：FTB Teams 为可选兼容，未安装时炮塔与枪械照常运行，仅启用原版队伍保护；毒气弹气云以及其它 mod 产生的爆炸不在本次过滤范围；TeamLog / EnemyLog 仍可使用。
+
+- 修复“未安装 Sable 就崩溃”在电击线圈（ShockCoil）上复发：早期修复（8c481efa）已把 Sable API 调用收进 `SablePhysicsBridge`，由 `PhysicsStructureHelper` 的嵌套 `Sable` 持有类在 `ScorchedGuns.physicsStructuresLoaded` 守卫后访问，炮塔不再因缺少 Sable 崩溃。但后来 ShockCoil 的世界坐标修复（46d45bc1、1437e473）在 `ShockCoilBlockEntity` 中**直接调用** `top.ribs.scguns.compat.SablePhysicsBridge.toWorld(...)` 且没有守卫；未装 Sable 时，通电线圈第一次 serverTick 就会加载 SablePhysicsBridge，因缺少 `dev.ryanhcode.sable.*` 类型抛 `NoClassDefFoundError`。现在 4 处转换全部改回 `PhysicsStructureHelper.toWorld`。另外修复了 `tools/audit_optional_api_refs.py`：它检查 bridge 引用时错误地搜索 `"SablePhysicsBridge.java"` 而不是类名，导致从未发现任何调用者、一直报 0 problems；现在改用类名 stem、跳过注释/import、仅放行嵌套持有类的那一行字段，并加入“无守卫直连 bridge 必须被检测到”的 selftest。

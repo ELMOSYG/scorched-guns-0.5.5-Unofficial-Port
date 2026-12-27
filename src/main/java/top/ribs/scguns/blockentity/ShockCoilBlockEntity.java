@@ -44,6 +44,7 @@ import top.ribs.scguns.block.TurretTargetingBlock;
 import top.ribs.scguns.config.ShockCoilConfig;
 import top.ribs.scguns.init.ModBlockEntities;
 import top.ribs.scguns.util.GunAllyHelper;
+import top.ribs.scguns.util.PhysicsStructureHelper;
 
 public class ShockCoilBlockEntity extends BlockEntity {
    private final EnergyStorage energyStorage = new EnergyStorage(ShockCoilConfig.getMaxEnergy()) {
@@ -105,7 +106,7 @@ public class ShockCoilBlockEntity extends BlockEntity {
                // player, and every getEntitiesOfClass over its area makes Sable pull the plot's chunks back in. The
                // server then spends its tick budget loading chunks for a structure nobody can see ("Can't keep up!
                // Running ... ticks behind"). Nothing can be zapped out there either, so skip the whole search.
-               Vec3 coilWorld = top.ribs.scguns.compat.SablePhysicsBridge.toWorld(
+               Vec3 coilWorld = PhysicsStructureHelper.toWorld(
                   level, pos, Vec3.atCenterOf(pos));
                double gateX = coilWorld != null ? coilWorld.x : pos.getX();
                double gateZ = coilWorld != null ? coilWorld.z : pos.getZ();
@@ -208,7 +209,7 @@ public class ShockCoilBlockEntity extends BlockEntity {
          String soundId = ShockCoilConfig.getZapSound();
          SoundEvent soundEvent = (SoundEvent)BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(soundId));
          if (soundEvent != null) {
-            Vec3 soundPos = top.ribs.scguns.compat.SablePhysicsBridge.toWorld(
+            Vec3 soundPos = PhysicsStructureHelper.toWorld(
                this.level, this.worldPosition, Vec3.atCenterOf(this.worldPosition));
             net.minecraft.core.BlockPos at = soundPos == null
                ? this.worldPosition
@@ -231,8 +232,8 @@ public class ShockCoilBlockEntity extends BlockEntity {
       // them made the client load the chunk that happens to sit at those raw numbers - often millions of blocks away -
       // and that is what stalled the server. Convert to world space first; outside a plot the conversion returns null
       // and the original coordinates are already world coordinates.
-      Vec3 worldStart = top.ribs.scguns.compat.SablePhysicsBridge.toWorld(this.level, this.worldPosition, start);
-      Vec3 worldEnd = top.ribs.scguns.compat.SablePhysicsBridge.toWorld(this.level, this.worldPosition, end);
+      Vec3 worldStart = PhysicsStructureHelper.toWorld(this.level, this.worldPosition, start);
+      Vec3 worldEnd = PhysicsStructureHelper.toWorld(this.level, this.worldPosition, end);
       if (worldStart != null) {
          start = worldStart;
       }

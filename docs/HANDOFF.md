@@ -10930,3 +10930,30 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 EA959F76 备份：`E:\mod\backups\scguns-pillager-path-20261225\scguns-1.2.5-pre-pillager-path-EA959F76.jar`。
 - 已替换 `E:\mod\dist\scguns-1.2.5.jar` / `scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、客户端 `mods\scguns-1.2.5hotfix.jar`。**远程服务器需上传新 jar 并重启**。
 - 验证点：对 Ambush/自己 Sable 船上坐垫的掠夺者射光束：掠夺者正常受伤/死亡；不再在日志出现 20,479,xxx / 20,487,xxx 的 lithostitched/结构生成或极远区块加载；主世界普通掠怒者/其他非乘客生物 AI 不变。
+
+
+# 131. 未安装 Sable 时电击线圈（ShockCoil）仍然崩溃（2026-12-27 13:34）
+
+## 现象 / 玩家疑问
+- 玩家：敌方炮塔在未安装 Sable 时会崩溃；但这个 bug 不是很久以前就修过了吗？
+- 确认：炮塔（EnemyTurret/Turret）走的 `PhysicsStructureHelper` 旧修复还在，确实不会再因 Sable 类型崩溃；但 **ShockCoilBlockEntity（电击线圈，默认 HOSTILE 目标模式）** 在后续改动里绕过了那层保护。
+
+## 根因
+1. 早期 Sable 崩溃（提交 8c481efa，09-29）的原因是 `PhysicsStructureHelper` 的方法签名直接出现 `dev.ryanhcode.sable...Pose3dc`，类链接时即使方法内有 guard 也会在验证阶段 `NoClassDefFoundError`。修复：把所有 Sable API 调用移入 `compat/SablePhysicsBridge`，`PhysicsStructureHelper` 只通过嵌套 `private static final class Sable { static final SablePhysicsBridge BRIDGE = ...; }` 在 `ScorchedGuns.physicsStructuresLoaded` 为 true 之后访问；类注释明确要求“任何其他类不得直接引用 SablePhysicsBridge”。
+2. 但 11-13 的 ShockCoil 改动（46d45bc1 `Send shock coil arcs and sound in world space, not plot coordinates`、1437e473 `Skip the shock coil search entirely when no player is nearby`）在 `ShockCoilBlockEntity` 里直接写了 4 处 `top.ribs.scguns.compat.SablePhysicsBridge.toWorld(...)`（serverTick 的玩家距离门、zapTarget 的声源位置、spawnLightningArc 的起点/终点），完全没有 `ScorchedGuns.physicsStructuresLoaded` 守卫。未装 Sable 时，通电线圈的 `serverTick` 执行到这里就会链接 `SablePhysicsBridge` 并抛 `NoClassDefFoundError`（缺 `dev/ryanhcode/sable/...`）。
+3. `tools/audit_optional_api_refs.py` 本应拦住它，但 bridge referrer 扫描用 `pathlib.Path(key).name`（“SablePhysicsBridge.java”）而不是类名（“SablePhysicsBridge”），所以从未找到任何调用者，一直报 0 problems；这就是 11 月引入后没被发现的原因。
+
+## 修复（scguns 1.2.5 热修，版本号保持 1.5.0+1.2.5）
+- `ShockCoilBlockEntity` 的 4 处 direct `SablePhysicsBridge.toWorld` 全部改成 `PhysicsStructureHelper.toWorld`（导入 helper）；该 helper 在未装 Sable 时直接返回 null，调用方已有 `!= null ? ... : original` 回退。字节码确认 ShockCoil 只引用 `PhysicsStructureHelper.toWorld`。
+- 修复 `tools/audit_optional_api_refs.py`：
+  - `referrers` 的 bridge 名称改用 `Path.stem`，`referrers` 跳过 bridge 自身文件；
+  - 跳过 import/注释行；允许 `PhysicsStructureHelper` 嵌套持有类里那一行 `static final SablePhysicsBridge BRIDGE = SablePhysicsBridge.INSTANCE;`（BRIDGE_HOLDER_LINES）；
+  - selftest 新增“无守卫、全限定直连 SablePhysicsBridge 的调用必须被找到且判定为未守卫”；
+  - 修后 `audit_optional_api_refs.py` = 0 problems，`--selftest` = 0 failures；对旧版 ShockCoil（HEAD 版）运行 referrer 检查可正确报出 4 行 unguarded direct call。
+- 验证：`gradlew build --offline` BUILD SUCCESSFUL；`javap -c` ShockCoil 4 处均 invokestatic PhysicsStructureHelper.toWorld；audit 0 problems。
+
+## 构建 / 部署
+- 新 `build/libs/scguns-1.2.5.jar`：**19,642,270 B**，SHA-256 **`8304B0D91958E5A1FC7774D85317D3507FC5230C6323D6B88A4DFD0B63E41E5E`**（版本仍 1.5.0+1.2.5）。
+- 旧 03DCB007... 备份：`E:\mod\backups\scguns-shockcoil-nosable-20261227\scguns-1.2.5-pre-shockcoil-sable-03DCB007.jar`。
+- 已替换客户端 `mods\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`。**远程服务器需上传重启**。
+- 未实机：建议在**未安装 Sable** 的客户端/服务器放一个通电的 ShockCoil，确认不再在第一次 serverTick 崩溃；装了 Sable 的场景行为不变（仍走 helper 转换成世界坐标）。
