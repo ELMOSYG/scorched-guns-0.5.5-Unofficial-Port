@@ -35,6 +35,7 @@ import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -58,6 +59,7 @@ import top.ribs.scguns.network.PacketHandler;
 import top.ribs.scguns.network.message.S2CMessageBlood;
 import top.ribs.scguns.util.GunEnchantmentHelper;
 import top.ribs.scguns.util.GunAllyHelper;
+import top.ribs.scguns.util.PhysicsStructureHelper;
 import top.ribs.scguns.util.math.ExtendedEntityRayTraceResult;
 
 public class LightningProjectileEntity extends ProjectileEntity {
@@ -173,12 +175,20 @@ public class LightningProjectileEntity extends ProjectileEntity {
    private void bounceToNextTarget(LivingEntity nextTarget, Vec3 previousPosition) {
       if (nextTarget.getId() != this.getShooterId() && nextTarget != this.getShooter() && nextTarget != this.getOwner()
          && !GunAllyHelper.isFriendly(this.getShooter(), nextTarget)) {
-         Vec3 direction = nextTarget.position().subtract(this.position()).normalize();
+         // A Sable-resident target reports its position in the structure's plot-local frame. Move the
+         // projectile in the frame it currently occupies, and use a world-space point for the arc/blood
+         // effects so their particles are not sent around the plot coordinates (~20,480,000).
+         Vec3 targetCenterWorld = this.scguns$entityCenterWorld(nextTarget);
+         Object projectileFrame = PhysicsStructureHelper.frameAt(this.level(), this.position());
+         Vec3 targetInProjectileFrame = PhysicsStructureHelper.betweenFrames(targetCenterWorld, null, projectileFrame);
+         if (targetInProjectileFrame == null) {
+            targetInProjectileFrame = targetCenterWorld;
+         }
+         Vec3 direction = targetInProjectileFrame.subtract(this.position()).normalize();
          this.setDeltaMovement(direction.scale(1.5));
-         this.setPos(nextTarget.getX(), nextTarget.getY() + (double)nextTarget.getEyeHeight() * 0.5, nextTarget.getZ());
-         Vec3 nextTargetPosition = new Vec3(nextTarget.getX(), nextTarget.getY() + (double)nextTarget.getEyeHeight() * 0.5, nextTarget.getZ());
-         this.spawnLightningArc(previousPosition, nextTargetPosition);
-         this.onHitEntity(nextTarget, nextTargetPosition, this.position(), nextTargetPosition, false);
+         this.setPos(targetInProjectileFrame.x, targetInProjectileFrame.y, targetInProjectileFrame.z);
+         this.spawnLightningArc(this.scguns$toWorldPoint(previousPosition), targetCenterWorld);
+         this.onHitEntity(nextTarget, targetCenterWorld, this.position(), targetCenterWorld, false);
       } else {
          this.discard();
       }
@@ -217,10 +227,10 @@ public class LightningProjectileEntity extends ProjectileEntity {
 
    private void spawnLightningArc(Vec3 start, Vec3 end) {
       if (!this.level().isClientSide) {
+         start = this.scguns$toWorldPoint(start);
+         end = this.scguns$toWorldPoint(end);
          if (this.getShooter() != null) {
-            Vec3 shooterPos = new Vec3(
-               this.getShooter().getX(), this.getShooter().getY() + (double)this.getShooter().getEyeHeight() * 0.5, this.getShooter().getZ()
-            );
+            Vec3 shooterPos = this.scguns$entityCenterWorld(this.getShooter());
             double distanceToShooterStart = start.distanceTo(shooterPos);
             double distanceToShooterEnd = end.distanceTo(shooterPos);
             if (distanceToShooterStart < 1.0 || distanceToShooterEnd < 1.0) {
@@ -244,9 +254,31 @@ public class LightningProjectileEntity extends ProjectileEntity {
    private void spawnLightningParticles(Vec3 position) {
       if (!this.level().isClientSide) {
          ServerLevel serverLevel = (ServerLevel)this.level();
+         position = this.scguns$toWorldPoint(position);
          int particleCount = 20;
          serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, position.x, position.y, position.z, particleCount, 0.0, 0.0, 0.0, 0.1);
       }
+   }
+
+   /**
+    * Converts a point that may be in a Sable structure's plot-local frame into world space.
+    * Main-level points (and every point when Sable is absent) are returned unchanged.
+    */
+   private Vec3 scguns$toWorldPoint(Vec3 point) {
+      if (point == null) {
+         return null;
+      }
+      Object frame = PhysicsStructureHelper.frameAt(this.level(), point);
+      Vec3 world = PhysicsStructureHelper.framePointToWorld(frame, point);
+      return world != null ? world : point;
+   }
+
+   /** World-space centre of an entity, handling Sable-sub-level residents whose positions are plot-local. */
+   private Vec3 scguns$entityCenterWorld(Entity entity) {
+      Vec3 raw = new Vec3(entity.getX(), entity.getY() + (double)entity.getEyeHeight() * 0.5, entity.getZ());
+      Object frame = PhysicsStructureHelper.frameOf(entity);
+      Vec3 world = PhysicsStructureHelper.framePointToWorld(frame, raw);
+      return world != null ? world : raw;
    }
 
    @Nullable
@@ -254,7 +286,7 @@ public class LightningProjectileEntity extends ProjectileEntity {
    protected List<ProjectileEntity.EntityResult> findEntitiesOnPath(Vec3 startVec, Vec3 endVec) {
       List<ProjectileEntity.EntityResult> hitEntities = new ArrayList<>();
 
-      for (Entity entity : this.level().getEntities(this, this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS)) {
+      for (Entity entity : this.level().getEntities(this, this.entitySearchBox(), PROJECTILE_TARGETS)) {
          if (entity.getId() != this.getShooterId()
             && entity != this.getShooter()
             && entity != this.getOwner()
@@ -277,7 +309,7 @@ public class LightningProjectileEntity extends ProjectileEntity {
       Vec3 hitVec = null;
       Entity hitEntity = null;
       boolean headshot = false;
-      List<Entity> entities = this.level().getEntities(this, this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS);
+      List<Entity> entities = this.level().getEntities(this, this.entitySearchBox(), PROJECTILE_TARGETS);
       double closestDistance = Double.MAX_VALUE;
 
       for (Entity entity : entities) {
@@ -305,7 +337,16 @@ public class LightningProjectileEntity extends ProjectileEntity {
    }
 
    private LivingEntity findNextTarget(Entity currentTarget) {
-      List<LivingEntity> nearbyEntities = this.level().getEntitiesOfClass(LivingEntity.class, currentTarget.getBoundingBox().inflate(10.0));
+      // currentTarget can be a Sable sub-level resident whose bounding box is plot-local
+      // (~20,480,000). Querying the level with that raw box loads generation chunks at those
+      // coordinates and freezes the server. Project the search box to world space first; normal
+      // entities are already in world space (null frame -> unchanged box).
+      AABB searchBox = currentTarget.getBoundingBox().inflate(10.0);
+      AABB worldSearchBox = PhysicsStructureHelper.frameBoxToWorld(PhysicsStructureHelper.frameOf(currentTarget), searchBox);
+      if (worldSearchBox != null) {
+         searchBox = worldSearchBox;
+      }
+      List<LivingEntity> nearbyEntities = this.level().getEntitiesOfClass(LivingEntity.class, searchBox);
       nearbyEntities.removeIf(
          entity -> this.hitEntities.contains(entity.getId())
                || entity == this.getOwner()
@@ -392,7 +433,7 @@ public class LightningProjectileEntity extends ProjectileEntity {
    private List<ProjectileEntity.EntityResult> findCustomEntitiesOnPath(Vec3 startVec, Vec3 endVec) {
       List<ProjectileEntity.EntityResult> hitEntitiesList = new ArrayList<>();
 
-      for (Entity entity : this.level().getEntities(this, this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS)) {
+      for (Entity entity : this.level().getEntities(this, this.entitySearchBox(), PROJECTILE_TARGETS)) {
          if (entity.getId() != this.getShooterId()
             && entity != this.getShooter()
             && entity != this.getOwner()

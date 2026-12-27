@@ -10957,3 +10957,33 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 03DCB007... 备份：`E:\mod\backups\scguns-shockcoil-nosable-20261227\scguns-1.2.5-pre-shockcoil-sable-03DCB007.jar`。
 - 已替换客户端 `mods\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`。**远程服务器需上传重启**。
 - 未实机：建议在**未安装 Sable** 的客户端/服务器放一个通电的 ShockCoil，确认不再在第一次 serverTick 崩溃；装了 Sable 的场景行为不变（仍走 helper 转换成世界坐标）。
+
+
+# 132. 电击子弹命中 Sable 结构敌人 → 远处区块加载/冻结（2026-12-27 13:39）
+
+## 现象
+- 玩家：电击子弹（Shock Cell → `LightningProjectileEntity`）命中 Sable 结构上的敌人时，也会加载远处区块导致冻结；与电击线圈同类。
+
+## 根因（同一个 plot-local 坐标混用，三个入口）
+1. **路径实体查询绕过 Sable 修复**：`ProjectileEntity` 已有 `entitySearchBox()`（把进入 Sable frame 的子弹 bbox 投影到世界坐标）；但 `LightningProjectileEntity` 重写了 `findEntityOnPath`、`findEntitiesOnPath`、`findCustomEntitiesOnPath`，仍用旧写法 `this.level().getEntities(this, this.getBoundingBox().expandTowards(...).inflate(1.0), ...)`。子弹进入结构 frame 后 `getBoundingBox()` 是 plot 局部坐标（~20,480,000），`getEntities` 用它在远处加载/生成区块。
+2. **`findNextTarget` 的直接查询**：`this.level().getEntitiesOfClass(LivingEntity.class, currentTarget.getBoundingBox().inflate(10.0))`。若目标是 Sable sub-level 居民（例如 retain_in_sub_level 的 Shulker/船员），`currentTarget.getBoundingBox()` 是 plot 局部坐标；±10 格的实体查询触发远处 plot 周边区块/世界生成 → 服务器冻结。
+3. **电弧和粒子用局部坐标发送**：`spawnLightningArc` / `spawnLightningParticles` 把 `currentTarget`/`this.position()` 的局部坐标直接交给 `ServerLevel.sendParticles(ELECTRIC_SPARK, ...)`；客户端为这些坐标加载远处区块或特效出现在 plot 处（ShockCoil 46d45bc1 修过完全相同的问题）。另外 `bounceToNextTarget` 的 `nextTarget.position().subtract(this.position())`、`setPos` 与 `spawnLightningArc(previousPosition, ...)` 也在跨 frame 混用。
+4. 与 #131 一样：这些代码没有走 `SablePhysicsBridge`，不受可选 API 审计约束；问题是坐标值，不是类加载。
+
+## 修复（`LightningProjectileEntity`）
+- 三个重写的实体路径查询全部改用基类的 `entitySearchBox()`（世界空间查询，含 `expandTowards(delta).inflate(1)` 以及 Sable frame 投影）。
+- `findNextTarget`：先把 `currentTarget.getBoundingBox().inflate(10)` 通过 `PhysicsStructureHelper.frameBoxToWorld(frameOf(currentTarget), box)` 转成世界空间，再 `getEntitiesOfClass`；主世界实体（frame null）保持不变。
+- 新增 `scguns$toWorldPoint(Vec3)`（`frameAt(level, point)` → `framePointToWorld`，主世界/null 原样返回）与 `scguns$entityCenterWorld(Entity)`（`frameOf(entity)` → `framePointToWorld`）。
+  - `spawnLightningArc` 入口把 start/end 转世界坐标，射手距离判断也用世界坐标中心；粒子发送使用世界坐标。
+  - `spawnLightningParticles` 入口转世界坐标（覆盖 creeper、onHitBlock、onExpired）。
+  - `bounceToNextTarget`：`targetCenterWorld` 世界坐标；用 `betweenFrames(targetCenterWorld, null, projectileFrame)` 把目标转到子弹当前 frame 做 direction/setPos；电弧、递归 onHitEntity 的 hitVec 使用世界坐标；`previousPosition` 经 `toWorldPoint` 转世界坐标。
+- 未改伤害/友伤/命中判定逻辑；未直接引用 Sable 类型（全走 `PhysicsStructureHelper`）。
+
+## 验证
+- `gradlew build --offline` BUILD SUCCESSFUL；`gradlew compileJava --offline` 成功。
+- 新 `build/libs/scguns-1.2.5.jar`：**19,642,768 B**，SHA-256 **`8F9EC956C822C72882E4C0B5C97696354BD94D513ECC96421367C327CAB052CA`**（版本仍 1.5.0+1.2.5）。
+- `grep` LightningProjectileEntity：3 处路径查询均为 `this.entitySearchBox()`；唯一 `getEntitiesOfClass` 前已 `frameBoxToWorld`；所有 `sendParticles` 前经 `toWorldPoint`。
+- `tools/audit_optional_api_refs.py` = 0 problems（含上次修复的 bridge referrer 检查）；`--selftest` 0 failures。
+- 旧 `8304B0D9...` 备份：`E:\mod\backups\scguns-shockbullet-sable-20261227\scguns-1.2.5-pre-shockbullet-sable-8304B0D9.jar`。
+- 已替换客户端 `mods\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`；远程服务器需上传重启。
+- 未实机验证；建议在 Sable 船上用 Shock Cell 打船上的敌人（含 Shulker/船员），确认不再出现 20,480,xxx 区块加载/冻结和错误位置的电弧粒子，连锁到附近敌人仍正常。
