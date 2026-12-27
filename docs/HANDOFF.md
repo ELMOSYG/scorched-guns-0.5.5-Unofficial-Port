@@ -10932,7 +10932,7 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 验证点：对 Ambush/自己 Sable 船上坐垫的掠夺者射光束：掠夺者正常受伤/死亡；不再在日志出现 20,479,xxx / 20,487,xxx 的 lithostitched/结构生成或极远区块加载；主世界普通掠怒者/其他非乘客生物 AI 不变。
 
 
-# 131. 未安装 Sable 时电击线圈（ShockCoil）仍然崩溃（2026-12-27 13:34）
+# 131. 未安装 Sable 时电击线圈（ShockCoil）仍然崩溃（2026-12-27 13:34，已归入 1.2.6）
 
 ## 现象 / 玩家疑问
 - 玩家：敌方炮塔在未安装 Sable 时会崩溃；但这个 bug 不是很久以前就修过了吗？
@@ -10959,7 +10959,7 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 未实机：建议在**未安装 Sable** 的客户端/服务器放一个通电的 ShockCoil，确认不再在第一次 serverTick 崩溃；装了 Sable 的场景行为不变（仍走 helper 转换成世界坐标）。
 
 
-# 132. 电击子弹命中 Sable 结构敌人 → 远处区块加载/冻结（2026-12-27 13:39）
+# 132. 电击子弹命中 Sable 结构敌人 → 远处区块加载/冻结（2026-12-27 13:39，已归入 1.2.6）
 
 ## 现象
 - 玩家：电击子弹（Shock Cell → `LightningProjectileEntity`）命中 Sable 结构上的敌人时，也会加载远处区块导致冻结；与电击线圈同类。
@@ -10987,3 +10987,35 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 `8304B0D9...` 备份：`E:\mod\backups\scguns-shockbullet-sable-20261227\scguns-1.2.5-pre-shockbullet-sable-8304B0D9.jar`。
 - 已替换客户端 `mods\scguns-1.2.5hotfix.jar`、`E:\Server\mods\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5.jar`、`E:\mod\dist\scguns-1.2.5hotfix.jar`；远程服务器需上传重启。
 - 未实机验证；建议在 Sable 船上用 Shock Cell 打船上的敌人（含 Shulker/船员），确认不再出现 20,480,xxx 区块加载/冻结和错误位置的电弧粒子，连锁到附近敌人仍正常。
+
+
+# 133. 发布 scguns 1.2.6：全部 Sable 修复归入 1.2.6（2026-12-27 13:42）
+
+## 玩家要求
+- “关于 sable 的修复都是 1.2.6 的更新内容，推进一下。”
+- 按玩家明确批准，把 `port_version` 从 1.2.5 提到 **1.2.6**（`compat_version` 保持 1.5.0）。
+
+## 版本 / 文档调整
+- `gradle.properties`：`port_version=1.2.6`、`mod_version=1.5.0+1.2.6`、`compat_version=1.5.0`；替换旧的“1.2.5 后不再擅自 bump”注释为 2026-12-27 玩家批准。
+- 新建 `docs/changelogs/CHANGELOG-1.2.6.md` / `CHANGELOG-1.2.6-en.md`，**从 1.2.5 说明中移出全部 5 条 Sable 修复**：
+  1. 光束命中 Sable 坐垫上的掠夺者 → 寻路 plot 局部坐标远区块生成/服务器卡死（SablePassengerPathGuardMixin / StrollGuard）；
+  2. 光束命中 Sable 坐垫上的 Shulker → teleportSomewhere 远区块生成（ShulkerSableTeleportGuardMixin）；
+  3. 光束命中 Sable 物理结构 → 局部 BlockHitResult 与 world start 混用导致 `Aborting entity get for abnormally large AABB`（beam raycast frame 投影）；
+  4. 未装 Sable 时电击线圈直接调用 SablePhysicsBridge → NoClassDefFoundError（#131；改回 PhysicsStructureHelper；审计脚本 referrer 修复 + selftest）；
+  5. 电击子弹 LightningProjectileEntity 命中 Sable 结构敌人 → 子弹/目标 bbox plot 局部坐标查询 + 电弧粒子局部坐标 + 弹跳 frame 混用导致远区块加载/冻结（#132）。
+- `CHANGELOG-1.2.5.md` / `-en.md` 只保留非 Sable 条目（air-slot NBT、炮塔客户端开火、光束爆头、音效、Osborne、伤害倍率、连锁闪电友伤、Goety 持枪姿势、Viventrum 说明、炮塔索敌、FTB Teams 等）。
+- `README.md` 的版本 / 安装示例从旧的 1.1.0 更新为 `1.2.6`（`scguns-1.2.6.jar`）。
+
+## 构建 / 验证
+- `gradlew build --offline` BUILD SUCCESSFUL。
+- 新 **`build/libs/scguns-1.2.6.jar`**：**19,642,768 B**，SHA-256 **`C494FB34009821876144F97EB64C40EC7390750450BEFC43935C8892C8A0A4D0`**。
+- jar 内 `META-INF/neoforge.mods.toml` 的 `version="1.5.0+1.2.6"` 已核对；`README` 示例同步。
+- `tools/audit_optional_api_refs.py` = **0 problems**（对 1.2.6 jar）；`--selftest` 已于前一提交验证 0 failures。
+- 1.2.6 代码与上一份 1.2.5 临时构建（8F9EC956）相同，只是版本元数据/文档变为正式 1.2.6；未改代码逻辑。
+
+## 部署
+- 客户端：移除 `scguns-1.2.5hotfix.jar`，安装 `D:\MCJAVA\.minecraft\versions\1.21.1-NeoForge_21.1.265\mods\scguns-1.2.6.jar`。
+- 服务端：移除 `E:\Server\mods\scguns-1.2.5.jar`，安装 `E:\Server\mods\scguns-1.2.6.jar`；**远程服务器仍需上传 1.2.6 并重启**。
+- 分发：`E:\mod\dist\scguns-1.2.6.jar`。
+- 旧 1.2.5 临时包（8F9EC956）备份：`E:\mod\backups\scguns-1.2.6-release-20261227\scguns-1.2.5-pre-release-8F9EC956.jar`。
+- 未实机验证 1.2.6；1.2.6 所载 Sable 修复的实机验证点见 #131/#132。
