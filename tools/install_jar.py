@@ -36,7 +36,7 @@ import subprocess
 import sys
 import zipfile
 
-MODS = pathlib.Path(r"D:\MCJAVA\.minecraft\versions\1.21.1-NeoForge_21.1.250\mods")
+MODS = pathlib.Path(r"D:\MCJAVA\.minecraft\versions\个人游玩客户端\mods")
 BACKUPS = MODS / "备份文件"
 GAME_DIR_MARKER = r"1.21.1-NeoForge_21.1.250"
 PROPERTIES = pathlib.Path("gradle.properties")
