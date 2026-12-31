@@ -29,6 +29,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import top.ribs.scguns.entity.player.GunTier;
 import top.ribs.scguns.entity.player.GunTierRegistry;
+import top.ribs.scguns.init.ModTags;
 
 @EventBusSubscriber(
    modid = "scguns"
@@ -97,21 +98,28 @@ public class TieredWeaponConfig {
       if (tier == null) {
          return null;
       } else {
-         List<Item> weapons = TIER_WEAPONS.get(tier.getId());
+         List<Item> weapons = getWeaponsForTier(tier);
          return weapons != null && !weapons.isEmpty() ? weapons.get(random.nextInt(weapons.size())) : null;
       }
    }
 
    public static List<Item> getWeaponsForTier(GunTier tier) {
-      return tier == null ? Collections.emptyList() : TIER_WEAPONS.getOrDefault(tier.getId(), Collections.emptyList());
+      if (tier == null) {
+         return Collections.emptyList();
+      }
+      // Respect the mob gun blacklist (#scguns:entity_blacklisted_gun): a gun marked as not meant
+      // for entities must never be rolled for a progression gunner (Gyrojet pistol and any future
+      // tag additions). Raid boss weapon pools are configured separately and are not affected.
+      return TIER_WEAPONS.getOrDefault(tier.getId(), Collections.emptyList()).stream()
+         .filter(weapon -> weapon != null && !weapon.builtInRegistryHolder().is(ModTags.Items.ENTITY_BLACKLISTED_GUN))
+         .toList();
    }
 
    public static boolean hasTierWeapons(GunTier tier) {
       if (tier == null) {
          return false;
       } else {
-         List<Item> weapons = TIER_WEAPONS.get(tier.getId());
-         return weapons != null && !weapons.isEmpty();
+         return !getWeaponsForTier(tier).isEmpty();
       }
    }
 
