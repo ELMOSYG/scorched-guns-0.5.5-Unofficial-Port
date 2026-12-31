@@ -11137,3 +11137,23 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 1.2.8 备份：`E:\mod\backups\scguns-1.2.9-release-20261231\scguns-1.2.8-pre-1.2.9.jar`。
 - 提交 f4d60efd（已 push）。远程服务器仍需上传 1.2.9 并重启。
 - 未实机验证。验证点：默认开启时拾取/合成高 tier 枪不再升阶；拾取/合成对应蓝图会升阶；关闭容器/登录会扫描主背包与副手蓝图；设 false 后恢复枪械升阶。
+
+
+# 137. 1.2.10 + compat 1.1.5：Gyrojet 火箭手枪加入生物持枪黑名单（2026-12-31 20:50）
+
+玩家请求：“把 Gyrojet 火箭手枪加入生物持枪黑名单内，这个武器经常出现误伤的情况。”
+
+- 涉及物品：`scguns:gyrojet_pistol`（MicroJetEntity 微型火箭，爆炸会误伤）。
+- scguns 修改：
+  1. `data/scguns/tags/item/entity_blacklisted_gun.json` 追加 `scguns:gyrojet_pistol`（原来的 34 个条目保留）。该标签在 scguns 本体原本只有声明、没有任何消费者；实际消费者是 scguns_goety_compat 的近战随从黑名单。
+  2. `TieredWeaponConfig` 的 `getWeaponsForTier / getRandomWeaponForTier / hasTierWeapons` 现在按 `#scguns:entity_blacklisted_gun` 过滤。Gyrojet 原本在 `entity/tier_weapons.json` 的 IRON 等级武器池里（第 34 行），所以进度枪手此前会抽到它；过滤后不会再被分到。当前 tier_weapons 中只有 Gyrojet 命中该标签，其他等级池数量不变。
+  3. 未对 `RaidManager` 的 raid 武器池 / EliteTierConfig 做过滤：raid 配置里本身有多个 entity_blacklisted_gun 枪（如 locust、prima_materia、rat_king_and_queen 等，属于 Boss 特殊武器），不能一刀切；也没有在 `MobGunFire.fire` 加全局标签拦截（会禁用 raid boss 的黑名单武器）。副作用：升级前已经生成并持有 Gyrojet 的进度枪手仍会继续使用（没有对已有实体强制换枪）；新生成/新装备的枪手不再拿 Gyrojet。
+- compat 修改（版本仍 1.1.5，jar 重建）：
+  - `GoetyServantGuns.isSupportedGunFor` 把 `#scguns:entity_blacklisted_gun` 检查移到 `isMeleeGunServant` 分支之前，并用既有配置 `melee_servants_respect_entity_gun_blacklist` 控制（默认 true，键名保留历史 melee_ 名字）。因此**远程与近战**持枪 Goety 随从都会拒绝黑名单枪（不只是近战）；即使玩家已有带 Gyrojet 的远程/近战随从，isSupportedGunFor 返回 false 后 goal/holdingGun/目标锁等都会停用该枪。config=false 时随从忽略该标签（能量/空气/奥斯本枪仍始终拒绝）。
+  - Config.java 注释、README 相关句子、CHANGELOG/CURSEFORGE 补充说明更新。
+- 未实机验证。验证：重启客户端/服务器后 `/give` Gyrojet 给 Goety 远程/近战随从应被拒绝（默认配置下）；进度枪手生成时不应再出现 Gyrojet；`/reload` 后 entity_blacklisted_gun 新标签生效需重启或数据重载；把 melee_servants_respect_entity_gun_blacklist 设 false 则随从可再次接受该标签枪（但 scguns 进度枪手仍不会抽到黑名单枪）。
+
+构建/部署：
+- scguns 1.2.10：`build/libs/scguns-1.2.10.jar` **19,646,117 B**，SHA-256 **5F725E5B4FAB6E44D9025A46661CA0977D0D5F143260DC46B1E641BC57CE2FA8**；commit 173db23e；README/CHANGELOG-1.2.10(-en).md 更新。
+- compat 1.1.5 重建：`build/libs/scguns_goety_compat-1.1.5.jar` **84,397 B**，SHA-256 **AD1D85820BCA379468889F5EB97BADC8D532093CF9E6A6D86084A710D2F57E12**；commit 6f69988。
+- 已部署到当前客户端 个人游玩客户端、旧 .265、E:\Server\mods、E:\mod\dist：scguns-1.2.10.jar + scguns_goety_compat-1.1.5.jar（并同步 dist 文档）。旧 scguns 1.2.9 与旧 compat 1.1.5（D5A12D18）备份在 `E:\mod\backups\gyrojet-mob-blacklist-20261231`。部署时客户端可能仍在运行，**重启后生效**；远程服务器需同时上传 scguns 1.2.10 与 compat 1.1.5 并重启。
