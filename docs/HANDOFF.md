@@ -11157,3 +11157,21 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - scguns 1.2.10：`build/libs/scguns-1.2.10.jar` **19,646,117 B**，SHA-256 **5F725E5B4FAB6E44D9025A46661CA0977D0D5F143260DC46B1E641BC57CE2FA8**；commit 173db23e；README/CHANGELOG-1.2.10(-en).md 更新。
 - compat 1.1.5 重建：`build/libs/scguns_goety_compat-1.1.5.jar` **84,397 B**，SHA-256 **AD1D85820BCA379468889F5EB97BADC8D532093CF9E6A6D86084A710D2F57E12**；commit 6f69988。
 - 已部署到当前客户端 个人游玩客户端、旧 .265、E:\Server\mods、E:\mod\dist：scguns-1.2.10.jar + scguns_goety_compat-1.1.5.jar（并同步 dist 文档）。旧 scguns 1.2.9 与旧 compat 1.1.5（D5A12D18）备份在 `E:\mod\backups\gyrojet-mob-blacklist-20261231`。部署时客户端可能仍在运行，**重启后生效**；远程服务器需同时上传 scguns 1.2.10 与 compat 1.1.5 并重启。
+
+
+# 138. 澄清并纠正 entity_blacklisted_gun 语义：只限制自然生成枪手敌人，Goety/女仆等玩家给予的随从不受限（2026-12-31 20:55）
+
+玩家澄清：“#scguns:entity_blacklisted_gun 这个标签是用来给自然生成的枪手敌人进行限制的，而 goety 和女仆这一类都是玩家给予的，所以不需要限制。”
+
+- compat 1.1.5（同版本再次重建）：
+  - 移除 `GoetyServantGuns.isSupportedGunFor` 里对 `#scguns:entity_blacklisted_gun` 的所有检查（包括此前仅近战的检查；之前 138 节/6f69988 的全随从限制是误解，已撤销）。
+  - 删除配置 `MELEE_SERVANTS_RESPECT_ENTITY_GUN_BLACKLIST`（键 `melee_servants_respect_entity_gun_blacklist`）及其默认定义；用户旧 config 里残留该键会被忽略。README/CHANGELOG/CURSEFORGE 中提到“近战/全随从拒绝 entity_blacklisted_gun”的当前版本描述已清理，并新增“标签只限自然生成枪手敌人，Goety/女仆不受限”的说明。
+  - Goety 随从仍拒绝 energy/air/Osborne 枪（原逻辑），仍拒绝 heavy_weapon（仅近战白名单），但不再受 entity_blacklisted_gun 影响；Gyrojet 可由玩家给 Goety 远程/近战随从。
+  - 新 jar：**84,048 B**，SHA-256 **51A9AA79C6CD12856A35BFC41F94ED633476C2F09711B32F7FC1BBCCE4BBC7B1**；commit **407e6c4**；旧 AD1D8582 备份于 `E:\mod\backups\entity-blacklist-semantics-20261231\scguns_goety_compat-1.1.5-all-servant-blacklist-AD1D8582.jar`。
+- scguns 1.2.11：
+  - 保留 Gyrojet 在 `entity_blacklisted_gun` 标签中；标签只用于自然生成枪手武器池。
+  - 新增 `ModTags.Items.isEntityBlacklistedGun(Item)`；`TieredWeaponConfig`（进度枪手）、`GunnerMobConfig.MobGunnerData.getRandomWeapon`（主题/武装枪手）与 `EliteTierConfig.EliteData`（精英枪手）均过滤该标签。1.2.10 只过滤了 TieredWeaponConfig；现在覆盖全部 scguns 自然枪手生成池。
+  - 没有在 MobGunFire.fire / GunnerMobSpawner.reassessWeaponGoal 加全局拦截，也没有过滤 Raid 武器池：玩家给的 Goety/女仆枪和 raid boss 黑名单武器（locust/prima_materia 等）不受影响；GunnerMobSpawner 的通用 onLivingEquipmentChange/reassess 是给所有持枪 mob（含玩家给随从）的，不应用该标签。
+  - 新 jar：**19,646,923 B**，SHA-256 **6645C177E3BC4234655C9D52F129544E540A830616B59F1450C436E28AD83A15**；commit **68debaa2**；旧 1.2.10 备份于 `E:\mod\backups\entity-blacklist-semantics-20261231\scguns-1.2.10-pre-1.2.11.jar`。
+  - 部署：当前客户端、.265、E:\Server\mods、E:\mod\dist 已更新 scguns-1.2.11.jar + compat-1.1.5.jar（51A9AA79）；客户端若运行中需重启；远程服需上传这两个 jar 并重启。
+- 未实机验证。验证：默认下自然生成枪手（进度/主题/精英）不再出现 Gyrojet 或其他黑名单枪；Goety 远程/近战随从可接受/使用玩家给的 Gyrojet（仍排除 energy/air/Osborne；近战还排除 heavy 及非允许类型）；maid 不受限。
