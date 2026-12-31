@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ArmorItem.Type;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import top.ribs.scguns.item.AmmoBoxItem;
+import top.ribs.scguns.item.ammo_boxes.CreativeAmmoBoxItem;
 import top.ribs.scguns.item.animated.ExoSuitItem;
 
 public class ExoSuitAmmoHelper {
@@ -218,7 +219,7 @@ public class ExoSuitAmmoHelper {
 
                for (int ix = 0; ix < pouchInventory.getSlots() && remainingToShrink > 0; ix++) {
                   ItemStack stack = pouchInventory.getStackInSlot(ix);
-                  if (!stack.isEmpty() && stack.getItem() instanceof AmmoBoxItem) {
+                  if (!stack.isEmpty() && stack.getItem() instanceof AmmoBoxItem && !(stack.getItem() instanceof CreativeAmmoBoxItem)) {
                      try {
                         List<ItemStack> contents = AmmoBoxItem.getContents(stack).toList();
                         boolean hasAmmo = false;

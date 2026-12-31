@@ -3,6 +3,7 @@ package top.ribs.scguns.block;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.block.state.StateDefinition.Builder;
 import net.minecraft.world.level.block.state.properties.Property;
 import top.ribs.scguns.init.ModItems;
 import top.ribs.scguns.init.ModParticleTypes;
+import top.ribs.scguns.Config;
 
 public class BatGuanoLayerBlock extends SnowLayerBlock {
    public BatGuanoLayerBlock(Properties properties) {
@@ -56,6 +58,28 @@ public class BatGuanoLayerBlock extends SnowLayerBlock {
 
    protected void createBlockStateDefinition(Builder<Block, BlockState> builder) {
       builder.add(new Property[]{LAYERS});
+   }
+
+   /**
+    * Natural decay: bat guano layers used to stay in the world forever, so an AFK bat roost slowly
+    * covered whole caves. Each random tick removes at most one layer and the last layer removes the
+    * block. The block is registered with randomTicks(); guanoDecayChance (0..1) tunes it and 0
+    * disables decay. Random ticks only run in loaded, random-ticking chunks, so unloaded areas keep
+    * their guano until visited.
+    */
+   @Override
+   public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+      double chance = (Double)Config.COMMON.gameplay.guanoDecayChance.get();
+      if (chance <= 0.0 || random.nextDouble() >= chance) {
+         return;
+      }
+
+      int layers = (Integer)state.getValue(LAYERS);
+      if (layers <= 1) {
+         level.removeBlock(pos, false);
+      } else {
+         level.setBlock(pos, (BlockState)state.setValue(LAYERS, layers - 1), 3);
+      }
    }
 
    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {

@@ -370,7 +370,7 @@ public class Config {
       public final DoubleValue dynamicCrosshairDotThreshold;
       public final DoubleValue dynamicCrosshairMaxScale;
       public final BooleanValue renderArms;
-      public final BooleanValue guardGunUseOverrideModels;
+      public final BooleanValue mobGunUseOverrideModels;
    public final BooleanValue suppressVanillaArmWithGun;
    public final BooleanValue emfSkipPlayerAnimationWithGun;
       public final BooleanValue sightsUseCutout;
@@ -467,10 +467,10 @@ public class Config {
          this.dynamicCrosshairMaxScale = builder.comment("The maximum scale factor for the dynamic crosshair when spread is high")
             .defineInRange("dynamicCrosshairMaxScale", 8.0, 1.0, 20.0);
          this.renderArms = builder.comment("If true, renders the player's arms when holding a gun").define("renderArms", true);
-         this.guardGunUseOverrideModels = builder.comment(
-               "Use the lightweight static third-person gun models for Guard Villagers guards instead of their full animated GeckoLib renderer. Fixes heavy guard ItemInHandLayer frame time in large packs; set false to restore the fully animated guard guns."
+         this.mobGunUseOverrideModels = builder.comment(
+               "Use the lightweight static third-person gun models for non-player mobs holding a gun instead of their full animated GeckoLib renderer. Fixes heavy mob ItemInHandLayer frame time in large packs (all built-in guns have a static override model). Set false to restore the fully animated guns on mobs."
             )
-            .define("guardGunUseOverrideModels", true);
+            .define("mobGunUseOverrideModels", true);
          // Off gives the arm back to the renderer. Needed when another mod (an animation compat, for instance) draws
          // the first-person arm itself: cancelling renderPlayerArm would hide theirs as well as ours.
          // The blunt approach that actually holds: while a gun is held, EMF does not animate the player at all, so the
@@ -604,6 +604,8 @@ public class Config {
       /** When false the mob trap dumps its whole contents at once, the way 0.5.5 did. */
       public final BooleanValue mobTrapSpawnsInWaves;
       public final BooleanValue spawnCasings;
+      public final DoubleValue guanoDecayChance;
+      public final BooleanValue hitDebugLog;
       public final DoubleValue growBoundingBoxAmount;
       public final BooleanValue enableHeadShots;
       public final DoubleValue headShotDamageMultiplier;
@@ -650,6 +652,15 @@ public class Config {
                "Set to false to restore the original behaviour: the whole list spawns at once and the block vanishes immediately.")
             .define("mobTrapSpawnsInWaves", true);
          this.spawnCasings = builder.comment("Set to false to disable the spawning of casing items when firing guns.").define("gameplay.spawnCasings", true);
+         this.guanoDecayChance = builder.comment(
+               "Chance per random tick that one layer of bat guano decays (the last layer removes the block). 0 disables decay entirely.",
+               "With vanilla randomTickSpeed 3, the default 0.25 is roughly one layer every 4-5 minutes; 8 layers therefore clear in about half an hour instead of sitting in caves forever."
+            )
+            .defineInRange("guanoDecayChance", 0.25, 0.0, 1.0);
+         this.hitDebugLog = builder.comment(
+               "If true, write SCGUNS-HIT / SCGUNS-BLOOD-SRC projectile hit diagnostics at DEBUG level (when debug logging is enabled). Default false: these lines used to spam the debug log on every hit."
+            )
+            .define("hitDebugLog", false);
          this.physicsStructureImpulse = builder.comment(
                "How hard a Scorched Guns projectile shoves a physics structure (Sable sub-level) it hits.",
                "The value is measured in PLAYER PUNCHES: 1.0 means a 10-damage round pushes exactly like an",

@@ -106,6 +106,12 @@ public abstract class AmmoBoxItem extends Item {
    }
 
    public static int add(ItemStack pouchStack, ItemStack insertedStack) {
+      // The creative box is an infinite source, not an NBT container. Its getContents() returns
+      // virtual stacks with Integer.MAX_VALUE counts, which ItemStack.CODEC cannot encode (and
+      // writing an Items list into it would log an encode error per ammo type on every reload).
+      if (pouchStack.getItem() instanceof CreativeAmmoBoxItem) {
+         return 0;
+      }
       if (!insertedStack.isEmpty() && insertedStack.is(ItemTags.create(((AmmoBoxItem)pouchStack.getItem()).getAmmoTag()))) {
          CompoundTag compoundTag = NbtHelper.getOrCreateTag(pouchStack);
          if (!compoundTag.contains("Items")) {

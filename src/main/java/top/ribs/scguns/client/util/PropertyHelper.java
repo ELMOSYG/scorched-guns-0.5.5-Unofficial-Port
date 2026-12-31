@@ -22,7 +22,9 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import com.google.gson.JsonArray;
@@ -350,7 +352,10 @@ public final class PropertyHelper {
    private static final Map<String, Vec3> CAMERA_BONE_CACHE = new HashMap<String, Vec3>();
 
    /** When each cache entry was written, so a re-exported model is picked up without restarting the game. */
-   private static final Map<String, Long> CAMERA_BONE_STAMP = new HashMap<String, Long>();
+      private static final Map<String, Long> CAMERA_BONE_STAMP = new HashMap<String, Long>();
+
+      /** One report per gun id per session: the 1 s cache TTL must not turn a missing bone into log spam. */
+      private static final Set<String> CAMERA_BONE_REPORTED = new HashSet<String>();
 
    private static final long CAMERA_BONE_TTL_MS = 1000L;
 
@@ -407,9 +412,11 @@ public final class PropertyHelper {
                               result = new Vec3(pivot.get(0).getAsDouble() + origin.x,
                                                 -pivot.get(1).getAsDouble() + origin.y,
                                                 pivot.get(2).getAsDouble() + origin.z);
-                              top.ribs.scguns.ScorchedGuns.LOGGER.info(
-                                    "CAMERA BONE HIT: {} -> bone '{}' pivot {}",
-                                    id, wanted, result);
+                                 if (CAMERA_BONE_REPORTED.add(id)) {
+                                    top.ribs.scguns.ScorchedGuns.LOGGER.info(
+                                          "CAMERA BONE HIT: {} -> bone '{}' pivot {}",
+                                          id, wanted, result);
+                                 }
                            }
                         }
                         if (result != null) {
@@ -424,7 +431,7 @@ public final class PropertyHelper {
          // No bone camera then; the zoom fallback decides.
       }
 
-      if (result == null) {
+      if (result == null && CAMERA_BONE_REPORTED.add(id)) {
          top.ribs.scguns.ScorchedGuns.LOGGER.info(
                "CAMERA BONE MISS: {} -> no {} bone, falling back to zoom offsets",
                id, String.join("/", CAMERA_BONES));

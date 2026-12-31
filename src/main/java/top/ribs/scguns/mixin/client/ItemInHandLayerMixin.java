@@ -23,7 +23,6 @@ import top.ribs.scguns.client.handler.AimingHandler;
 import top.ribs.scguns.client.handler.GunRenderingHandler;
 import top.ribs.scguns.client.render.gun.ModelOverrides;
 import top.ribs.scguns.common.Gun;
-import top.ribs.scguns.compat.guardvillagers.GuardVillagersCompat;
 import top.ribs.scguns.Config;
 import top.ribs.scguns.item.GunItem;
 import top.ribs.scguns.item.animated.AnimatedGunItem;
@@ -42,12 +41,13 @@ import top.ribs.scguns.item.animated.AnimatedGunItem;
  * that with a static, gun-agnostic placement and made mobs look like they were
  * not holding the gun properly.  It is gone; mobs get the shipped behaviour.</p>
  *
- * <p>The one deliberate exception is Guard Villagers guards. Their guns are all AnimatedGunItems,
- * so vanilla's ItemInHandLayer would send every guard's gun through GeckoLib's full animated
- * renderer each frame (issue #13: ItemInHandLayer was by far the most expensive layer in a big
- * pack). All six guard guns already have lightweight static IOverrideModel renderers for the
- * player third-person path; route guard-held guns that have one through the same path, controlled
- * by guardGunUseOverrideModels. Mobs without a static override, and all non-guard mobs, keep the
+ * <p>The deliberate exception is every non-player mob holding a gun. All built-in guns are
+ * AnimatedGunItems, so vanilla's ItemInHandLayer would send every mob's gun through GeckoLib's
+ * full animated renderer each frame (issue #13: ItemInHandLayer was by far the most expensive
+ * layer in a big pack, and the reporter noted this is not specific to Guard Villagers). All 141
+ * registered gun items have lightweight static IOverrideModel renderers for the player
+ * third-person path; route any non-player mob's gun that has one through the same path, controlled
+ * by mobGunUseOverrideModels. Mobs holding an addon gun without a static override keep the
  * shipped GeckoLib path.</p>
  */
 @Mixin({ItemInHandLayer.class})
@@ -95,17 +95,16 @@ public class ItemInHandLayerMixin {
                layer, (Player)entity, stack, gunItemx, display, hand, arm, poseStack, source, light, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)
             );
          }
-      } else if (GuardVillagersCompat.isGuard(entity)
-         && stack.getItem() instanceof GunItem
+      } else if (stack.getItem() instanceof GunItem
          && ModelOverrides.hasModel(stack)
-         && (Boolean)Config.CLIENT.display.guardGunUseOverrideModels.get()) {
-         // Guards' guns are animated GeckoLib items; their ItemInHandLayer would otherwise pay
-         // for the full animated renderer for every guard, every frame. Use the same static
+         && (Boolean)Config.CLIENT.display.mobGunUseOverrideModels.get()) {
+         // Mobs' guns are animated GeckoLib items; their ItemInHandLayer would otherwise pay
+         // for the full animated renderer for every mob, every frame. Use the same static
          // third-person override models players use. The hand placement mirrors vanilla's
          // ItemInHandLayer (translateToHand + the two quarter turns + item translation).
          ci.cancel();
          ItemInHandLayer<?, ?> layer = (ItemInHandLayer<?, ?>)(Object)this;
-         mrCrayfishGunMod$renderGuardArmWithGun(
+         mrCrayfishGunMod$renderMobArmWithGun(
             layer, entity, stack, display, arm, poseStack, source, light,
             Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)
          );
@@ -113,7 +112,7 @@ public class ItemInHandLayerMixin {
    }
 
    @Unique
-   private static void mrCrayfishGunMod$renderGuardArmWithGun(
+   private static void mrCrayfishGunMod$renderMobArmWithGun(
       ItemInHandLayer<?, ?> layer,
       LivingEntity entity,
       ItemStack stack,

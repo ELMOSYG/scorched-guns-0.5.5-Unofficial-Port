@@ -179,6 +179,9 @@ public class ReloadTracker {
 
          for (int i = 0; i < curios.getSlots(); i++) {
             ItemStack stack = curios.getStackInSlot(i);
+            if (stack.getItem() instanceof CreativeAmmoBoxItem) {
+               continue;
+            }
             if (stack.getItem() instanceof AmmoBoxItem) {
                List<ItemStack> contentsx = AmmoBoxItem.getContents(stack).collect(Collectors.toList());
 
@@ -200,6 +203,9 @@ public class ReloadTracker {
       });
 
       for (ItemStack itemStack : player.getInventory().items) {
+         if (itemStack.getItem() instanceof CreativeAmmoBoxItem) {
+            continue;
+         }
          if (itemStack.getItem() instanceof AmmoBoxItem) {
             List<ItemStack> contents = AmmoBoxItem.getContents(itemStack).collect(Collectors.toList());
 
@@ -244,6 +250,9 @@ public class ReloadTracker {
 
          for (int i = 0; i < curios.getSlots(); i++) {
             ItemStack stack = curios.getStackInSlot(i);
+            if (stack.getItem() instanceof CreativeAmmoBoxItem) {
+               continue;
+            }
             if (stack.getItem() instanceof AmmoBoxItem) {
                List<ItemStack> contentsx = AmmoBoxItem.getContents(stack).collect(Collectors.toList());
 
@@ -265,6 +274,9 @@ public class ReloadTracker {
       });
 
       for (ItemStack itemStack : player.getInventory().items) {
+         if (itemStack.getItem() instanceof CreativeAmmoBoxItem) {
+            continue;
+         }
          if (itemStack.getItem() instanceof AmmoBoxItem) {
             List<ItemStack> contents = AmmoBoxItem.getContents(itemStack).collect(Collectors.toList());
 
@@ -292,6 +304,11 @@ public class ReloadTracker {
    }
 
    private void updateAmmoPouchContents(ItemStack ammoPouch, List<ItemStack> contents) {
+      // Never write Items into the creative box: its virtual contents have Integer.MAX_VALUE
+      // counts and cannot be encoded; the box reads its contents from the ammo tag instead.
+      if (ammoPouch.getItem() instanceof CreativeAmmoBoxItem) {
+         return;
+      }
       ListTag listTag = new ListTag();
 
       for (ItemStack stack : contents) {

@@ -382,7 +382,7 @@ public class ModBlocks {
    );
    public static final DeferredBlock< Block> NITER_LAYER = register("niter", () -> new NiterLayerBlock(Properties.ofLegacyCopy(Blocks.SAND)));
    public static final DeferredBlock< Block> SULFUR_LAYER = register("sulfur", () -> new SulfurLayerBlock(Properties.ofLegacyCopy(Blocks.SAND)));
-   public static final DeferredBlock< Block> BAT_GUANO_LAYER = register("bat_guano_layer", () -> new BatGuanoLayerBlock(Properties.ofLegacyCopy(Blocks.SAND)));
+    public static final DeferredBlock< Block> BAT_GUANO_LAYER = register("bat_guano_layer", () -> new BatGuanoLayerBlock(Properties.ofLegacyCopy(Blocks.SAND).randomTicks()));
    public static final DeferredBlock< Block> PHOSPHOR_LAYER = register("phosphor_layer", () -> new PhosphorLayerBlock(Properties.ofLegacyCopy(Blocks.SAND)));
    public static final DeferredBlock< Block> NITER_BLOCK = register("niter_block", () -> new Block(Properties.ofLegacyCopy(Blocks.SAND)));
    public static final DeferredBlock< Block> GUANO_CANDLE = register(

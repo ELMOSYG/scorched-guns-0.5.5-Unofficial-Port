@@ -886,7 +886,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          }
       }
 
-      if (ScorchedGuns.LOGGER.isDebugEnabled()) {
+      if ((Boolean)Config.COMMON.gameplay.hitDebugLog.get() && ScorchedGuns.LOGGER.isDebugEnabled()) {
          ScorchedGuns.LOGGER.debug(
             "SCGUNS-HIT entity={} localHit={} sableHit={} final={} boxY=[{}, {}] headshot={} toFrame={}",
             entity.getType(), localBodyHit, sableHitPos, hitPos,
@@ -1225,7 +1225,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          this.checkForDiamondSteelBonus(livingEntityx, hitVec);
       }
 
-   if (ScorchedGuns.LOGGER.isDebugEnabled()) {
+    if ((Boolean)Config.COMMON.gameplay.hitDebugLog.get() && ScorchedGuns.LOGGER.isDebugEnabled()) {
       ScorchedGuns.LOGGER.debug(
          "SCGUNS-BLOOD-SRC hit=({}, {}, {}) entityBox=[y {} .. {}] headshot={}",
          hitVec.x, hitVec.y, hitVec.z, entity.getBoundingBox().minY, entity.getBoundingBox().maxY, headshot
