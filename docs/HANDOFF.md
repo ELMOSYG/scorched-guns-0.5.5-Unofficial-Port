@@ -11115,3 +11115,25 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 旧 1.2.7 备份：`E:\mod\backups\scguns-1.2.8-release-20261231\scguns-1.2.7-pre-1.2.8.jar`。
 - 提交：`e114ac5d`（1.2.8 修复；首次 push 遇 GitHub 502，重试成功） + 本 HANDOFF 文档提交；远程服务器仍需上传 1.2.8 并重启。
 - 未实机验证：生物静态模型朝向、蝙蝠粪衰减速度、创造盒换弹日志、1.2.7 的弹药切换修复都待实机确认。
+
+
+# 136. 1.2.9：枪械进度可改为只检测玩家获取的蓝图（blueprintOnlyProgression，默认开启）（2026-12-31 20:35）
+
+玩家请求：枪械进度建议只检测玩家获取的蓝图，而不是检测枪械，保护前期体验，并作为可选配置。
+
+- 新增 common 配置 `Config.COMMON.gameplay.blueprintOnlyProgression`（scguns-common.toml，**default true**）。
+  - true（默认）：`PlayerGunProgression.checkAndUpdateFromItem` 只接受与枪械等级同名的 BlueprintItem（含 GlintedBlueprintItem）：antique -> antique_blueprint、frontier -> frontier_blueprint、copper -> copper_blueprint、iron -> iron_blueprint、wrecker -> wrecker_blueprint、ocean -> ocean_blueprint、diamond_steel -> diamond_steel_blueprint、treated_brass -> treated_brass_blueprint、piglin -> piglin_blueprint、deep_dark -> deep_dark_blueprint、end -> end_blueprint、scorched -> scorched_blueprint。12 个有 tagName 的层级全部有对应蓝图，已核对 ModItems 注册；exo_suit_blueprint 无对应枪械等级，不参与；blueprint_scrap 非 BlueprintItem，不参与。
+  - 匹配方式：要求 item instanceof BlueprintItem，且注册 id 的 path 等于 tier.getId() + "_blueprint"（不限制 namespace，方便按同规则扩展的 addon 蓝图；但必须是 BlueprintItem 子类）。
+  - false：恢复原逻辑，使用 tier 的 `isInTierTag`（_gun_tier 物品标签，标签里是枪械）。
+- 检测入口不变：拾取 ItemEntityPickupEvent.Pre、合成 ItemCraftedEvent、关闭容器 PlayerContainerEvent.Close、登录 PlayerLoggedInEvent、GunBenchMenu 的 checkAndUpdateFromItem；全部走 checkAndUpdateFromItem，所以模式切换对所有入口一致生效。
+- 顺带修复：`GunProgressionEventHandler.updateFromInventory` 现在也检查副手（此前只遍历 inventory.items，和 HANDOFF 42.3 的蓝图配方解锁漏副手同类）；登录与关闭容器时副手蓝图也能提升等级。
+- 已有 `PlayerGunProgression` 保存的 tier 不会因为改为蓝图模式而回退/清除；只是后续升级不再由枪械触发。命令（/scguns progression）与怪物/突袭的 tier 读取逻辑不变，因此既存玩家仍可继续正常游戏。
+- 注意默认值：按玩家“建议只检测蓝图”的请求设为 true。若想保持旧行为，改 scguns-common.toml 的 blueprintOnlyProgression=false。玩家已在线时改配置后，下一次拾取/合成/关闭容器/登录会按新规则处理；不会主动扫描所有背包（除登录/容器关闭）。
+
+构建/部署：
+- 版本 port_version=1.2.9 / mod_version=1.5.0+1.2.9；README、`docs/changelogs/CHANGELOG-1.2.9.md` / `-en.md` 已更新。
+- `build/libs/scguns-1.2.9.jar` **19,645,620 B**，SHA-256 **2E3C9D44A0555BBFC24A79834747A4F5C92D6F50DC86C9D6ABA5289BDB6C7BD9**；neoforge.mods.toml version=1.5.0+1.2.9。
+- 已部署：当前客户端 个人游玩客户端\mods\scguns-1.2.9.jar（移除 1.2.8）、旧 .265、E:\Server\mods、E:\mod\dist（+CHANGELOG-1.2.9(-en).md）。部署时客户端正在运行（PID 19932），需重启后加载 1.2.9。
+- 旧 1.2.8 备份：`E:\mod\backups\scguns-1.2.9-release-20261231\scguns-1.2.8-pre-1.2.9.jar`。
+- 提交 f4d60efd（已 push）。远程服务器仍需上传 1.2.9 并重启。
+- 未实机验证。验证点：默认开启时拾取/合成高 tier 枪不再升阶；拾取/合成对应蓝图会升阶；关闭容器/登录会扫描主背包与副手蓝图；设 false 后恢复枪械升阶。
