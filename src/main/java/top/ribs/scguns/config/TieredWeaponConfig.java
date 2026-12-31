@@ -111,7 +111,7 @@ public class TieredWeaponConfig {
       // for entities must never be rolled for a progression gunner (Gyrojet pistol and any future
       // tag additions). Raid boss weapon pools are configured separately and are not affected.
       return TIER_WEAPONS.getOrDefault(tier.getId(), Collections.emptyList()).stream()
-         .filter(weapon -> weapon != null && !weapon.builtInRegistryHolder().is(ModTags.Items.ENTITY_BLACKLISTED_GUN))
+         .filter(weapon -> !ModTags.Items.isEntityBlacklistedGun(weapon))
          .toList();
    }
 

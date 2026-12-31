@@ -25,6 +25,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import top.ribs.scguns.init.ModTags;
 
 @EventBusSubscriber(
    modid = "scguns"
@@ -160,7 +161,8 @@ public class GunnerMobConfig {
       }
 
       public Item getRandomWeapon(RandomSource random) {
-         return this.allowedWeapons.isEmpty() ? null : this.allowedWeapons.get(random.nextInt(this.allowedWeapons.size()));
+         List<Item> allowed = this.allowedWeapons.stream().filter(item -> !ModTags.Items.isEntityBlacklistedGun(item)).toList();
+         return allowed.isEmpty() ? null : allowed.get(random.nextInt(allowed.size()));
       }
    }
 }

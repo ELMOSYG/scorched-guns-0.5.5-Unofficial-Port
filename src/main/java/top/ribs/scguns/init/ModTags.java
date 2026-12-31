@@ -131,6 +131,15 @@ public class ModTags {
          }
       }
 
+      /**
+       * True for guns a naturally spawned gunner enemy must not roll: the
+       * #scguns:entity_blacklisted_gun tag. Player-given guns (Goety servants, maids, etc.) must
+       * never be filtered with this; it is a spawn-pool blacklist only.
+       */
+      public static boolean isEntityBlacklistedGun(Item item) {
+         return item != null && item.builtInRegistryHolder().is(ENTITY_BLACKLISTED_GUN);
+      }
+
       private static TagKey<Item> tag(String name) {
          return ItemTags.create(ResourceLocation.fromNamespaceAndPath("scguns", name));
       }

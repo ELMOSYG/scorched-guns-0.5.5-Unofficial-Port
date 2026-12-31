@@ -27,6 +27,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import top.ribs.scguns.entity.player.GunTier;
 import top.ribs.scguns.entity.player.GunTierRegistry;
+import top.ribs.scguns.init.ModTags;
 
 @EventBusSubscriber(
    modid = "scguns"
@@ -150,11 +151,12 @@ public class EliteTierConfig {
 
       @Nullable
       public Item getRandomWeapon(RandomSource random) {
-         return this.eliteWeapons.isEmpty() ? null : this.eliteWeapons.get(random.nextInt(this.eliteWeapons.size()));
+         List<Item> allowed = this.eliteWeapons.stream().filter(item -> !ModTags.Items.isEntityBlacklistedGun(item)).toList();
+         return allowed.isEmpty() ? null : allowed.get(random.nextInt(allowed.size()));
       }
 
       public boolean hasEliteWeapons() {
-         return !this.eliteWeapons.isEmpty();
+         return this.eliteWeapons.stream().anyMatch(item -> !ModTags.Items.isEntityBlacklistedGun(item));
       }
    }
 }
