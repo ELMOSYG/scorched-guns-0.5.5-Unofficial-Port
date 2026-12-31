@@ -11069,3 +11069,49 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 工具：`tools/install_jar.py` / `tools/verify_installed_jar.py` 的客户端路径改为 个人游玩客户端；install_jar 的 GAME_DIR_MARKER 也改为 个人游玩客户端。
 - `tools/verify_installed_jar.py` 在本包上 292/305（余下 13 条为既有 ammo-writer/旧检查基线，与本次改动无关）；未实机验证。
 - 提交：`eb1f2336` on main（已 push）。远程服务器仍需上传 1.2.7 并重启。
+
+
+# 135. 1.2.8：生物持枪渲染优化通用化、蝙蝠粪自然衰减、创造模式弹药盒日志刷屏与日志降噪（2026-12-31 20:00）
+
+玩家追加反馈：
+- “枪械渲染开销问题可能并不止 Guard Villagers 存在，实际上这个是通用的，只要生物持枪就会存在。”
+- “蝙蝠粪的方块形式会一直存在于世界内，挂机久了会导致矿洞内全是蝙蝠粪。”
+- “创造模式弹药盒在后台日志会刷屏。”
+
+## 1) 生物持枪渲染优化通用化
+
+- 1.2.7 只拦截了 Guard Villagers 守卫；所有非玩家生物的 ItemInHandLayer 仍会走 AnimatedGunItem 的 GeckoLib 完整渲染器。
+- 统计：ModItems 注册的 141 把枪全部是 Animated*GunItem，且 141 把全部在 ClientHandler 有 `ModelOverrides.register` 静态 IOverrideModel（已用脚本按注册块核对，141/141）。因此把 ItemInHandLayerMixin 的守卫分支改成：**任意非玩家实体** + stack 为 GunItem + ModelOverrides.hasModel(stack) + 配置开关 → 取消原版 ItemInHandLayer，走 `GunRenderingHandler.renderWeapon(entity, stack, display, ...)` 的静态第三人称覆盖模型路径（与玩家第三人称同款）。保留原版 translateToHand / 旋转 / 位移手部摆放。
+- 配置项从 `guardGunUseOverrideModels` 改名为 **`mobGunUseOverrideModels`**（客户端 scguns-client.toml，default true）；1.2.7 生成过的旧键不再读取，需要关闭请写新键。无静态 override 的 addon 枪仍回退 GeckoLib 原路径。
+- 覆盖范围：所有使用 ItemInHandLayer 的生物（Guard Villagers、scguns 自身枪手、原版僵尸/卫道士/掠夺者等持有枪械时）。未实测每种生物的模型朝向；静态模型与 GeckoLib 动画在 mob 手中的姿势可能不同。
+
+## 2) 蝙蝠粪方块自然衰减
+
+- 根因：bat_guano_layer 是 SnowLayerBlock 子类，`GuanoItemEventHandler` 把落地蝙蝠粪转成 1→8 层，`BatPoopEvent` 只阻止蝙蝠正下方已满 8 层时继续掉，但**已放置的方块没有任何衰减/清理逻辑**；挂机时层数不断累积。
+- 修复：`BatGuanoLayerBlock.randomTick` 现在按 `Config.COMMON.gameplay.guanoDecayChance`（默认 0.25，0..1；0 关闭）掷骰；成功时层数 -1，最后 1 层直接移除方块。ModBlocks 的 BAT_GUANO_LAYER 注册改为 `Properties.ofLegacyCopy(Blocks.SAND).randomTicks()` 以启用随机 tick。
+- 默认 0.25 + 原版 randomTickSpeed 3：每个方块随机 tick 平均约 68 秒一次，约 4–5 分钟掉一层；8 层挂机约半小时清空（未加载/不随机 tick 的区块不会衰减）。已有世界的存量方块也会随加载后的随机 tick 慢慢消失。
+- 仍保留：蝙蝠掉落概率、饱食加成、雪层式堆叠；想完全关闭衰减设 guanoDecayChance=0。
+
+## 3) 创造模式弹药盒日志刷屏
+
+- 根因：`AmmoBoxItem.getContents(CreativeAmmoBoxItem)` 为“无限弹药”返回**所有弹药种类、count=Integer.MAX_VALUE** 的虚拟 ItemStack。`ReloadTracker.shrinkFromAmmoPool` 在背包/Curios 循环里遍历到创造盒时，先 shrink 虚拟 stack，然后调用 `updateAmmoPouchContents`，对整份 contents 逐个执行 `NbtHelper.tagFromItem(stack)` —— ItemStack.CODEC 的 count 上限为 99，每个 MAX 计数 stack 都编码失败，`scguns-nbt` 记录 “Could not encode ...” ERROR；每次换弹对所有弹药种类刷一遍。`AmmoBoxItem.add` / `ExoSuitAmmoHelper.shrinkAmmoInExoSuit` 也会把 MAX counts 写进创造盒的 Items 列表或触发同类编码失败。
+- 修复：
+  - `ReloadTracker.shrinkFromAmmoPool` 的两个重载、Curios 与背包循环都跳过 CreativeAmmoBoxItem（创造盒无限来源，不参与消耗/NBT 更新）；
+  - `ReloadTracker.updateAmmoPouchContents` 对 CreativeAmmoBoxItem 直接 return；
+  - `AmmoBoxItem.add` 对 CreativeAmmoBoxItem 返回 0（与 `CreativeAmmoBoxItem.add` 的既有语义一致；防止任何调用方把 Items 序列化进去）；
+  - `ExoSuitAmmoHelper.shrinkAmmoInExoSuit` 的外骨骼弹药袋循环跳过 CreativeAmmoBoxItem。
+  - 创造盒不计入消耗，弹药保持无限；不再写 Items，也不再触发 tagFromItem 的编码 ERROR。
+
+## 4) 其他日志降噪（CAMERA BONE MISS / SCGUNS-HIT）
+
+- `PropertyHelper.getCameraBone` 的 `CAMERA BONE MISS/HIT` 是 INFO 级，而相机骨骼缓存 TTL 只有 1 秒，瞄准 niami/repeating_musket 等无相机骨骼的枪时每秒重复一行（本次日志里 niami 约每秒一条）。新增 `CAMERA_BONE_REPORTED` Set：每个 gun id 每会话只记录一次 HIT 或 MISS，仍保持 1s TTL 以支持资源重载。
+- `ProjectileEntity` 的 `SCGUNS-HIT` / `SCGUNS-BLOOD-SRC` 之前只由 `LOGGER.isDebugEnabled()` 控制；用户 debug 日志开启时每命中一次就写一条（debug.log 里数千条）。新增 `Config.COMMON.gameplay.hitDebugLog`（default false，scguns-common.toml），只有显式打开且 debug 开启时才写这两条命中诊断。`bloodDebugLog`（客户端，默认 false）控制的 SCGUNS-BLOOD 诊断不变。
+
+## 1.2.8 构建/部署
+
+- 版本：port_version=1.2.8，mod_version=1.5.0+1.2.8；README 同步；`docs/changelogs/CHANGELOG-1.2.8.md` / `-en.md`。
+- 构建：`gradle build --offline` 成功；`build/libs/scguns-1.2.8.jar` **19,644,748 B**，SHA-256 **EC173FE9F9E0BF179CF428BD803A59171AC2EA48CD2B46E176DAF997F43A0A26**；jar 内 neoforge.mods.toml version = 1.5.0+1.2.8。
+- 部署：当前客户端 `D:\MCJAVA\.minecraft\versions\个人游玩客户端\mods\scguns-1.2.8.jar`（已移除 1.2.7）；旧 .265 同步；`E:\Server\mods\scguns-1.2.8.jar`；`E:\mod\dist\scguns-1.2.8.jar` + CHANGELOG-1.2.8(-en).md。部署时用户客户端正在运行（PID 23052，19:49 启动），磁盘文件已替换成功，**必须重启客户端才会加载 1.2.8**。
+- 旧 1.2.7 备份：`E:\mod\backups\scguns-1.2.8-release-20261231\scguns-1.2.7-pre-1.2.8.jar`。
+- 提交：`e114ac5d`（1.2.8 修复；首次 push 遇 GitHub 502，重试成功） + 本 HANDOFF 文档提交；远程服务器仍需上传 1.2.8 并重启。
+- 未实机验证：生物静态模型朝向、蝙蝠粪衰减速度、创造盒换弹日志、1.2.7 的弹药切换修复都待实机确认。
