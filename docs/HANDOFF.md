@@ -11025,3 +11025,47 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
 - 玩家反馈：1.2.6 的更新日志条目太长，尤其 `Sable: Aborting entity get for abnormally large AABB` 这种词条 CurseForge 会放到最后；要求尽量简短。
 - `CHANGELOG-1.2.6.md` / `-en.md` 改为 4 条短句：光束 Sable 坐垫（掠夺者/Shulker）远区块、未装 Sable 电击线圈崩溃、电击子弹 Sable 敌人远区块、光束命中 Sable 异常 AABB（仅留引号内原错误名，不再用长 inline code/实现细节）；技术细节保留在 HANDOFF #131/#132 与源码注释。
 - jar 不变（C494FB34...，文档变更不需要重建/重新部署）。
+
+
+# 134. 1.2.7：弹药切换动画/抛射物修复（GitHub issue #12）与 Guard Villagers 枪械渲染优化（#13）（2026-12-31 19:50）
+
+## #12 弹药切换（Ammo swapping doesn't play animations and sometimes doesn't swap ammo types entirely）
+
+复现条件来自报告者提供的 AsYasya 霰弹枪 JSON（winchester / combat_winchester 的 projectile→slug/shell 互换，allowAmmoChange=true）和视频；未在本机实机复现。
+
+根因（多处同一“1.21 组件副本/缓存定义不一致”问题叠加）：
+1. `Gun.getProjectile(ItemStack)` 是读路径却调用了 `NbtHelper.getOrCreateTag(gunStack)`：每次调用都会 `CustomData.of(tag)` 重新安装一个副本，导致调用方此前持有的可写 tag 脱钩。`C2SMessageSwapAmmo` 在写完 `CurrentAmmoTypeIndex` 后调用 `Gun.findAmmo(..., modifiedGun.getProjectile(heldItem).getItem())`，随后才写 `IsReloading` / `scguns:IsReloading` / `IsManualReload` / `scguns:ReloadState` / `InCriticalReloadPhase`，这些标记全部写进已脱钩的旧 tag，永远没有到达物品。服务端仍发了 `S2CMessageReload(true)`，但客户端 `ClientPlayHandler.handleReloadState(true)` 只设置 synced RELOADING，不写 IsReloading；真正驱动 `AnimatedGunItem` 换弹动画的是物品 NBT 里的标记，于是换弹/弹药切换动画不播放。
+2. `C2SMessageSwapAmmo` 原先还调用 `modifiedGun.getGeneral().setCurrentAmmoTypeIndex(nextIndex)`。当枪 stack 没有 per-stack `Gun` tag 时，`getModifiedGun` 直接返回共享的 stock `this.gun`，这一步把全局定义（以及其他同款枪）的当前弹药类型也改掉了，造成“显示已切换但某些枪/后续枪仍用旧抛射物/类型不同步”。
+3. `ReloadTracker` 在构造时缓存 `this.gun`（含当时的 CurrentAmmoTypeIndex）；判断换枪只看 slot + item class，弹药类型改变不算换枪。换弹途中/换弹后切弹药，旧 tracker 会继续用旧 `gun.getProjectile()` 找弹药、装填，导致换弹使用旧弹药类型或卡住。
+4. 发射路径混用两种主角：`ServerPlayHandler` 的弹丸数量、`ProjectileEntity` 的引力/散布/暴击/弹丸数、`ReloadHandler` 和 `ShootingHandler` 的弹药检查有些用 stack 的 `getProjectile(heldItem)`，有些用无参 `modifiedGun.getProjectile()`（读缓存 Gun 对象的 index）。两者不一致时会出现“实体/物品换成新抛射物，但 pellet 数、散布、引力等仍是旧抛射物”的现象。
+
+修复（提交 eb1f2336）：
+- `Gun.getProjectile(ItemStack)`、`Gun.getFireTimer` 改为只读 `NbtHelper.getTag`（null 安全）；读路径不再重装 CustomData，不再脱钩调用方的可写 tag，也不再每帧复制 tag。
+- `C2SMessageSwapAmmo`：不再修改共享 `modifiedGun` 的 index（只写 stack NBT）；写完 index 后正常使用 stack-specific `getProjectile(heldItem)`；写 reload 标记前用 `NbtHelper.getTagForWrite(heldItem)` 重新取当前可写 tag。弹药切换时立即把 `RELOADING` 和换弹标记写入，并按 `ReloadType` 写入 MANUAL 或 critical 标记。
+- `ReloadTracker.isAmmoTypeChanged`：比较 `tracker.gun` 与当前 stack 的 `CurrentAmmoTypeIndex`；Pre tick 中同枪同槽仅弹药类型变化时**只丢弃旧 tracker 并重建**（不调用 `endReload`，否则会清掉刚设置的 RELOADING/IsReloading 标记而取消换弹）；Post tick 也把该变化视为 weaponChanged 以跳过旧类型装填一 tick。武器/槽位真正变化仍走 endReload 清状态。
+- 发射路径统一使用 stack-specific 抛射物：`ServerPlayHandler.handleShoot/fireProjectiles` 的 pellet count、spread、arrow 判断；`ProjectileEntity` 构造函数与后续 tick 的 gravity/spread/alwaysSpread/projectileAmount/crit 改用 `this.projectile`（构造函数中已经由 `modifiedGun.getProjectile(weapon)` 解析出）；`ReloadHandler` / `ShootingHandler` 的弹药检查改用 `gun.getProjectile(stack)` / `getProjectile(heldItem)`。
+
+未实机验证。建议验证：
+- 新枪第一次按换弹药键：立即出现换弹/切换动画（若背包有对应弹药），聊天提示的弹种与实际发射一致；
+- 有旧 ReloadTracker 时切换（换弹中途切、换弹完成后切）：弹药不重复/不吞，换弹使用新弹种；
+- winchester / combat_winchester 两组互换：pellet 数、散布、引力、暴击和音效随弹种变化；
+- 普通换弹、手动换弹、空弹仓换弹仍正常。
+
+## #13 Guard Villagers 枪械渲染开销（Guard Villagers gun render is heavy on the client）
+
+根因：守卫的六把枪（longarm / fencer_carabine / musket / saketini / winnie / repeating_musket）都是 AnimatedGunItem。对非玩家实体，原版 ItemInHandLayer 会走 IClientItemExtensions 的 GeckoLib `AnimatedGunRenderer`（完整骨骼、动画控制器、逐骨可见性、附件、玩家专属光照等）每守卫每帧渲染一次；报告者在 ItemInHandLayer 观察到最重的耗时。守卫枪械全部已在 `ModelOverrides` 注册了玩家第三人称同款静态 `IOverrideModel`，但守卫分支没有使用它们。
+
+修复：
+- `ItemInHandLayerMixin` 新增守卫分支：`GuardVillagersCompat.isGuard(entity) && stack.getItem() instanceof GunItem && ModelOverrides.hasModel(stack)` 时取消原版 ItemInHandLayer，改走 `GunRenderingHandler.renderWeapon(entity, stack, display, ...)` 的静态覆盖模型路径（与玩家第三人称一致）；手部位置复用原版的 translateToHand + XP(-90) / YP(180) + 物品平移，跳过仅适用于玩家的 grip/Aim 变换。
+- 新客户端配置 `Config.CLIENT.display.guardGunUseOverrideModels`（scguns-client.toml，default true）：true 用静态模型（默认，性能优先）；false 恢复 GeckoLib 完整动画模型。仅守卫受影响；其他 mob 和没有 override 的枪仍走原路径。
+- 静态模型与完整 GeckoLib 动画在守卫手中的外观/朝向可能略有差异；如不喜欢可把 guardGunUseOverrideModels 设为 false。未实机测量帧耗时，不能保证 6s 降到具体数值。
+
+## 1.2.7 构建/部署
+
+- `gradle.properties`：`port_version=1.2.7`、`mod_version=1.5.0+1.2.7`、`compat_version=1.5.0`；README 版本/示例同步；`docs/changelogs/CHANGELOG-1.2.7.md` / `-en.md`（短句、无 backtick）。
+- 构建：`gradle build --offline` 成功；`build/libs/scguns-1.2.7.jar` **19,643,809 B**，SHA-256 **F3F0C2181390BF9BB296AE309DEA34A956F8513B97EC531634B27B8692AB5014**；jar 内 `META-INF/neoforge.mods.toml` version = `1.5.0+1.2.7`。
+- 部署：当前客户端 `D:\MCJAVA\.minecraft\versions\个人游玩客户端\mods\scguns-1.2.7.jar`（已移除旧 scguns-1.2.6.jar）；旧实例 .265 同步；`E:\Server\mods\scguns-1.2.7.jar`；`E:\mod\dist\scguns-1.2.7.jar` + CHANGELOG-1.2.7(-en).md。
+- 旧 1.2.6 备份：`E:\mod\backups\scguns-1.2.7-release-20261231\scguns-1.2.6-pre-1.2.7.jar`（C494FB34）。
+- 工具：`tools/install_jar.py` / `tools/verify_installed_jar.py` 的客户端路径改为 个人游玩客户端；install_jar 的 GAME_DIR_MARKER 也改为 个人游玩客户端。
+- `tools/verify_installed_jar.py` 在本包上 292/305（余下 13 条为既有 ammo-writer/旧检查基线，与本次改动无关）；未实机验证。
+- 提交：`eb1f2336` on main（已 push）。远程服务器仍需上传 1.2.7 并重启。
