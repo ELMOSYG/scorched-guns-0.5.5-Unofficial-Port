@@ -68,7 +68,11 @@ public class C2SMessageSwapAmmo {
                      generalTag.putInt("CurrentAmmoTypeIndex", nextIndex);
                      gunTag.put("General", generalTag);
                      tag.put("Gun", gunTag);
-                     modifiedGun.getGeneral().setCurrentAmmoTypeIndex(nextIndex);
+                     // Do not mutate modifiedGun.getGeneral(): when the stack has no per-stack Gun
+                     // tag, getModifiedGun() returns the shared stock definition, and changing its
+                     // index would make every other stack of this gun read the new ammo type too.
+                     // The stack's own NBT is the source of truth for getProjectile(ItemStack) and
+                     // getModifiedGun() rebuilds its cached copy from that NBT.
                      String ammoType = general.getAvailableAmmoTypes().get(nextIndex);
                      String displayName = ammoType;
                      if (ammoType.contains(":")) {
@@ -92,13 +96,21 @@ public class C2SMessageSwapAmmo {
                      AmmoContext ammoContext = Gun.findAmmo(player, modifiedGun.getProjectile(heldItem).getItem());
                      if (!ammoContext.stack().isEmpty() || player.isCreative()) {
                         ModSyncedDataKeys.RELOADING.setValue(player, true);
-                        tag.putBoolean("IsReloading", true);
-                        tag.putBoolean("scguns:IsReloading", true);
-                        if (modifiedGun.getReloads().getReloadType() == ReloadType.MANUAL) {
-                           tag.putBoolean("IsManualReload", true);
-                           tag.putString("scguns:ReloadState", "NONE");
-                        } else {
-                           tag.putBoolean("InCriticalReloadPhase", true);
+                        // Fetch a fresh writable tag here. Earlier code kept the tag read before
+                        // Gun.findAmmo() -> getProjectile(ItemStack): that used to re-install
+                        // CustomData and orphan this tag, so these flags never reached the stack
+                        // (and the swap/reload animation never started). Keep this independent of
+                        // anything that might have replaced the component since the index write.
+                        CompoundTag reloadTag = NbtHelper.getTagForWrite(heldItem);
+                        if (reloadTag != null) {
+                           reloadTag.putBoolean("IsReloading", true);
+                           reloadTag.putBoolean("scguns:IsReloading", true);
+                           if (modifiedGun.getReloads().getReloadType() == ReloadType.MANUAL) {
+                              reloadTag.putBoolean("IsManualReload", true);
+                              reloadTag.putString("scguns:ReloadState", "NONE");
+                           } else {
+                              reloadTag.putBoolean("InCriticalReloadPhase", true);
+                           }
                         }
 
                         PacketHandler.getPlayChannel().sendToPlayer(() -> player, new S2CMessageReload(true));

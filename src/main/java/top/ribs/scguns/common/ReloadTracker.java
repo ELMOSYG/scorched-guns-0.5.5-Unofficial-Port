@@ -109,6 +109,21 @@ public class ReloadTracker {
       return currentAmmo >= maxAmmo;
    }
 
+   /**
+    * Whether the held stack now selects a different alternate projectile than the one this tracker
+    * was built for. A reload belongs to the ammo type it started on: without this check an ammo
+    * swap while a tracker exists (or a tracker created before the swap) kept looking up and
+    * loading the old projectile's ammo item because slot and item class were unchanged.
+    */
+   private boolean isAmmoTypeChanged(ItemStack currentWeapon) {
+      if (this.gun == null || !(currentWeapon.getItem() instanceof GunItem gunItem)) {
+         return false;
+      }
+
+      Gun currentGun = gunItem.getModifiedGun(currentWeapon);
+      return this.gun.getGeneral().getCurrentAmmoTypeIndex() != currentGun.getGeneral().getCurrentAmmoTypeIndex();
+   }
+
    private boolean isWeaponEmpty() {
       CompoundTag tag = NbtHelper.getOrCreateTag(this.stack);
       return tag.getInt("AmmoCount") == 0;
@@ -423,6 +438,13 @@ public class ReloadTracker {
                         endReload(player, tracker);
                         needsNewTracker = true;
                         RELOAD_TRACKER_MAP.remove(player);
+                     } else if (tracker.isAmmoTypeChanged(currentWeapon)) {
+                        // Same gun, same slot, different ammo type: drop the old tracker so this tick
+                        // builds one from the new stack NBT, but keep RELOADING and the IsReloading
+                        // flags the swap handler just set. endReload() would clear both and cancel
+                        // the reload the swap asked for.
+                        needsNewTracker = true;
+                        RELOAD_TRACKER_MAP.remove(player);
                      }
                   }
 
@@ -605,7 +627,10 @@ public class ReloadTracker {
             boolean weaponChanged = false;
             ItemStack currentWeapon = player.getInventory().getSelected();
             int currentSlot = player.getInventory().selected;
-            if (tracker.slot != currentSlot || !currentWeapon.getItem().equals(tracker.stack.getItem()) || currentWeapon.isEmpty()) {
+            if (tracker.slot != currentSlot
+               || !currentWeapon.getItem().equals(tracker.stack.getItem())
+               || currentWeapon.isEmpty()
+               || tracker.isAmmoTypeChanged(currentWeapon)) {
                weaponChanged = true;
             }
 

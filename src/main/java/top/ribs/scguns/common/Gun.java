@@ -237,8 +237,12 @@ public class Gun implements IEditorMenu {
    public Gun.Projectile getProjectile(ItemStack gunStack) {
       this.bridgeGeneralSection();
       if (this.general.allowsAmmoChange() && !this.alternateProjectiles.isEmpty()) {
-         CompoundTag tag = NbtHelper.getOrCreateTag(gunStack);
-         if (tag.contains("Gun", 10)) {
+         // Read-only: this runs from firing/rendering paths and from C2SMessageSwapAmmo while it
+         // still holds a writable tag. getOrCreateTag() would re-install a copy of CustomData
+         // and orphan that tag, losing the swap handler's reload flags (and copying the tag on
+         // every read).
+         CompoundTag tag = NbtHelper.getTag(gunStack);
+         if (tag != null && tag.contains("Gun", 10)) {
             CompoundTag gunTag = tag.getCompound("Gun");
             if (gunTag.contains("General", 10)) {
                CompoundTag generalTag = gunTag.getCompound("General");
@@ -309,7 +313,8 @@ public class Gun implements IEditorMenu {
    }
 
    public static int getFireTimer(ItemStack stack) {
-      return NbtHelper.getOrCreateTag(stack).getInt("FireTimer");
+      CompoundTag tag = NbtHelper.getTag(stack);
+      return tag == null ? 0 : tag.getInt("FireTimer");
    }
 
    public CompoundTag serializeNBT() {

@@ -370,6 +370,7 @@ public class Config {
       public final DoubleValue dynamicCrosshairDotThreshold;
       public final DoubleValue dynamicCrosshairMaxScale;
       public final BooleanValue renderArms;
+      public final BooleanValue guardGunUseOverrideModels;
    public final BooleanValue suppressVanillaArmWithGun;
    public final BooleanValue emfSkipPlayerAnimationWithGun;
       public final BooleanValue sightsUseCutout;
@@ -466,6 +467,10 @@ public class Config {
          this.dynamicCrosshairMaxScale = builder.comment("The maximum scale factor for the dynamic crosshair when spread is high")
             .defineInRange("dynamicCrosshairMaxScale", 8.0, 1.0, 20.0);
          this.renderArms = builder.comment("If true, renders the player's arms when holding a gun").define("renderArms", true);
+         this.guardGunUseOverrideModels = builder.comment(
+               "Use the lightweight static third-person gun models for Guard Villagers guards instead of their full animated GeckoLib renderer. Fixes heavy guard ItemInHandLayer frame time in large packs; set false to restore the fully animated guard guns."
+            )
+            .define("guardGunUseOverrideModels", true);
          // Off gives the arm back to the renderer. Needed when another mod (an animation compat, for instance) draws
          // the first-person arm itself: cancelling renderPlayerArm would hide theirs as well as ours.
          // The blunt approach that actually holds: while a gun is held, EMF does not animate the player at all, so the

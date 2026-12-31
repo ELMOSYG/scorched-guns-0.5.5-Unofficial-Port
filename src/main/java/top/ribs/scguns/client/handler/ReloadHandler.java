@@ -260,7 +260,7 @@ public class ReloadHandler {
                      return;
                   }
 
-                  if (Gun.findAmmo(player, gun.getProjectile().getItem()).stack().isEmpty()) {
+                  if (Gun.findAmmo(player, gun.getProjectile(stack).getItem()).stack().isEmpty()) {
                      return;
                   }
 

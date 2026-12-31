@@ -97,14 +97,19 @@ public class ServerPlayHandler {
                            ModSyncedDataKeys.RELOADING.setValue(player, false);
                         }
 
-                        if (!modifiedGun.getProjectile().isAlwaysSpread() && modifiedGun.getProjectile().getSpread() > 0.0F) {
+                        // Resolve the projectile for THIS stack once. The no-arg getProjectile() reads
+                        // the cached Gun object's index, which can disagree with the stack's
+                        // CurrentAmmoTypeIndex after an ammo swap; the stack-specific accessor is the
+                        // source of truth for both pellet count and projectile stats.
+                        Gun.Projectile projectile = modifiedGun.getProjectile(heldItem);
+                        if (!projectile.isAlwaysSpread() && projectile.getSpread() > 0.0F) {
                            SpreadTracker.get(player).update(player, item);
                         }
 
                         if (FireMode.isBeam(modifiedGun.getGeneral().getFireMode())) {
                            BeamWeaponHandler.handleBeamWeapon(player, heldItem, modifiedGun);
-                        } else if (modifiedGun.getProjectile(heldItem).firesArrows()) {
-                           int count = modifiedGun.getProjectile().getProjectileAmount();
+                        } else if (projectile.firesArrows()) {
+                           int count = projectile.getProjectileAmount();
 
                            for (int i = 0; i < count; i++) {
                               Arrow arrow = getArrow(player, world, heldItem, modifiedGun);
@@ -230,8 +235,8 @@ public class ServerPlayHandler {
    }
 
    private static void fireProjectiles(Level world, ServerPlayer player, ItemStack heldItem, GunItem item, Gun modifiedGun) {
-      int count = modifiedGun.getProjectile().getProjectileAmount();
       Gun.Projectile projectileProps = modifiedGun.getProjectile(heldItem);
+      int count = projectileProps.getProjectileAmount();
       ProjectileEntity[] spawnedProjectiles = new ProjectileEntity[count];
 
       for (int i = 0; i < count; i++) {
@@ -441,7 +446,7 @@ public class ServerPlayHandler {
             int modifiedCapacity = GunModifierHelper.getModifiedAmmoCapacity(stack, gun);
             // An "air magazine" is not a guess: the empty default definition answers with an air projectile. Such a
             // stack's ammo count was never loaded from real rounds, so correcting it must not mint items.
-            Item storedAmmo = gun == null || gun.getProjectile() == null ? null : gun.getProjectile().getItem();
+            Item storedAmmo = gun == null || gun.getProjectile(stack) == null ? null : gun.getProjectile(stack).getItem();
             boolean staleDefinition = storedAmmo == null || storedAmmo == net.minecraft.world.item.Items.AIR;
 
             if (currentAmmo > modifiedCapacity) {

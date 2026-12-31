@@ -212,7 +212,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       float hitboxSize = net.minecraft.util.Mth.clamp(this.projectile.getSize(), 0.05F, 4.0F);
       this.entitySize = EntityDimensions.scalable(hitboxSize, hitboxSize);
       this.refreshDimensions();
-      this.modifiedGravity = modifiedGun.getProjectile().isGravity() ? GunModifierHelper.getModifiedProjectileGravity(weapon, -0.04) : 0.0;
+      this.modifiedGravity = this.projectile.isGravity() ? GunModifierHelper.getModifiedProjectileGravity(weapon, -0.04) : 0.0;
       // Hard ceiling on projectile lifetime. The value comes straight from a gun JSON, and a corrupted definition
       // (this tree already had size values of 1e-05 and 100.0) can hand out a lifetime of tens of thousands of ticks;
       // those rounds then sit in the world forever and pile up. Thirty seconds is far beyond any real range.
@@ -317,7 +317,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
    }
 
    private Vec3 getDirection(LivingEntity shooter, ItemStack weapon, GunItem item, Gun modifiedGun) {
-      float baseSpread = modifiedGun.getProjectile().getSpread();
+      float baseSpread = this.projectile.getSpread();
       float gunSpread;
       if (shooter instanceof Player player) {
          gunSpread = GunModifierHelper.getModifiedSpread(player, weapon, baseSpread);
@@ -334,7 +334,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          return getVectorFromRotation(shooter.getXRot(), shooter.getYRot());
       } else {
          if (shooter instanceof Player player) {
-            if (!modifiedGun.getProjectile().isAlwaysSpread()) {
+            if (!this.projectile.isAlwaysSpread()) {
                float spreadTrackerMultiplier = SpreadTracker.get(player).getSpread(item);
                gunSpread *= spreadTrackerMultiplier;
             }
@@ -507,7 +507,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
          ResourceLocation flybySound = this.modifiedGun.getSounds().getFlybySound();
          if (!players.isEmpty()
             && flybySound != null
-            && this.modifiedGun.getProjectile().getProjectileAmount() == 1
+            && this.projectile.getProjectileAmount() == 1
             && this.tickCount > 3
             && this.soundTime < this.tickCount - 3) {
             this.level()
@@ -1391,7 +1391,7 @@ public class ProjectileEntity extends Entity implements IEntityWithComplexSpawn 
       }
       float chance = GunModifierHelper.getCriticalChance(weapon);
       if (rand.nextFloat() < chance) {
-         float critMultiplier = this.modifiedGun.getProjectile().getCritDamageMultiplier();
+         float critMultiplier = this.getProjectile().getCritDamageMultiplier();
          return damage * critMultiplier;
       } else {
          return damage;
