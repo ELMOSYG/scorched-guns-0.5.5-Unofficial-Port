@@ -606,6 +606,7 @@ public class Config {
       public final BooleanValue spawnCasings;
       public final DoubleValue guanoDecayChance;
       public final BooleanValue hitDebugLog;
+      public final BooleanValue blueprintOnlyProgression;
       public final DoubleValue growBoundingBoxAmount;
       public final BooleanValue enableHeadShots;
       public final DoubleValue headShotDamageMultiplier;
@@ -661,6 +662,11 @@ public class Config {
                "If true, write SCGUNS-HIT / SCGUNS-BLOOD-SRC projectile hit diagnostics at DEBUG level (when debug logging is enabled). Default false: these lines used to spam the debug log on every hit."
             )
             .define("hitDebugLog", false);
+         this.blueprintOnlyProgression = builder.comment(
+               "If true (default), gun tiers only advance from blueprints the player obtains; picking up, crafting or carrying a gun no longer raises the tier.",
+               "This protects early-game pacing from a lucky high-tier gun find. Set false to restore the original gun-item tier tags."
+            )
+            .define("blueprintOnlyProgression", true);
          this.physicsStructureImpulse = builder.comment(
                "How hard a Scorched Guns projectile shoves a physics structure (Sable sub-level) it hits.",
                "The value is measured in PLAYER PUNCHES: 1.0 means a 10-damage round pushes exactly like an",

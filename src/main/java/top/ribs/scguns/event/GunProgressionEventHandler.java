@@ -155,14 +155,20 @@ public class GunProgressionEventHandler {
    private static boolean updateFromInventory(Player player, PlayerGunProgression progression) {
       boolean updated = false;
 
-      for (ItemStack stack : player.getInventory().items) {
-         if (progression.checkAndUpdateFromItem(stack)) {
+         for (ItemStack stack : player.getInventory().items) {
+            if (progression.checkAndUpdateFromItem(stack)) {
+               updated = true;
+            }
+         }
+
+         // Same blind spot as the blueprint recipe unlock (HANDOFF 42.3): a blueprint parked in the
+         // offhand is still carried by the player and must be able to advance the tier.
+         if (progression.checkAndUpdateFromItem(player.getOffhandItem())) {
             updated = true;
          }
-      }
 
-      return updated;
-   }
+         return updated;
+      }
 
    /**
     * Announce a gun tier unlock.

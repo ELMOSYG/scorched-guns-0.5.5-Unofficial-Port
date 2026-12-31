@@ -2,9 +2,13 @@ package top.ribs.scguns.entity.player;
 
 import java.util.List;
 import javax.annotation.Nullable;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import top.ribs.scguns.Config;
+import top.ribs.scguns.item.BlueprintItem;
 import top.ribs.scguns.init.ModTags;
 
 public class PlayerGunProgression {
@@ -60,14 +64,30 @@ public class PlayerGunProgression {
       if (stack.isEmpty()) {
          return false;
       } else {
+         boolean blueprintOnly = (Boolean)Config.COMMON.gameplay.blueprintOnlyProgression.get();
          for (GunTier tier : GunTierRegistry.getAllTiers()) {
-            if (tier.getTagName() != null && ModTags.Items.isInTierTag(stack, tier)) {
+            if (tier.getTagName() != null && (blueprintOnly ? isBlueprintForTier(stack, tier) : ModTags.Items.isInTierTag(stack, tier))) {
                return this.updateTier(tier);
             }
          }
 
          return false;
       }
+   }
+
+   /**
+    * Blueprint counterpart of the per-tier item tag: antique_blueprint -> antique, copper_blueprint
+    * -> copper, diamond_steel_blueprint -> diamond_steel, and so on. BlueprintItem (including its
+    * GlintedBlueprintItem subclass) is required so unrelated items that happen to share the name
+    * pattern cannot advance a tier. The exo_suit_blueprint has no gun tier and is simply ignored.
+    */
+   private static boolean isBlueprintForTier(ItemStack stack, GunTier tier) {
+      if (!(stack.getItem() instanceof BlueprintItem)) {
+         return false;
+      }
+
+      ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+      return id != null && id.getPath().equals(tier.getId() + "_blueprint");
    }
 
    public CompoundTag saveNBT() {
