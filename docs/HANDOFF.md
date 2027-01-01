@@ -11175,3 +11175,24 @@ FTB 同队保护此前只在炮塔**选目标**（`TurretBlockEntity.isOwnerOrAl
   - 新 jar：**19,646,923 B**，SHA-256 **6645C177E3BC4234655C9D52F129544E540A830616B59F1450C436E28AD83A15**；commit **68debaa2**；旧 1.2.10 备份于 `E:\mod\backups\entity-blacklist-semantics-20261231\scguns-1.2.10-pre-1.2.11.jar`。
   - 部署：当前客户端、.265、E:\Server\mods、E:\mod\dist 已更新 scguns-1.2.11.jar + compat-1.1.5.jar（51A9AA79）；客户端若运行中需重启；远程服需上传这两个 jar 并重启。
 - 未实机验证。验证：默认下自然生成枪手（进度/主题/精英）不再出现 Gyrojet 或其他黑名单枪；Goety 远程/近战随从可接受/使用玩家给的 Gyrojet（仍排除 energy/air/Osborne；近战还排除 heavy 及非允许类型）；maid 不受限。
+
+
+# 139. Spartan Weaponry Unofficial 1.2.4-hudfix1：投掷武器弹药 HUD 文字被 Tetra 弄碎（2027-01-01 18:05）
+
+玩家反馈：斯巴达的武器非官方版（spartan_weaponry_unofficial 1.2.4）投掷武器的弹药文字有破碎/部分完全不显示；截图里白色字被切成几块。玩家先怀疑 Sodium/Tetra，后禁用 Tetra 7.0.0 后恢复正常，判断 Tetra 导致（“Tetra 修改字体系统”）。
+
+根因（源码分析，未实机复测）：
+- 不是 Tetra 修改字体系统，而是 **Spartan 的 HUD 自己重置了渲染矩阵的 Z**，和 Tetra 的 HUD 图层发生 z-fighting。
+- Spartan `client/gui/HudCrosshairThrowingWeapon.render` 在画弹药 `String.format("%d/%d", ammo, maxAmmo)` 前调用 `guiPose.setIdentity()`，把交叉准星图层当前的 Z 深度清零。调用 `setIdentity()` 之前画的两个交叉准星 blit 用当前 pose，正常显示；调用后文字在 Z=0。
+- Tetra `ClientSetup.registerGuiOverlays` 用 `event.registerBelowAll(...)` 注册 `AbilitiesGuiLayer`（effects/gui）等多个 HUD 图层，z=0；它的 `ChargeBarGui / ComboPointGui / RevengeGui / FocusGui` 位于屏幕中心附近（center+17..23 等），即使不可见/半透明也可能在深度缓冲留下几何。Spartan 文字被重置到 z=0 后与这些几何同深度，出现逐像素 z-fighting，表现为部分像素/整块文字消失；Tetra 在下方图层，所以禁用 Tetra 后正常。Sodium 0.8.15 不是直接原因（但不同渲染器/驱动下 z-fight 表现可能不同）。
+- 注意 `HudQuiverAmmo` 用的是 `poseStack.translate(0,0,200)`，所以箭袋弹药 HUD 没事；Spartan 投掷弹药 HUD 是唯一用 `setIdentity()` 的。
+
+修复（本地 fork：`E:\mod\SpartanWeaponry-NeoForge`，源 tag `1.21.1-1.2.4`）：
+- 将 `HudCrosshairThrowingWeapon.java` 里
+  `guiPose.pushPose(); guiPose.setIdentity(); ... drawString ...; guiPose.popPose();`
+  改为 `guiPose.pushPose(); guiPose.translate(0.0f, 0.0f, 200.0f); ... drawString ...; guiPose.popPose();`（保留当前图层 Z 并再抬高 200，与 HudQuiverAmmo 一致）。
+- 只重编译这个 class（javac，classpath：NeoForge 1.21.1 compiled jar + 原 Spartan jar + joml 1.10.5 + mergetool API），替换原 jar 内 class；保留原 jar 的 `META-INF/neoforge.mods.toml` 版本 **1.2.4**（不破坏多人服务器版本匹配；仅客户端 HUD 修复）。
+- 产物：`E:\mod\dist\spartan_weaponry_unofficial-1.2.4-hudfix1-1.21.1.jar`（**2,903,447 B**，SHA-256 **7EC5AAE389810E1ADECD75A8C1678A9846F48300CCF3360D8C0D23A7A2BA517F**）。
+- 已部署：当前客户端 `个人游玩客户端\mods\[斯巴达的武器：非官方版] spartan_weaponry_unofficial-1.2.4-hudfix1-1.21.1.jar`（旧 1.2.4 移除）、旧 .265、E:\Server\mods、E:\mod\dist；原 1.2.4 备份 `E:\mod\backups\spartan-ammo-hud-fix-20270101\spartan_weaponry_unofficial-1.2.4-original.jar`。
+- Tetra 7.0.0 已从 `tetra-1.21.1-7.0.0.jar.disabled` 恢复为 `.jar`（玩家此前禁用它做排查）；客户端当时未运行。请启动游戏后确认投掷武器弹药文字正常；若仍异常，可先禁用 Tetra 对照，再检查是否另有 HUD 图层。
+- 未实机验证；只改了客户端 HUD 类，服务端原版 1.2.4 可继续用。
